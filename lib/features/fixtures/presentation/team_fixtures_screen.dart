@@ -474,7 +474,7 @@ class _DueBox extends StatelessWidget {
     final closed = !due.isAfter(now);
     final saved = sheet;
     final colour = saved != null
-        ? const Color(0xFF7BE0A4)
+        ? AppColors.darkApprovedText
         : AppColors.ghanaGold;
     final soft = TextStyle(color: Colors.white.withValues(alpha: 0.8));
     final bold = TextStyle(color: colour, fontWeight: FontWeight.w700);
@@ -551,7 +551,7 @@ class _DueBox extends StatelessWidget {
                   child: Text(
                     action,
                     style: const TextStyle(
-                      color: Color(0xFF16261C),
+                      color: AppColors.ink,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),

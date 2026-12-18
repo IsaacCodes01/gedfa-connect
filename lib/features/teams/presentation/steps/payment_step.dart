@@ -417,7 +417,7 @@ class _FeeCard extends StatelessWidget {
                   child: const Text(
                     'MoMo',
                     style: TextStyle(
-                      color: Color(0xFF111111),
+                      color: AppColors.onGold,
                       fontWeight: FontWeight.w800,
                       fontSize: 11,
                     ),

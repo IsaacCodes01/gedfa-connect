@@ -96,14 +96,57 @@ class AppColors {
   /// The soft shadow under photos and the intro pictures
   static const softShadow = Color(0x38000000);
 
+  /// A stronger shadow: the intro picture, the crests on Match details
+  static const deepShadow = Color(0x55000000);
+
+  // Soft fills: a picked choice, an unread note, the shimmer's light (R-e2)
+  static const softFill = Color(0xFFF3F7FB);
+  static const darkSoftFill = Color(0xFF172C47);
+  static const darkShimmer = Color(0xFF24406A);
+
+  /// White glass on the navy start-up screen
+  static const glassWhite = Color(0x2EFFFFFF);
+
+  /// The dark veil behind the Sending sheet
+  static const scrim = Color(0x8C081220);
+
+  // Thin borders on info, gold and danger boxes (R-e2)
+  static const infoLine = Color(0xFF9DBBDD);
+  static const darkInfoLine = Color(0xFF3F6690);
+  static const goldLine = Color(0xFFEAD27A);
+  static const darkGoldLine = Color(0xFF6B5A1C);
+  static const dangerLine = Color(0xFFE9B7C0);
+  static const darkDangerLine = Color(0xFF7A2A36);
+
+  // Violet: Gala and the FA's tiles (also `AccentTone.violet`)
+  static const violetBg = Color(0xFFECE8FB);
+  static const violetInk = Color(0xFF5B3FC4);
+  static const darkVioletBg = Color(0xFF2A2450);
+  static const darkVioletInk = Color(0xFFB6A6FF);
+  static const violetGlow = Color(0xFF8E77F0);
+
+  // Headers: Match details (coming up / played or off) and a cup's page
+  static const matchHeroBlue = [
+    Color(0xFF2E7BD6),
+    Color(0xFF12407A),
+    darkNavy,
+  ];
+  static const matchHeroGrey = [
+    Color(0xFF3A5C7E),
+    Color(0xFF1B3350),
+    darkNavy,
+  ];
+  static const cupGradient = [Color(0xFF7A5E00), Color(0xFF2B2200)];
+
   // Dashboard (2.12): softer card border, and the header gradient
   static const cardBorder = Color(0xFFDCE5EF);
   static const darkCardBorder = Color(0xFF22385A);
   static const heroGradient = [heroDark, deepBlue, brandBlue];
+  static const darkHeroBlue = Color(0xFF15467F);
   static const darkHeroGradient = [
     Color(0xFF081A30),
     heroDark,
-    Color(0xFF15467F),
+    darkHeroBlue,
   ];
 }
 
@@ -112,8 +155,8 @@ class AppColors {
 enum AccentTone {
   blue(Color(0xFFE3EEFB), Color(0xFF1259A8), Color(0xFF17345A),
       Color(0xFF7DBBFA)),
-  violet(Color(0xFFECE8FB), Color(0xFF5B3FC4), Color(0xFF2A2450),
-      Color(0xFFB6A6FF)),
+  violet(AppColors.violetBg, AppColors.violetInk, AppColors.darkVioletBg,
+      AppColors.darkVioletInk),
   green(Color(0xFFE3F2EA), Color(0xFF00703F), Color(0xFF12382B),
       Color(0xFF5BD39A)),
   gold(Color(0xFFFFF4C2), Color(0xFF8A6A00), Color(0xFF3A3110),

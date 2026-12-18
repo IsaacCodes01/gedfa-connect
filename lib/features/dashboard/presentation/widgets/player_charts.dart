@@ -94,7 +94,7 @@ class _PositionChartState extends State<PositionChart> {
   static Color _colorOf(PositionGroup g, bool isDark) => switch (g) {
     PositionGroup.gk => isDark ? AppColors.ghanaGold : AppColors.goldDeep,
     PositionGroup.def => isDark ? AppColors.darkPrimary : AppColors.brandBlue,
-    PositionGroup.mid => isDark ? AppColors.darkGreen : const Color(0xFF00895A),
+    PositionGroup.mid => isDark ? AppColors.darkGreen : AppColors.greenInk,
     PositionGroup.fwd => isDark ? AppColors.redGlow : AppColors.ghanaRed,
   };
 

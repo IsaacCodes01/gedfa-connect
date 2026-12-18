@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -285,7 +286,7 @@ class _ItemCard extends StatelessWidget {
     final (icon, bg, ink) = noteIcon(context, item.look, icon: item.icon);
 
     final background = unread
-        ? (isDark ? const Color(0xFF172C47) : const Color(0xFFF3F8FE))
+        ? (isDark ? AppColors.darkSoftFill : AppColors.softFill)
         : scheme.surface;
 
     return Material(

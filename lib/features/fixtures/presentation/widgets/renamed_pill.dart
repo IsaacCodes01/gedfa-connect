@@ -141,7 +141,7 @@ class RenamedNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? _goldInkDark : const Color(0xFF3D3000);
+    final ink = isDark ? _goldInkDark : AppColors.onGold;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),

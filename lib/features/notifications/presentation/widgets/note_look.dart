@@ -82,7 +82,7 @@ const announcementIcon = Icons.campaign_rounded;
     NoteLook.fa => (
       Icons.campaign_outlined,
       isDark ? AppColors.darkInfoBg : AppColors.infoBg,
-      isDark ? const Color(0xFF9CCBFA) : AppColors.deepBlue,
+      isDark ? AppColors.darkLink : AppColors.deepBlue,
     ),
     NoteLook.team => (
       Icons.shield_outlined,
@@ -91,8 +91,8 @@ const announcementIcon = Icons.campaign_rounded;
     ),
     NoteLook.ref => (
       Icons.how_to_reg_outlined,
-      isDark ? const Color(0xFF2A2147) : const Color(0xFFEEE8FF),
-      isDark ? const Color(0xFFC9B8FF) : const Color(0xFF4B2E9E),
+      isDark ? AppColors.darkVioletBg : AppColors.violetBg,
+      isDark ? AppColors.darkVioletInk : AppColors.violetInk,
     ),
   };
 }

@@ -64,7 +64,7 @@ class GlanceTiles extends StatelessWidget {
         suffix: 'of ${s.divisionTeams}',
         label: 'Squads ready',
         progress: s.divisionTeams == 0 ? 0 : s.squadsReady / s.divisionTeams,
-        progressColors: const [Color(0xFF5B3FC4), Color(0xFF8E77F0)],
+        progressColors: const [AppColors.violetInk, AppColors.violetGlow],
         detail: 'At least ${s.squadSize} approved Division players',
         route: Routes.adminPlayers,
       ),

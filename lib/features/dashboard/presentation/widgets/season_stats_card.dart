@@ -77,7 +77,7 @@ class SeasonStatsCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark
-              ? const [AppColors.darkNavy, Color(0xFF15467F)]
+              ? const [AppColors.darkNavy, AppColors.darkHeroBlue]
               : const [AppColors.heroDark, AppColors.deepBlue],
         ),
       ),

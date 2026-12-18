@@ -13,7 +13,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 Color matchKindColour(MatchKind kind) => switch (kind) {
   MatchKind.league => AppColors.brandBlue,
   MatchKind.cup => AppColors.goldDeep,
-  MatchKind.gala => const Color(0xFF8B5CF6),
+  MatchKind.gala => AppColors.violetGlow,
 };
 
 /// One month of the team's matches (TDc, mockup TF2): ‹ › move a month, a

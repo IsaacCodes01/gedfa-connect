@@ -1,6 +1,6 @@
 // R-e: UI colours live in the theme (`AppColors` / `AccentTone`), so a later
 // refresh changes one file. Real-world colours stay where they are: kits,
-// team colours, referee shirts and the printed sheet.
+// team colours, referee shirts, the printed sheet and Google's button.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +13,9 @@ const _allowed = {
   'lib/features/teams/presentation/steps/colours_step.dart',
   'lib/features/officials/domain/match_officials.dart',
   'lib/features/team_sheets/presentation/official_sheet_pdf.dart',
+  // Google's branding rules fix the sign-in button's colours
+  'lib/features/auth/presentation/widgets/auth_widgets.dart',
 };
-
-/// One-off colours still typed in screens after R-e1. R-e2 moves them into
-/// the theme and lowers this to 0. Never raise it: add a token instead.
-const _oneOffsLeft = 50;
 
 void main() {
   test('screens use theme colours, not typed ones (R-e)', () {
@@ -32,9 +30,10 @@ void main() {
       }
     }
     expect(
-      found.length,
-      lessThanOrEqualTo(_oneOffsLeft),
-      reason: 'Put new colours in AppColors (lib/app/theme.dart):\n'
+      found,
+      isEmpty,
+      reason:
+          'Put new colours in AppColors (lib/app/theme.dart):\n'
           '${found.join('\n')}',
     );
   });

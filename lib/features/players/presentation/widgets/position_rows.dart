@@ -431,7 +431,7 @@ class PlayerGridCard extends ConsumerWidget {
       Availability.unavailable => (
           'Unavailable',
           isDark ? AppColors.darkBorder : AppColors.trackSoft,
-          isDark ? AppColors.darkInfoText : const Color(0xFF33445A),
+          isDark ? AppColors.darkInfoText : AppColors.muted,
         ),
       null => _registrationStrip(
           status,
@@ -452,7 +452,7 @@ class PlayerGridCard extends ConsumerWidget {
         child: Icon(
           Icons.person,
           size: 48,
-          color: isDark ? const Color(0xFF3F6690) : const Color(0xFF9DBBDD),
+          color: isDark ? AppColors.darkInfoLine : AppColors.infoLine,
         ),
       ),
     );

@@ -96,7 +96,7 @@ class _IntroViewState extends State<IntroView> {
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x55000000),
+                        color: AppColors.deepShadow,
                         blurRadius: 40,
                         offset: Offset(0, 14),
                       ),
@@ -332,7 +332,7 @@ class _Orb extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Color(0x40000000),
+              color: AppColors.deepShadow,
               blurRadius: 24,
               offset: Offset(0, 8),
             ),

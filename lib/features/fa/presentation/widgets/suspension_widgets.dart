@@ -17,12 +17,12 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
   return isDark
       ? (
           bg: AppColors.darkRejectedBg,
-          border: const Color(0xFF7A2A36),
+          border: AppColors.darkDangerLine,
           ink: AppColors.darkDangerText,
         )
       : (
-          bg: const Color(0xFFFBE3E7),
-          border: const Color(0xFFE9B7C0),
+          bg: AppColors.rejectedBg,
+          border: AppColors.dangerLine,
           ink: AppColors.dangerText,
         );
 }

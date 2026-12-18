@@ -472,19 +472,19 @@ class _StatusPill extends StatelessWidget {
       ApprovalStatus.pending => (
         'Pending FA review',
         Icons.schedule_rounded,
-        isDark ? const Color(0xFF3A3000) : AppColors.pendingBg,
+        isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
         isDark ? AppColors.ghanaGold : AppColors.pendingText,
       ),
       ApprovalStatus.rejected => (
         'Changes requested',
         Icons.error_outline_rounded,
-        isDark ? const Color(0xFF3D1218) : AppColors.rejectedBg,
+        isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
         isDark ? AppColors.darkError : AppColors.rejectedText,
       ),
       ApprovalStatus.approved => (
         'Approved',
         Icons.check_circle_outline_rounded,
-        isDark ? const Color(0xFF0E3324) : AppColors.approvedBg,
+        isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
         isDark ? AppColors.darkGreen : AppColors.approvedText,
       ),
     };

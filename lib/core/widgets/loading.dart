@@ -243,7 +243,7 @@ class _SkeletonBoxState extends State<SkeletonBox>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final base = dark ? AppColors.darkTrack : AppColors.trackSoft;
-    final light = dark ? const Color(0xFF24406A) : const Color(0xFFF3F7FB);
+    final light = dark ? AppColors.darkShimmer : AppColors.softFill;
 
     return AnimatedBuilder(
       animation: _shine,

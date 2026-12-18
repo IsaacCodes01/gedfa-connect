@@ -569,7 +569,7 @@ class _Words extends StatelessWidget {
               child: LinearProgressIndicator(
                 minHeight: 4,
                 color: AppColors.ghanaGold,
-                backgroundColor: Color(0x2EFFFFFF),
+                backgroundColor: AppColors.glassWhite,
               ),
             ),
           ),

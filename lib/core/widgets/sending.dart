@@ -209,7 +209,7 @@ class SendingSheet extends StatefulWidget {
       useRootNavigator: true,
       isDismissible: false,
       enableDrag: false,
-      barrierColor: const Color(0x8C081220),
+      barrierColor: AppColors.scrim,
       builder: (_) =>
           SendingSheet._(title: title, unit: unit, progress: progress),
     ).whenComplete(() => open = false);
@@ -335,7 +335,7 @@ class _DontClose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = dark ? const Color(0xFF3A3110) : AppColors.goldBg;
+    final bg = AccentTone.gold.background(dark);
     final fg = dark ? AppColors.ghanaGold : AppColors.goldInk;
 
     return Container(

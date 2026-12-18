@@ -316,7 +316,7 @@ class _DrawBox extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF7A5E00), Color(0xFF2B2200)],
+          colors: AppColors.cupGradient,
         ),
       ),
       child: Column(

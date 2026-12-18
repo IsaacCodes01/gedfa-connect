@@ -25,7 +25,7 @@ class ChoiceCard<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedBg =
-        isDark ? AppColors.darkChoiceFill : const Color(0xFFF2F7FD);
+        isDark ? AppColors.darkChoiceFill : AppColors.softFill;
 
     return Material(
       color: selected ? selectedBg : scheme.surface,

@@ -553,7 +553,7 @@ class _OptionCard extends StatelessWidget {
       button: true,
       child: Material(
         color: selected
-            ? (isDark ? AppColors.darkChoiceFill : const Color(0xFFF7FAFD))
+            ? (isDark ? AppColors.darkChoiceFill : AppColors.softFill)
             : scheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

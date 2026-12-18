@@ -70,7 +70,7 @@ class _CorrectionBannerState extends ConsumerState<CorrectionBanner> {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
-    final border = isDark ? const Color(0xFF6B5A1C) : const Color(0xFFEAD27A);
+    final border = isDark ? AppColors.darkGoldLine : AppColors.goldLine;
     final ink = isDark ? AppColors.darkPendingText : AppColors.onGold;
     final sentBack = request.sentBackAt;
 

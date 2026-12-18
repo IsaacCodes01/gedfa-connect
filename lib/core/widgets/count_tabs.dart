@@ -88,7 +88,7 @@ class _TabButton<T> extends StatelessWidget {
     // Colours of the count bubble
     final bubbleColor = tab.highlight
         ? AppColors.ghanaGold
-        : (isDark ? AppColors.darkBorder : const Color(0xFFC9D6E6));
+        : (isDark ? AppColors.darkBorder : AppColors.border);
     final bubbleText = tab.highlight
         ? AppColors.onGold
         : (isDark ? AppColors.darkInk : AppColors.ink);

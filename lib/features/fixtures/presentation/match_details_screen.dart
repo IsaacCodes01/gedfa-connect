@@ -267,8 +267,8 @@ class _Hero extends StatelessWidget {
           center: Alignment.topCenter,
           radius: 1.3,
           colors: played || !f.isScheduled
-              ? const [Color(0xFF3A5C7E), Color(0xFF1B3350), AppColors.darkNavy]
-              : const [Color(0xFF2E7BD6), Color(0xFF12407A), AppColors.darkNavy],
+              ? AppColors.matchHeroGrey
+              : AppColors.matchHeroBlue,
           stops: const [0, 0.45, 1],
         ),
       ),
@@ -477,7 +477,7 @@ class _BigTeam extends StatelessWidget {
             ),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x59000000),
+                color: AppColors.deepShadow,
                 blurRadius: 24,
                 offset: Offset(0, 8),
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +52,7 @@ class GedfaAppBar extends StatelessWidget implements PreferredSizeWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  color: Color(0xFFDCEBFB),
+                  color: AppColors.navPill,
                 ),
               ),
             ],
