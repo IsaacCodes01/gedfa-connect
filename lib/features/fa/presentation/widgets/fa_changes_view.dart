@@ -252,7 +252,7 @@ class _TeamChangesCard extends StatelessWidget {
                     child: Text(
                       count == 1 ? '1 change' : '$count changes',
                       style: const TextStyle(
-                        color: Color(0xFF3A2C00),
+                        color: AppColors.onGold,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),

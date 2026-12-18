@@ -434,7 +434,7 @@ class _PickerState extends ConsumerState<_Picker> {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gold = isDark ? const Color(0xFFF5D25B) : AppColors.pendingText;
+    final gold = isDark ? AppColors.darkPendingText : AppColors.pendingText;
     final members = ref.watch(membersProvider).value ?? const <Member>[];
     final all = ref.watch(seasonOfficialsProvider).value ?? const {};
     final fixtures = ref.watch(seasonFixturesProvider).value ?? const [];

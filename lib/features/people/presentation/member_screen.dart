@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -260,7 +261,7 @@ class _History extends ConsumerWidget {
   }
 
   static Color _dot(RoleLogEntry e, ColorScheme scheme) => switch (e.action) {
-        'accepted' => const Color(0xFF1E8E5A),
+        'accepted' => AppColors.approvedLine,
         'removed' || 'declined' || 'cancelled' => scheme.error,
         _ => scheme.primary,
       };

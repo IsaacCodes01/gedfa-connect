@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -247,8 +248,8 @@ class _TeamFeeTile extends StatelessWidget {
     final (String? chip, Color? bg, Color? ink) = row.toConfirm > 0
         ? (
             '${row.toConfirm} to confirm',
-            isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC),
-            isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+            isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+            isDark ? AppColors.darkPendingText : AppColors.pendingText,
           )
         : summary.isPaid
             ? ('Paid', greens.bg, greens.ink)

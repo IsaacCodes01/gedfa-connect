@@ -160,8 +160,8 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         ? const <Player>[]
         : players.where((p) => p.matches(query)).take(20).toList();
     final gold = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFF5D25B)
-        : const Color(0xFF8A6A00);
+        ? AppColors.darkPendingText
+        : AppColors.goldInk;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -304,8 +304,8 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
                     value: pendingTotal,
                     label: 'To review',
                     color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFFF5D25B)
-                        : const Color(0xFF8A6A00),
+                        ? AppColors.darkPendingText
+                        : AppColors.goldInk,
                   ),
                   const SizedBox(width: 10),
                   _TotalCard(
@@ -462,9 +462,9 @@ class _JuvenileTeamCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldBg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
-    final goldInk = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
-    final greyBg = isDark ? AppColors.darkBorder : const Color(0xFFDCE6F2);
+    final goldBg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
+    final goldInk = isDark ? AppColors.darkPendingText : AppColors.pendingText;
+    final greyBg = isDark ? AppColors.darkBorder : AppColors.segmentTrack;
 
     final chips = [
       for (final group in AgeGroup.values)
@@ -760,16 +760,16 @@ class _TeamCard extends StatelessWidget {
                     _Pill(
                       text: '${stats.pending} to review',
                       background: AppColors.ghanaGold,
-                      foreground: const Color(0xFF3A2C00),
+                      foreground: AppColors.onGold,
                     )
                   else if (stats.total > 0)
                     _Pill(
                       text: 'Up to date',
                       background: isDark
-                          ? const Color(0xFF123D2B)
+                          ? AppColors.darkApprovedBg
                           : AppColors.approvedBg,
                       foreground: isDark
-                          ? const Color(0xFF7BE3B0)
+                          ? AppColors.darkApprovedText
                           : AppColors.approvedText,
                     ),
                   const SizedBox(height: 6),
@@ -807,7 +807,7 @@ class _ProgressBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         child: Container(
           height: 6,
-          color: isDark ? AppColors.darkBorder : const Color(0xFFE3EAF2),
+          color: isDark ? AppColors.darkBorder : AppColors.trackSoft,
           child: Row(
             // Make each coloured part fill the bar's 6 px height.
             // Without this, an empty ColoredBox is 0 px tall and invisible.
@@ -917,11 +917,11 @@ class _PlayerResult extends StatelessWidget {
                 _Pill(
                   text: 'Screening',
                   background: isDark
-                      ? const Color(0xFF3D3410)
-                      : const Color(0xFFFFF6CC),
+                      ? AppColors.darkPendingBg
+                      : AppColors.pendingBg,
                   foreground: isDark
-                      ? const Color(0xFFF5D25B)
-                      : const Color(0xFF5C4700),
+                      ? AppColors.darkPendingText
+                      : AppColors.pendingText,
                 )
               else
                 StatusBadge(status: player.status),

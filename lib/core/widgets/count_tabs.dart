@@ -40,7 +40,7 @@ class CountTabs<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : const Color(0xFFDCE6F2),
+        color: isDark ? AppColors.darkSurface : AppColors.segmentTrack,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -79,10 +79,10 @@ class _TabButton<T> extends StatelessWidget {
 
     // Colours of the tab itself
     final background = selected
-        ? (isDark ? const Color(0xFF24476E) : Colors.white)
+        ? (isDark ? AppColors.darkSegmentOn : Colors.white)
         : Colors.transparent;
     final textColor = selected
-        ? (isDark ? AppColors.darkInk : const Color(0xFF0B3F7A))
+        ? (isDark ? AppColors.darkInk : AppColors.infoText)
         : scheme.onSurfaceVariant;
 
     // Colours of the count bubble
@@ -90,7 +90,7 @@ class _TabButton<T> extends StatelessWidget {
         ? AppColors.ghanaGold
         : (isDark ? AppColors.darkBorder : const Color(0xFFC9D6E6));
     final bubbleText = tab.highlight
-        ? const Color(0xFF3A2C00)
+        ? AppColors.onGold
         : (isDark ? AppColors.darkInk : AppColors.ink);
 
     return Semantics(

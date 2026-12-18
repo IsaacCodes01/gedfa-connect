@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/screening/data/screening_repository.dart';
 import 'package:gedfa_connect/features/screening/presentation/widgets/screening_countdown.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
@@ -16,8 +17,8 @@ class NextScreeningStrip extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
-    final ink = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
+    final bg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+    final ink = isDark ? AppColors.darkInfoText : AppColors.infoText;
 
     final daysAsync = ref.watch(upcomingScreeningsProvider);
     if (!daysAsync.hasValue) return const SizedBox.shrink();
@@ -74,7 +75,7 @@ class NextScreeningStrip extends ConsumerWidget {
                 style: textTheme.bodySmall?.copyWith(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF7DBBFA) : scheme.primary,
+                  color: isDark ? AppColors.darkLink : scheme.primary,
                 ),
               ),
             ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 
 /// M1: the shared look for "the app is GETTING something for you to read".
 /// Words start with Getting / Loading / Finding ("Getting your squad…").
@@ -241,7 +242,7 @@ class _SkeletonBoxState extends State<SkeletonBox>
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = dark ? const Color(0xFF1B2F4B) : const Color(0xFFE3EAF2);
+    final base = dark ? AppColors.darkTrack : AppColors.trackSoft;
     final light = dark ? const Color(0xFF24406A) : const Color(0xFFF3F7FB);
 
     return AnimatedBuilder(

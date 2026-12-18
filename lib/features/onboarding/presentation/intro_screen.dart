@@ -320,7 +320,7 @@ class _Orb extends StatelessWidget {
       width: size,
       height: size,
       decoration: const BoxDecoration(
-        color: Color(0x1AFFFFFF),
+        color: Colors.white10,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -361,7 +361,7 @@ class _FloatingChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x38000000),
+              color: AppColors.softShadow,
               blurRadius: 16,
               offset: Offset(0, 6),
             ),
@@ -393,7 +393,7 @@ class _PitchPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = const Color(0x1AFFFFFF)
+      ..color = Colors.white10
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     canvas.drawRRect(
@@ -420,7 +420,7 @@ class _SkipButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         foregroundColor: Colors.white.withValues(alpha: 0.9),
-        backgroundColor: const Color(0x1FFFFFFF),
+        backgroundColor: Colors.white12,
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         shape: const StadiumBorder(),

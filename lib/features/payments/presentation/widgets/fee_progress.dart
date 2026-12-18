@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 
@@ -6,14 +7,14 @@ import 'package:gedfa_connect/features/payments/domain/payment.dart';
 ({Color ink, Color bg, Color line}) feeGreens(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
         ? (
-            ink: const Color(0xFF7BE3B0),
-            bg: const Color(0xFF123D2B),
-            line: const Color(0xFF2E7D57),
+            ink: AppColors.darkApprovedText,
+            bg: AppColors.darkApprovedBg,
+            line: AppColors.darkApprovedLine,
           )
         : (
-            ink: const Color(0xFF00502F),
-            bg: const Color(0xFFE3F2EA),
-            line: const Color(0xFF1E8E5A),
+            ink: AppColors.approvedText,
+            bg: AppColors.approvedBg,
+            line: AppColors.approvedLine,
           );
 
 /// The green bar: how much of the season fee is confirmed.

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 
-const _goldBg = Color(0xFFFFF6CC);
-const _goldBgDark = Color(0xFF3D3410);
-const _goldInk = Color(0xFF5C4700);
-const _goldInkDark = Color(0xFFF5D25B);
-const _goldRing = Color(0xFF8A6A00);
+const _goldBg = AppColors.pendingBg;
+const _goldBgDark = AppColors.darkPendingBg;
+const _goldInk = AppColors.pendingText;
+const _goldInkDark = AppColors.darkPendingText;
+const _goldRing = AppColors.goldInk;
 
 /// The gold "Previously Royal Unique FC" pill of a renamed team in a match
 /// (JSc2, mockup R1–R3), with the team's mini crest so it's clear which

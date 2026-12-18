@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -24,7 +25,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
 /// The ghana green of the "Pass … and next" button (board J4)
-const _passGreen = Color(0xFF006B3F);
+const _passGreen = AppColors.ghanaGreen;
 
 /// The three kinds of decision (2.14d): pass (in [_passIn]), needs
 /// correcting (back to the team), not eligible (final).
@@ -552,7 +553,7 @@ class _OptionCard extends StatelessWidget {
       button: true,
       child: Material(
         color: selected
-            ? (isDark ? const Color(0xFF16304F) : const Color(0xFFF7FAFD))
+            ? (isDark ? AppColors.darkChoiceFill : const Color(0xFFF7FAFD))
             : scheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
@@ -703,12 +704,12 @@ class _DecisionBar extends StatelessWidget {
                         // Green pass, Ghana gold send-back, red not eligible
                         backgroundColor: switch (decision) {
                           _Decision.pass => _passGreen,
-                          _Decision.fix => const Color(0xFFFCD116),
+                          _Decision.fix => AppColors.ghanaGold,
                           _Decision.out => scheme.error,
                         },
                         foregroundColor: switch (decision) {
                           _Decision.pass => Colors.white,
-                          _Decision.fix => const Color(0xFF3A2C00),
+                          _Decision.fix => AppColors.onGold,
                           _Decision.out => scheme.onError,
                         },
                       ),
@@ -784,8 +785,8 @@ class _AllDone extends StatelessWidget {
 /// The amber of "Needs correcting" (readable on light and dark).
 Color _amberOf(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFF5D25B)
-        : const Color(0xFF8A6A00);
+        ? AppColors.darkPendingText
+        : AppColors.goldInk;
 
 /// Board J4: "⚠ Possible duplicate", the same check as the Division
 /// review (a similar name with the same date of birth, or the same name
@@ -802,8 +803,8 @@ class _DuplicatesBox extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
-    final ink = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
+    final bg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
+    final ink = isDark ? AppColors.darkPendingText : AppColors.pendingText;
 
     return Padding(
       padding: const EdgeInsets.only(top: 14),

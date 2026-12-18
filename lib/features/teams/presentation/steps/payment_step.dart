@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/files/picked_document.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -110,7 +111,7 @@ class PaymentStep extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chipBg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
+    final chipBg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
     const gap = SizedBox(height: 14);
     final showForm = !canSkip || addAnother;
     final proof = this.proof;
@@ -360,7 +361,7 @@ class _FeeCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final link = isDark ? const Color(0xFF7DBBFA) : scheme.primary;
+    final link = isDark ? AppColors.darkLink : scheme.primary;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -410,7 +411,7 @@ class _FeeCard extends StatelessWidget {
                   height: 36,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFCD116),
+                    color: AppColors.ghanaGold,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Text(

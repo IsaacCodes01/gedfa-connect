@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
@@ -99,10 +100,10 @@ class _Body extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldBg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
-    final goldInk = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
-    final okBg = isDark ? const Color(0xFF123D2B) : const Color(0xFFE3F2EA);
-    final okInk = isDark ? const Color(0xFF7BE3B0) : const Color(0xFF00502F);
+    final goldBg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
+    final goldInk = isDark ? AppColors.darkPendingText : AppColors.pendingText;
+    final okBg = isDark ? AppColors.darkApprovedBg : AppColors.approvedBg;
+    final okInk = isDark ? AppColors.darkApprovedText : AppColors.approvedText;
 
     final competitions = team.categories.length > 1
         ? 'Division and Juvenile'

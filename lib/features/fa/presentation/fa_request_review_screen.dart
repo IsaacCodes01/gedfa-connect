@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -672,14 +673,14 @@ class _StaleMatches extends ConsumerWidget {
     final oldName = first.home.id == team.id ? first.home.name : first.away.name;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
+    final ink = isDark ? AppColors.darkPendingText : AppColors.pendingText;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF4C2),
+          color: isDark ? AppColors.darkPendingBg : AppColors.goldBg,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(

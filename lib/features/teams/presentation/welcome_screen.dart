@@ -255,8 +255,8 @@ class _RegistrationClosed extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldBg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
-    final gold = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
+    final goldBg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
+    final gold = isDark ? AppColors.darkPendingText : AppColors.pendingText;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -479,7 +479,7 @@ class _StatusPill extends StatelessWidget {
         'Changes requested',
         Icons.error_outline_rounded,
         isDark ? const Color(0xFF3D1218) : AppColors.rejectedBg,
-        isDark ? const Color(0xFFFF8A94) : AppColors.rejectedText,
+        isDark ? AppColors.darkError : AppColors.rejectedText,
       ),
       ApprovalStatus.approved => (
         'Approved',

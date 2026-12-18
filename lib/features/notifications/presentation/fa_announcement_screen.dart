@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -194,7 +195,7 @@ class _FaAnnouncementScreenState extends ConsumerState<FaAnnouncementScreen> {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: _showSeen
-                                  ? const Color(0xFF1E8E5A)
+                                  ? AppColors.approvedLine
                                   : Colors.transparent,
                               width: 2,
                             ),

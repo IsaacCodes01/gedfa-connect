@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
@@ -8,14 +9,14 @@ import 'package:gedfa_connect/features/payments/domain/payment.dart';
   final isDark = Theme.of(context).brightness == Brightness.dark;
   return switch (s) {
     PaymentStatus.confirmed => isDark
-        ? (bg: const Color(0xFF123D2B), ink: const Color(0xFF7BE3B0))
-        : (bg: const Color(0xFFE3F2EA), ink: const Color(0xFF00502F)),
+        ? (bg: AppColors.darkApprovedBg, ink: AppColors.darkApprovedText)
+        : (bg: AppColors.approvedBg, ink: AppColors.approvedText),
     PaymentStatus.waiting => isDark
-        ? (bg: const Color(0xFF3D3410), ink: const Color(0xFFF5D25B))
-        : (bg: const Color(0xFFFFF6CC), ink: const Color(0xFF5C4700)),
+        ? (bg: AppColors.darkPendingBg, ink: AppColors.darkPendingText)
+        : (bg: AppColors.pendingBg, ink: AppColors.pendingText),
     PaymentStatus.notFound => isDark
-        ? (bg: const Color(0xFF4A1820), ink: const Color(0xFFFF9DA6))
-        : (bg: const Color(0xFFFDE7EA), ink: const Color(0xFFA10E1F)),
+        ? (bg: AppColors.darkRejectedBg, ink: AppColors.darkRejectedText)
+        : (bg: AppColors.rejectedBg, ink: AppColors.rejectedText),
   };
 }
 

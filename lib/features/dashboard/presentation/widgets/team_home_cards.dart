@@ -71,7 +71,7 @@ class TeamGlanceTiles extends StatelessWidget {
               suffix: '/ $maxSquad',
               label: 'Division players',
               progress: maxSquad == 0 ? 0 : g.division / maxSquad,
-              progressColors: const [Color(0xFF1259A8), Color(0xFF4FA3F7)],
+              progressColors: const [AppColors.deepBlue, AppColors.darkPrimary],
               detail: divisionParts.join(' · '),
               onTap: onSquad,
             )
@@ -98,10 +98,10 @@ class TeamGlanceTiles extends StatelessWidget {
             : 'Match-ready (${readyGroup!.label})',
         progress: r.full == 0 ? 0 : r.approved / r.full,
         progressColors: r.isFull
-            ? const [AppColors.ghanaGreen, Color(0xFF2FB67A)]
+            ? const [AppColors.ghanaGreen, AppColors.greenGlow]
             : r.canPlay
-            ? const [Color(0xFFC99700), AppColors.ghanaGold]
-            : const [Color(0xFFB3122A), Color(0xFFFF6B78)],
+            ? const [AppColors.goldDark, AppColors.ghanaGold]
+            : const [AppColors.error, AppColors.redGlow],
         detail: r.isFull
             ? 'Full matchday squad ✓'
             : r.canPlay
@@ -136,7 +136,7 @@ class TeamGlanceTiles extends StatelessWidget {
         value: g.matches,
         label: 'Matches this season',
         progress: g.matches == 0 ? 0 : g.played / g.matches,
-        progressColors: const [AppColors.ghanaGreen, Color(0xFF2FB67A)],
+        progressColors: const [AppColors.ghanaGreen, AppColors.greenGlow],
         detail: g.matches == 0
             ? 'Season not published yet'
             : '${g.played} played'
@@ -246,8 +246,8 @@ class TeamFeeCard extends StatelessWidget {
           GrowingBar(
             fraction: s.progress,
             colors: s.isPaid
-                ? const [AppColors.ghanaGreen, Color(0xFF2FB67A)]
-                : const [Color(0xFFC99700), AppColors.ghanaGold],
+                ? const [AppColors.ghanaGreen, AppColors.greenGlow]
+                : const [AppColors.goldDark, AppColors.ghanaGold],
           ),
           const SizedBox(height: 8),
           Text(note, style: TextStyle(fontSize: 12, color: muted)),

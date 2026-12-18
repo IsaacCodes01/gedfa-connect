@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/widgets/loading.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
@@ -314,7 +315,7 @@ class _SendIcon extends StatelessWidget {
             dimension: 58,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: Color(0xFFFCD116),
+              color: AppColors.ghanaGold,
             ),
           ),
           CircleAvatar(
@@ -334,8 +335,8 @@ class _DontClose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = dark ? const Color(0xFF3A3110) : const Color(0xFFFFF4C2);
-    final fg = dark ? const Color(0xFFFCD116) : const Color(0xFF8A6A00);
+    final bg = dark ? const Color(0xFF3A3110) : AppColors.goldBg;
+    final fg = dark ? AppColors.ghanaGold : AppColors.goldInk;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

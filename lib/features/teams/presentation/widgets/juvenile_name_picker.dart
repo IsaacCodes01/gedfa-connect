@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/team_name_key.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/b_side_ring.dart';
@@ -264,7 +265,7 @@ class _CheckedField extends StatelessWidget {
             suffixIcon: ok
                 ? const Icon(
                     Icons.check_circle_rounded,
-                    color: Color(0xFF00703F),
+                    color: AppColors.greenInk,
                   )
                 : null,
           ),

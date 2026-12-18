@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/more_paths.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -300,8 +301,8 @@ class _EmailRow extends StatelessWidget {
                   style: textTheme.bodySmall?.copyWith(
                     color: confirmed
                         ? (Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF7BE3B0)
-                            : const Color(0xFF00502F))
+                            ? AppColors.darkApprovedText
+                            : AppColors.approvedText)
                         : scheme.error,
                   ),
                 ),
@@ -399,7 +400,7 @@ class _PasswordRowState extends ConsumerState<_PasswordRow> {
             const SizedBox(height: 10),
             InfoBox(
               icon: Icons.mark_email_read_outlined,
-              color: const Color(0xFF006B3F),
+              color: AppColors.ghanaGreen,
               child: Text.rich(
                 TextSpan(
                   children: [
@@ -467,7 +468,7 @@ class _DeleteAccountCardState extends State<_DeleteAccountCard> {
                   padding: const EdgeInsets.only(left: 8),
                   child: InfoBox(
                     icon: Icons.info_outline_rounded,
-                    color: const Color(0xFF8A6A00),
+                    color: AppColors.goldInk,
                     child: Text(message),
                   ),
                 ),

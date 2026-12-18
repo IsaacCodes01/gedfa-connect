@@ -726,7 +726,7 @@ class TeamNeedsCard extends StatelessWidget {
                           child: Text(
                             n > 99 ? '99+' : '$n',
                             style: const TextStyle(
-                              color: Color(0xFF3A2C00),
+                              color: AppColors.onGold,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),

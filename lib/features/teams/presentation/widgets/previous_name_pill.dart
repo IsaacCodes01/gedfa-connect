@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 
 /// Small gold "Previously Golden Unity FC" for a renamed team (2.10c).
 class PreviousNamePill extends StatelessWidget {
@@ -17,7 +18,7 @@ class PreviousNamePill extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC),
+        color: isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -25,7 +26,7 @@ class PreviousNamePill extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+          color: isDark ? AppColors.darkPendingText : AppColors.pendingText,
           fontSize: 10.5,
           fontWeight: FontWeight.w600,
         ),

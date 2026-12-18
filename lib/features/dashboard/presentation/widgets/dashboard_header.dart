@@ -261,7 +261,7 @@ class HeaderTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dot = open == true ? AppColors.darkGreen : const Color(0xFFFF8A94);
+    final dot = open == true ? AppColors.darkGreen : AppColors.darkError;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),

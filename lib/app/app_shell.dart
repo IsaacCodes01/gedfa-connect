@@ -293,7 +293,7 @@ class _BadgedIcon extends StatelessWidget {
       isLabelVisible: count > 0,
       label: Text(count > 99 ? '99+' : '$count'),
       backgroundColor: AppColors.ghanaGold,
-      textColor: const Color(0xFF3A2C00),
+      textColor: AppColors.onGold,
       textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
       offset: const Offset(10, -6),
       child: icon,

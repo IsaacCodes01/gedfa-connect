@@ -186,6 +186,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] R-c Web: moving between pages fades (no side slide); on the phone app it still slides
 - [ ] R-d Team tabs: Home (house), Squad (three people), Fixtures (calendar), Profiles (ID card), More (four squares). FA: Home, Teams (shield), Players (running man), Fixtures, More. Referee: Home, Matches (whistle), More
 - [ ] R-d The selected tab's icon is **filled** in a light-blue pill, the others are outlines; a small **gold bar** sits under the selected tab and **slides** when you tap another tab (light and dark mode)
+- [ ] R-e1 Nothing should look different: quick look in light **and** dark mode at a team's Home (fee bar, Needs you), the FA's player review (Approved / Waiting / Rejected pills), a suspension banner, People, Notification details, the intro and start-up
 - [ ] R-d The gold numbers on Teams / Players (things waiting) still show; on a laptop the left rail has the new icons (no gold bar there)
 - [ ] R-b A new phone / browser (Chrome: a guest or incognito window) → after the start-up screen, intro I1 "Your club" with Skip; → or swipe to I2 "Match day", then I3 "Stay in the game" with **Get started** (no Skip) → ✅ Log in
 - [ ] R-b Close and open the app again → ✅ straight to Log in, no intro

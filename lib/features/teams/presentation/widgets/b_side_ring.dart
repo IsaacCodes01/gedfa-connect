@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 
 /// The thin gold ring around a "B" side's crest (juvenile side names,
 /// mockup JS5): a club's juvenile side playing as "Royal Unique FC B".
@@ -25,7 +26,7 @@ class BSideRing extends StatelessWidget {
         shape: BoxShape.circle,
         color: Theme.of(context).colorScheme.surface,
         border: Border.all(
-          color: isDark ? const Color(0xFFF5D25B) : const Color(0xFF8A6A00),
+          color: isDark ? AppColors.darkPendingText : AppColors.goldInk,
           width: ring,
         ),
       ),

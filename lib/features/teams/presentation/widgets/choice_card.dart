@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 
 /// A big choice with a round dot on the left, a title and a second line
 /// (boards R1 and R6). Put several inside a [RadioGroup].
@@ -24,7 +25,7 @@ class ChoiceCard<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedBg =
-        isDark ? const Color(0xFF16304F) : const Color(0xFFF2F7FD);
+        isDark ? AppColors.darkChoiceFill : const Color(0xFFF2F7FD);
 
     return Material(
       color: selected ? selectedBg : scheme.surface,

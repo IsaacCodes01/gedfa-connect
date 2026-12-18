@@ -348,7 +348,7 @@ class _GroupChip extends StatelessWidget {
     final ink = selected ? scheme.onPrimary : scheme.onSurface;
     final bubble = selected
         ? scheme.onPrimary.withValues(alpha: 0.25)
-        : (isDark ? const Color(0xFF22385A) : const Color(0xFFDCE6F2));
+        : (isDark ? AppColors.darkCardBorder : AppColors.segmentTrack);
 
     return Tooltip(
       message: tooltip,

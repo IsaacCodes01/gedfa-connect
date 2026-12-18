@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -340,8 +341,8 @@ class _DrawBox extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFCD116),
-              foregroundColor: const Color(0xFF3A2C00),
+              backgroundColor: AppColors.ghanaGold,
+              foregroundColor: AppColors.onGold,
             ),
             onPressed: () =>
                 AppToast.info(context, 'The live draw comes next.'),

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/more_paths.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/validators.dart';
@@ -200,13 +201,13 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: const Color(0xFF006B3F).withValues(alpha: 0.12),
+              color: AppColors.ghanaGreen.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.mark_email_unread_outlined,
               size: 34,
-              color: Color(0xFF006B3F),
+              color: AppColors.ghanaGreen,
             ),
           ),
           const SizedBox(height: 14),

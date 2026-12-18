@@ -18,7 +18,7 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
 /// The suspension red: background and ink, light and dark.
 (Color, Color) banColours(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? (const Color(0xFF4A1820), const Color(0xFFFF9DA6))
+    ? (AppColors.darkRejectedBg, AppColors.darkRejectedText)
     : (AppColors.rejectedBg, AppColors.rejectedText);
 
 /// SP3: the red box at the top of a suspended player's page. "Suspended ·

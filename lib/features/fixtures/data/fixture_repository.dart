@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -90,7 +90,7 @@ class MatchTeam {
         colour:
             colours?.home.main ??
             kits[KitSlot.home]?.primary ??
-            const Color(0xFF1E88E5),
+            AppColors.brandBlue,
       ),
       rawKits: rawKits,
       kits: kits,

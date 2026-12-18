@@ -502,7 +502,7 @@ class _StoppedCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AccentTone.gold.background(isDark),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE0A800)),
+        border: Border.all(color: AppColors.goldDeep),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

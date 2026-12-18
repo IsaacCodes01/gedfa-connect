@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -629,12 +630,12 @@ class _AgeBox extends StatelessWidget {
     final season = Season.label(Season.current);
     final (bg, ink) = own == null
         ? (
-            isDark ? const Color(0xFF4A1820) : const Color(0xFFFDE7EA),
+            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
             scheme.error,
           )
         : (
-            isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA),
-            isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A),
+            isDark ? AppColors.darkInfoBg : AppColors.infoBg,
+            isDark ? AppColors.darkInfoText : AppColors.infoText,
           );
 
     return Container(
@@ -697,13 +698,13 @@ class _GroupChips extends StatelessWidget {
     // Gold when moved up (worth noticing), blue otherwise
     final (bg, ink, icon) = movedUp
         ? (
-            isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC),
-            isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+            isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+            isDark ? AppColors.darkPendingText : AppColors.pendingText,
             Icons.arrow_upward_rounded,
           )
         : (
-            isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA),
-            isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A),
+            isDark ? AppColors.darkInfoBg : AppColors.infoBg,
+            isDark ? AppColors.darkInfoText : AppColors.infoText,
             Icons.info_outline_rounded,
           );
 

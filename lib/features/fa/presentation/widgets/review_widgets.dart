@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
 /// Pieces shared by the FA review screens (team requests and players):
@@ -8,8 +9,8 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
 /// The FA's "approve" green (a bit lighter in dark mode).
 Color approveGreen(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF1E8E5A)
-        : const Color(0xFF006B3F);
+        ? AppColors.approvedLine
+        : AppColors.ghanaGreen;
 
 // ── Check line ───────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ class CheckLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
-    final green = isDark ? const Color(0xFF7BE3B0) : const Color(0xFF006B3F);
+    final green = isDark ? AppColors.darkApprovedText : AppColors.ghanaGreen;
 
     final (icon, color, text) = switch (ok) {
       true => (Icons.check_circle_rounded, green, okText),
@@ -391,7 +392,7 @@ class _ReasonSheetState extends State<ReasonSheet> {
                       style: FilledButton.styleFrom(
                         backgroundColor:
                             Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFFC8283A)
+                                ? AppColors.darkDangerFill
                                 : scheme.error,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(50),

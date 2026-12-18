@@ -131,7 +131,7 @@ class _InviteReadyScreenState extends ConsumerState<InviteReadyScreen> {
     final isChairman = ref.watch(appUserProvider).value?.isChairman ?? false;
     final canCancel = invite.role == UserRole.referee || isChairman;
     final message = inviteMessage(invite);
-    final green = isDark ? const Color(0xFF7BE3B0) : AppColors.ghanaGreen;
+    final green = isDark ? AppColors.darkApprovedText : AppColors.ghanaGreen;
 
     final (icon, color, title) = invite.isExpired
         ? (Icons.schedule_rounded, scheme.error, 'This invitation has expired')
@@ -190,7 +190,7 @@ class _InviteReadyScreenState extends ConsumerState<InviteReadyScreen> {
                   // Directly in the tap (no await first), so Safari allows it
                   onPressed: () => openLink(whatsAppShareLink(message)),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E8E5A),
+                    backgroundColor: AppColors.approvedLine,
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.chat_rounded),

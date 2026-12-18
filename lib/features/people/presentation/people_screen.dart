@@ -273,18 +273,18 @@ class _RoleChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final (bg, ink) = switch (kind) {
-      _ChipKind.gold => (AppColors.ghanaGold, const Color(0xFF3A2C00)),
+      _ChipKind.gold => (AppColors.ghanaGold, AppColors.onGold),
       _ChipKind.blue => isDark
-          ? (const Color(0xFF1E3A5F), const Color(0xFFCFE4FB))
-          : (const Color(0xFFE3EEFA), const Color(0xFF0B3F7A)),
+          ? (AppColors.darkInfoBg, AppColors.darkInfoText)
+          : (AppColors.infoBg, AppColors.infoText),
       _ChipKind.green => isDark
-          ? (const Color(0xFF123D2B), const Color(0xFF7BE3B0))
+          ? (AppColors.darkApprovedBg, AppColors.darkApprovedText)
           : (AppColors.approvedBg, AppColors.approvedText),
       _ChipKind.yellow => isDark
-          ? (const Color(0xFF3D3410), const Color(0xFFF5D25B))
+          ? (AppColors.darkPendingBg, AppColors.darkPendingText)
           : (AppColors.pendingBg, AppColors.pendingText),
       _ChipKind.red => isDark
-          ? (const Color(0xFF4A1820), const Color(0xFFFF9DA6))
+          ? (AppColors.darkRejectedBg, AppColors.darkRejectedText)
           : (AppColors.rejectedBg, AppColors.rejectedText),
     };
 

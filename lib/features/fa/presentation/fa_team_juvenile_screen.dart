@@ -160,18 +160,18 @@ class _ChildCard extends StatelessWidget {
     final (pillText, pillBg, pillInk) = switch (player.status) {
       ApprovalStatus.pending => (
           'Screening',
-          isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC),
-          isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+          isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+          isDark ? AppColors.darkPendingText : AppColors.pendingText,
         ),
       ApprovalStatus.approved => (
           player.playerCode ?? 'Passed',
-          isDark ? const Color(0xFF123D2B) : AppColors.approvedBg,
-          isDark ? const Color(0xFF7BE3B0) : AppColors.approvedText,
+          isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+          isDark ? AppColors.darkApprovedText : AppColors.approvedText,
         ),
       ApprovalStatus.rejected => (
           player.notEligible ? 'Not eligible' : 'To correct',
-          isDark ? const Color(0xFF4A1820) : AppColors.rejectedBg,
-          isDark ? const Color(0xFFFF9DA6) : AppColors.rejectedText,
+          isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+          isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
         ),
     };
 

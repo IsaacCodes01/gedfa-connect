@@ -198,9 +198,9 @@ class TeamRequest {
     Kit kitOrWhite(String key) =>
         Kit.fromMap(kits?[key] as Map<String, dynamic>?) ??
         const Kit(
-          primary: Color(0xFFFFFFFF),
-          shorts: Color(0xFFFFFFFF),
-          socks: Color(0xFFFFFFFF),
+          primary: Colors.white,
+          shorts: Colors.white,
+          socks: Colors.white,
         );
 
     final juvenile = data['juvenileKits'] as Map<String, dynamic>?;

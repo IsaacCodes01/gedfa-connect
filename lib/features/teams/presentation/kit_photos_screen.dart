@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/kit_photo.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
@@ -220,8 +221,8 @@ class _Slot extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final link = isDark ? const Color(0xFF7DBBFA) : scheme.primary;
-    final chipInk = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
+    final link = isDark ? AppColors.darkLink : scheme.primary;
+    final chipInk = isDark ? AppColors.darkInfoText : AppColors.infoText;
     final done = !photo.isEmpty;
 
     // Thumbnails keep the part's shape: square, wide or tall

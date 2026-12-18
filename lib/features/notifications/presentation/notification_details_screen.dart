@@ -186,14 +186,14 @@ class _DetailsCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF3D3410) : AppColors.pendingBg,
+                  color: isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'New since you last read it, so it showed as unread again.',
                   style: textTheme.bodySmall?.copyWith(
                     color:
-                        isDark ? const Color(0xFFF5D25B) : AppColors.pendingText,
+                        isDark ? AppColors.darkPendingText : AppColors.pendingText,
                   ),
                 ),
               ),
@@ -247,7 +247,7 @@ class _DetailsCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF123D2B) : AppColors.approvedBg,
+                color: isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
@@ -257,7 +257,7 @@ class _DetailsCard extends StatelessWidget {
                     Icons.done_all_rounded,
                     size: 15,
                     color: isDark
-                        ? const Color(0xFF7BE3B0)
+                        ? AppColors.darkApprovedText
                         : AppColors.approvedText,
                   ),
                   const SizedBox(width: 4),
@@ -266,7 +266,7 @@ class _DetailsCard extends StatelessWidget {
                     style: textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: isDark
-                          ? const Color(0xFF7BE3B0)
+                          ? AppColors.darkApprovedText
                           : AppColors.approvedText,
                     ),
                   ),

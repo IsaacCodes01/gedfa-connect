@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
@@ -74,7 +75,7 @@ class Team {
 
   /// Colour behind the initials when there is no logo.
   Color get logoColor =>
-      colours?.home.main ?? homeKit?.primary ?? const Color(0xFF1E88E5);
+      colours?.home.main ?? homeKit?.primary ?? AppColors.brandBlue;
 
   bool get hasBoth => categories.length > 1;
 

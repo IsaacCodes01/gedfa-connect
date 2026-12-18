@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/widgets/dashed_border.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -139,9 +140,9 @@ class _Tabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final segBg = isDark ? const Color(0xFF13233A) : const Color(0xFFDCE6F2);
-    final segOn = isDark ? const Color(0xFF24476E) : Colors.white;
-    final segOnInk = isDark ? const Color(0xFFE8EEF6) : const Color(0xFF0B3F7A);
+    final segBg = isDark ? AppColors.darkSurface : AppColors.segmentTrack;
+    final segOn = isDark ? AppColors.darkSegmentOn : Colors.white;
+    final segOnInk = isDark ? AppColors.darkInk : AppColors.infoText;
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -224,8 +225,8 @@ class _KitCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chipBg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
-    final chipInk = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
+    final chipBg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+    final chipInk = isDark ? AppColors.darkInfoText : AppColors.infoText;
 
     final kit = this.kit;
     final missing = kit == null && slot.isRequired && showError;

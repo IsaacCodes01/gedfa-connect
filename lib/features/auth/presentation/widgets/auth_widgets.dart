@@ -224,7 +224,7 @@ class GoogleSignInButton extends StatelessWidget {
   final bool isLoading;
 
   // Colours required by Google's branding rules
-  static const _lightFill = Color(0xFFFFFFFF);
+  static const _lightFill = Colors.white;
   static const _lightBorder = Color(0xFF747775);
   static const _lightText = Color(0xFF1F1F1F);
   static const _darkFill = Color(0xFF131314);

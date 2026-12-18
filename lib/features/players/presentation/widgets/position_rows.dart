@@ -80,7 +80,7 @@ class PlayerSection {
     switch (group) {
       PositionGroup.gk => (
           'Goalkeepers',
-          isDark ? const Color(0xFFF5D25B) : const Color(0xFF8A6A00)
+          isDark ? AppColors.darkPendingText : AppColors.goldInk
         ),
       PositionGroup.def => (
           'Defenders',
@@ -92,7 +92,7 @@ class PlayerSection {
         ),
       PositionGroup.fwd => (
           'Forwards',
-          isDark ? const Color(0xFFFF8A94) : AppColors.ghanaRed
+          isDark ? AppColors.darkError : AppColors.ghanaRed
         ),
     };
 
@@ -251,8 +251,8 @@ class _Section extends StatelessWidget {
                       style: textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: isDark
-                            ? const Color(0xFFCFE4FB)
-                            : const Color(0xFF0B3F7A),
+                            ? AppColors.darkInfoText
+                            : AppColors.infoText,
                       ),
                     ),
                   ),
@@ -366,13 +366,13 @@ class PlayerGridCard extends ConsumerWidget {
       switch (status) {
         ApprovalStatus.approved => (
             'Approved',
-            isDark ? const Color(0xFF123D2B) : AppColors.approvedBg,
-            isDark ? const Color(0xFF7BE3B0) : AppColors.approvedText,
+            isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+            isDark ? AppColors.darkApprovedText : AppColors.approvedText,
           ),
         ApprovalStatus.pending => (
             juvenile ? 'Screening' : 'Pending',
             AppColors.ghanaGold,
-            const Color(0xFF3A2C00),
+            AppColors.onGold,
           ),
         ApprovalStatus.rejected => (
             // Juvenile (2.14d): final, or sent back to correct
@@ -381,8 +381,8 @@ class PlayerGridCard extends ConsumerWidget {
                 : notEligible
                     ? 'Not eligible'
                     : 'To correct',
-            isDark ? const Color(0xFF4A1820) : AppColors.rejectedBg,
-            isDark ? const Color(0xFFFF9DA6) : AppColors.rejectedText,
+            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+            isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
           ),
       };
 
@@ -414,24 +414,24 @@ class PlayerGridCard extends ConsumerWidget {
     final (statusText, statusBg, statusInk) = banLeft != null
         ? (
             'Suspended · $banLeft left',
-            isDark ? const Color(0xFF4A1820) : AppColors.rejectedBg,
-            isDark ? const Color(0xFFFF9DA6) : AppColors.rejectedText,
+            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+            isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
           )
         : switch (availability) {
       Availability.available => (
           'Available',
-          isDark ? const Color(0xFF123D2B) : AppColors.approvedBg,
-          isDark ? const Color(0xFF7BE3B0) : AppColors.approvedText,
+          isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+          isDark ? AppColors.darkApprovedText : AppColors.approvedText,
         ),
       Availability.injured => (
           'Injured',
-          isDark ? const Color(0xFF4A1820) : AppColors.rejectedBg,
-          isDark ? const Color(0xFFFF9DA6) : AppColors.rejectedText,
+          isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+          isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
         ),
       Availability.unavailable => (
           'Unavailable',
-          isDark ? AppColors.darkBorder : const Color(0xFFE3EAF2),
-          isDark ? const Color(0xFFCFE4FB) : const Color(0xFF33445A),
+          isDark ? AppColors.darkBorder : AppColors.trackSoft,
+          isDark ? AppColors.darkInfoText : const Color(0xFF33445A),
         ),
       null => _registrationStrip(
           status,
@@ -447,7 +447,7 @@ class PlayerGridCard extends ConsumerWidget {
     // Data saver: a silhouette instead of downloading photos.
     final photo = ref.watch(dataSaverProvider) ? null : player.photoUrl;
     final silhouette = ColoredBox(
-      color: isDark ? const Color(0xFF1E3A5F) : const Color(0xFFDCEAF9),
+      color: isDark ? AppColors.darkInfoBg : AppColors.navPill,
       child: Center(
         child: Icon(
           Icons.person,
@@ -630,7 +630,7 @@ class _ArmbandBadge extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: Color(0xFF3A2C00),
+          color: AppColors.onGold,
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
         ),
@@ -655,7 +655,7 @@ class _TickBox extends StatelessWidget {
         shape: BoxShape.circle,
         color: selected ? scheme.primary : Colors.white.withValues(alpha: 0.9),
         border: Border.all(
-          color: selected ? scheme.primary : const Color(0xFF9FB0C4),
+          color: selected ? scheme.primary : AppColors.darkMuted,
           width: 2,
         ),
       ),

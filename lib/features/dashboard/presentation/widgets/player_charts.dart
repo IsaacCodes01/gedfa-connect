@@ -13,7 +13,7 @@ class CompetitionChart extends StatelessWidget {
   final DashboardStats stats;
 
   static const _blue = [AppColors.deepBlue, AppColors.brandBlue];
-  static const _green = [Color(0xFF00703F), Color(0xFF2FB67A)];
+  static const _green = [AppColors.greenInk, AppColors.greenGlow];
 
   @override
   Widget build(BuildContext context) {
@@ -92,10 +92,10 @@ class _PositionChartState extends State<PositionChart> {
   bool _juvenile = false;
 
   static Color _colorOf(PositionGroup g, bool isDark) => switch (g) {
-    PositionGroup.gk => isDark ? AppColors.ghanaGold : const Color(0xFFE0A800),
+    PositionGroup.gk => isDark ? AppColors.ghanaGold : AppColors.goldDeep,
     PositionGroup.def => isDark ? AppColors.darkPrimary : AppColors.brandBlue,
     PositionGroup.mid => isDark ? AppColors.darkGreen : const Color(0xFF00895A),
-    PositionGroup.fwd => isDark ? const Color(0xFFFF6B78) : AppColors.ghanaRed,
+    PositionGroup.fwd => isDark ? AppColors.redGlow : AppColors.ghanaRed,
   };
 
   static String _plural(PositionGroup g) => switch (g) {

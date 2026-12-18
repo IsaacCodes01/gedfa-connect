@@ -267,8 +267,8 @@ class _Hero extends StatelessWidget {
           center: Alignment.topCenter,
           radius: 1.3,
           colors: played || !f.isScheduled
-              ? const [Color(0xFF3A5C7E), Color(0xFF1B3350), Color(0xFF081A30)]
-              : const [Color(0xFF2E7BD6), Color(0xFF12407A), Color(0xFF081A30)],
+              ? const [Color(0xFF3A5C7E), Color(0xFF1B3350), AppColors.darkNavy]
+              : const [Color(0xFF2E7BD6), Color(0xFF12407A), AppColors.darkNavy],
           stops: const [0, 0.45, 1],
         ),
       ),
@@ -589,7 +589,7 @@ class _CountdownState extends State<_Countdown> {
           box(two(l.inMinutes % 60), 'MIN'),
           const SizedBox(width: 8),
           // Seconds in gold, as on the matchday card (mockup 3.0)
-          box(two(l.inSeconds % 60), 'SEC', color: const Color(0xFFFCD116)),
+          box(two(l.inSeconds % 60), 'SEC', color: AppColors.ghanaGold),
         ],
       ),
     );

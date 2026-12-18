@@ -183,7 +183,7 @@ class _Mark extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
     decoration: BoxDecoration(
       color: captain
-          ? const Color(0xFFFCD116)
+          ? AppColors.ghanaGold
           : Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(5),
     ),
@@ -192,7 +192,7 @@ class _Mark extends StatelessWidget {
       style: TextStyle(
         fontSize: 9.5,
         fontWeight: FontWeight.w800,
-        color: captain ? const Color(0xFF3A2C00) : null,
+        color: captain ? AppColors.onGold : null,
       ),
     ),
   );

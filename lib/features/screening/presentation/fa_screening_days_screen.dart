@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
@@ -456,8 +457,8 @@ class _ComingUp extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final okBg = isDark ? const Color(0xFF123D2B) : const Color(0xFFE3F2EA);
-    final okInk = isDark ? const Color(0xFF7BE3B0) : const Color(0xFF00502F);
+    final okBg = isDark ? AppColors.darkApprovedBg : AppColors.approvedBg;
+    final okInk = isDark ? AppColors.darkApprovedText : AppColors.approvedText;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -574,8 +575,8 @@ class _CountdownBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
-    final ink = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
+    final bg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+    final ink = isDark ? AppColors.darkInfoText : AppColors.infoText;
     final today = DateUtils.isSameDay(day.startsAt.toLocal(), DateTime.now());
 
     return Container(

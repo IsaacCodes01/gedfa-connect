@@ -966,7 +966,7 @@ class _ProgressHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final emptyBar =
-        isDark ? const Color(0xFF13233A) : const Color(0xFFDCE6F2);
+        isDark ? AppColors.darkSurface : AppColors.segmentTrack;
     final style = textTheme.bodySmall
         ?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant);
 

@@ -71,23 +71,23 @@ const announcementIcon = Icons.campaign_rounded;
   return switch (look) {
     NoteLook.ok => (
       Icons.check_rounded,
-      isDark ? const Color(0xFF123D2B) : AppColors.approvedBg,
-      isDark ? const Color(0xFF7BE3B0) : AppColors.approvedText,
+      isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+      isDark ? AppColors.darkApprovedText : AppColors.approvedText,
     ),
     NoteLook.no => (
       Icons.close_rounded,
-      isDark ? const Color(0xFF4A1820) : AppColors.rejectedBg,
-      isDark ? const Color(0xFFFF9DA6) : AppColors.rejectedText,
+      isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+      isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
     ),
     NoteLook.fa => (
       Icons.campaign_outlined,
-      isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA),
+      isDark ? AppColors.darkInfoBg : AppColors.infoBg,
       isDark ? const Color(0xFF9CCBFA) : AppColors.deepBlue,
     ),
     NoteLook.team => (
       Icons.shield_outlined,
-      isDark ? const Color(0xFF3D3410) : AppColors.pendingBg,
-      isDark ? const Color(0xFFF5D25B) : AppColors.pendingText,
+      isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+      isDark ? AppColors.darkPendingText : AppColors.pendingText,
     ),
     NoteLook.ref => (
       Icons.how_to_reg_outlined,

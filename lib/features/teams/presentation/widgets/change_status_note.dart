@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -33,19 +34,19 @@ class ChangeStatusNote extends StatelessWidget {
 
     final (Color bg, Color ink, IconData icon) = switch (change.status) {
       ApprovalStatus.pending => isDark
-          ? (const Color(0xFF3D3410), const Color(0xFFF5D25B),
+          ? (AppColors.darkPendingBg, AppColors.darkPendingText,
               Icons.hourglass_top_rounded)
-          : (const Color(0xFFFFF6CC), const Color(0xFF5C4700),
+          : (AppColors.pendingBg, AppColors.pendingText,
               Icons.hourglass_top_rounded),
       ApprovalStatus.rejected => (
           scheme.error.withValues(alpha: isDark ? 0.22 : 0.10),
-          isDark ? const Color(0xFFFF9AA5) : const Color(0xFF8C1022),
+          isDark ? AppColors.darkDangerText : AppColors.dangerText,
           Icons.error_outline_rounded,
         ),
       ApprovalStatus.approved => isDark
-          ? (const Color(0xFF123D2B), const Color(0xFF7BE3B0),
+          ? (AppColors.darkApprovedBg, AppColors.darkApprovedText,
               Icons.check_circle_outline_rounded)
-          : (const Color(0xFFE3F2EA), const Color(0xFF00502F),
+          : (AppColors.approvedBg, AppColors.approvedText,
               Icons.check_circle_outline_rounded),
     };
 

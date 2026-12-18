@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/utils/phone.dart';
 import 'package:gedfa_connect/core/utils/validators.dart';
@@ -167,9 +168,9 @@ class _OfficialRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chipBg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
-    final chipInk = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
-    final redBg = isDark ? const Color(0xFF4A1820) : const Color(0xFFFDE7EA);
+    final chipBg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+    final chipInk = isDark ? AppColors.darkInfoText : AppColors.infoText;
+    final redBg = isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg;
 
     final name = draft.name.text.trim();
     final phone = draft.phone.text.trim();

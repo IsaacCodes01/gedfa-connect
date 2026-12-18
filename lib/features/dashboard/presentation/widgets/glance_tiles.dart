@@ -50,7 +50,7 @@ class GlanceTiles extends StatelessWidget {
         prefix: 'GH₵',
         label: 'Fees collected',
         progress: s.due == 0 ? 0 : s.collected / s.due,
-        progressColors: const [AppColors.ghanaGreen, Color(0xFF2FB67A)],
+        progressColors: const [AppColors.ghanaGreen, AppColors.greenGlow],
         detail: s.owing == 0
             ? 'Every team has paid ${cedis(Season.fee)}'
             : '$feePercent% of ${cedis(s.due)} · '

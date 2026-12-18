@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
@@ -337,20 +338,20 @@ class _NameCheckBox extends StatelessWidget {
     final similarTo = check.similarTo;
     final (Color bg, Color ink, String text) = check.taken
         ? (
-            isDark ? const Color(0xFF4A1820) : const Color(0xFFFDE7EA),
-            isDark ? const Color(0xFFFF9AA5) : const Color(0xFF8C1022),
+            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+            isDark ? AppColors.darkDangerText : AppColors.dangerText,
             'Another club holds this name. It can\'t be used.',
           )
         : similarTo != null
             ? (
-                isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC),
-                isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+                isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+                isDark ? AppColors.darkPendingText : AppColors.pendingText,
                 'Very close to $similarTo. Check it is not the same club. '
                     "Every player's team name follows.",
               )
             : (
-                isDark ? const Color(0xFF123D2B) : const Color(0xFFE3F2EA),
-                isDark ? const Color(0xFF7BE3B0) : const Color(0xFF00502F),
+                isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+                isDark ? AppColors.darkApprovedText : AppColors.approvedText,
                 "✓ Free. Every player's team name follows; player IDs "
                     "don't change.",
               );

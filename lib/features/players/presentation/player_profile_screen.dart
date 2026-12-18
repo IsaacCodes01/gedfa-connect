@@ -191,7 +191,7 @@ class _Body extends ConsumerWidget {
                                   child: Text(
                                     badge == 'C' ? 'CAPTAIN' : 'VICE-CAPTAIN',
                                     style: const TextStyle(
-                                      color: Color(0xFF3A2C00),
+                                      color: AppColors.onGold,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.3,
@@ -273,8 +273,8 @@ class _Body extends ConsumerWidget {
                       Chip(
                         label: Text(s.label),
                         backgroundColor: isDark
-                            ? const Color(0xFF1E3A5F)
-                            : const Color(0xFFE3EEFA),
+                            ? AppColors.darkInfoBg
+                            : AppColors.infoBg,
                         side: BorderSide.none,
                       ),
                   ],

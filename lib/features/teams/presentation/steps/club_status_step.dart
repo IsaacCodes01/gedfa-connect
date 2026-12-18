@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/files/picked_document.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/features/teams/domain/club_status.dart';
@@ -50,7 +51,7 @@ class ClubStatusStep extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chipBg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
+    final chipBg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
     const gap = SizedBox(height: 14);
 
     final letter = this.letter;

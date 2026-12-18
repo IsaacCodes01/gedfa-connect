@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.51, matches the rules after step 3.6c (M1, M2 and Refresh R-a to R-d changed no Firestore data, 18 Dec 2026)
+**Status:** v2.52, matches the rules after step 3.6c (M1, M2 and Refresh R-a to R-e1 changed no Firestore data, 18 Dec 2026)
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1019,6 +1019,7 @@ Still open:
 | 17 Oct 2026 | v1.2: competitions.`categories` (`division`, `juvenile`; one or both) on `teamRequests` and `teams`; one registration per club. Players gain `category`; juvenile age group derived from date of birth. Juvenile questions added for GEDFA.                                                                          |
 | 18 Oct 2026 | v1.3: players gain`playerCode` (player ID `GE26-0042`, set at FA approval, never changes) and `searchKeys` (name search). New `settings/playerCounter`. Photo change also needs re-approval. Squad size 30 per competition; jersey 1–99 confirmed.                                                                      |
 | 18 Oct 2026 | Positions: 23 (added CB, LFB, RFB, LM, RM, LWF, RWF); position → group table updated to match `position.dart` and the rules. |
+| 18 Dec 2026 | v2.52 (Refresh R-e1): no data or rules change; colours named in the theme only. |
 | 18 Dec 2026 | v2.51 (Refresh R-d): no data or rules change; tab icons (Material Symbols Rounded) and the gold mark only. 463 rules tests (not run: no rules change). |
 | 12 Nov 2026 | v2.50 (Refresh R-c): no data or rules change; theme and button labels only. 463 rules tests. |
 | 12 Nov 2026 | v2.49 (Refresh R-a2): no data or rules change; the start-up animation and the navy Log in header only. 463 rules tests. |

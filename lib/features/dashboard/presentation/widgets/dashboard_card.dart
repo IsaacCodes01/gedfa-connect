@@ -69,8 +69,8 @@ Color dashboardBorder(BuildContext context) =>
 /// The track behind bars and progress lines.
 Color dashboardTrack(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF1B2F4B)
-    : const Color(0xFFE6EDF5);
+    ? AppColors.darkTrack
+    : AppColors.track;
 
 /// A coloured square with an icon (the start of each row and tile).
 class AccentIcon extends StatelessWidget {

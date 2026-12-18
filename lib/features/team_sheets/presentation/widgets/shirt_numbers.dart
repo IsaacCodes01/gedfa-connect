@@ -396,7 +396,7 @@ class _ShirtPickerState extends State<_ShirtPicker> {
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: selected
-                        ? (isDark ? const Color(0xFF0B1626) : Colors.white)
+                        ? (isDark ? AppColors.darkBackground : Colors.white)
                         : null,
                   ),
                 ),
@@ -406,7 +406,7 @@ class _ShirtPickerState extends State<_ShirtPicker> {
                     style: TextStyle(
                       fontSize: 8.5,
                       color: selected
-                          ? (isDark ? const Color(0xFF0B1626) : Colors.white)
+                          ? (isDark ? AppColors.darkBackground : Colors.white)
                           : scheme.onSurfaceVariant,
                     ),
                   ),

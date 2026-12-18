@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
@@ -68,9 +69,9 @@ class _CorrectionBannerState extends ConsumerState<CorrectionBanner> {
 
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
+    final bg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
     final border = isDark ? const Color(0xFF6B5A1C) : const Color(0xFFEAD27A);
-    final ink = isDark ? const Color(0xFFF5D25B) : const Color(0xFF3A2C00);
+    final ink = isDark ? AppColors.darkPendingText : AppColors.onGold;
     final sentBack = request.sentBackAt;
 
     // Sent back: the FA is checking it
@@ -157,9 +158,9 @@ class _CorrectionBannerState extends ConsumerState<CorrectionBanner> {
                   onPressed: _busy ? null : () => _sendBack(request),
                   style: FilledButton.styleFrom(
                     backgroundColor:
-                        isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700),
+                        isDark ? AppColors.darkPendingText : AppColors.pendingText,
                     foregroundColor:
-                        isDark ? const Color(0xFF3A2C00) : Colors.white,
+                        isDark ? AppColors.onGold : Colors.white,
                     minimumSize: const Size.fromHeight(44),
                   ),
                   child: _busy

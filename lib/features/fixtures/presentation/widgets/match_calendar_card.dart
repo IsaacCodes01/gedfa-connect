@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
@@ -10,8 +11,8 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 
 /// The line colour of each kind (mockup TF2).
 Color matchKindColour(MatchKind kind) => switch (kind) {
-  MatchKind.league => const Color(0xFF1E88E5),
-  MatchKind.cup => const Color(0xFFE0A800),
+  MatchKind.league => AppColors.brandBlue,
+  MatchKind.cup => AppColors.goldDeep,
   MatchKind.gala => const Color(0xFF8B5CF6),
 };
 

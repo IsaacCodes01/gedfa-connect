@@ -817,7 +817,7 @@ class _FormatOption extends StatelessWidget {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF00703F),
+                                color: AppColors.greenInk,
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: const Text(

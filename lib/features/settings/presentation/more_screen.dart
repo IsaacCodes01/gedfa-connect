@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/more_paths.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -377,7 +378,7 @@ class _LogOutDialog extends StatelessWidget {
           style: FilledButton.styleFrom(
             // The app theme makes filled buttons full-width; not in a dialog.
             minimumSize: const Size(88, 44),
-            backgroundColor: isDark ? const Color(0xFFC8283A) : scheme.error,
+            backgroundColor: isDark ? AppColors.darkDangerFill : scheme.error,
             foregroundColor: Colors.white,
           ),
           child: const Text('Log out'),

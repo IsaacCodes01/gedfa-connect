@@ -402,8 +402,8 @@ class _SquadBody extends ConsumerWidget {
                         // Juvenile players wait for the screening day
                         label: isDivision ? 'Pending' : 'Screening',
                         color: isDark
-                            ? const Color(0xFFF5D25B)
-                            : const Color(0xFF8A6A00),
+                            ? AppColors.darkPendingText
+                            : AppColors.goldInk,
                         selected: status == ApprovalStatus.pending,
                         onTap: () => pick(ApprovalStatus.pending),
                       ),
@@ -696,8 +696,8 @@ class _ClosedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF3D3410) : const Color(0xFFFFF6CC);
-    final ink = isDark ? const Color(0xFFF5D25B) : const Color(0xFF5C4700);
+    final bg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
+    final ink = isDark ? AppColors.darkPendingText : AppColors.pendingText;
 
     return Container(
       padding: const EdgeInsets.all(12),

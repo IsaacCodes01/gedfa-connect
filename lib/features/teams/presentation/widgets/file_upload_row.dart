@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/widgets/dashed_border.dart';
 
 /// A file slot: a PDF or IMG badge, a title, a second line and a button.
@@ -36,10 +37,10 @@ class FileUploadRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final redBg = isDark ? const Color(0xFF4A1820) : const Color(0xFFFDE7EA);
-    final chipBg = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFE3EEFA);
-    final chipInk = isDark ? const Color(0xFFCFE4FB) : const Color(0xFF0B3F7A);
-    final link = isDark ? const Color(0xFF7DBBFA) : scheme.primary;
+    final redBg = isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg;
+    final chipBg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+    final chipInk = isDark ? AppColors.darkInfoText : AppColors.infoText;
+    final link = isDark ? AppColors.darkLink : scheme.primary;
     final lineColor = showError ? scheme.error : scheme.outline;
 
     final content = Padding(

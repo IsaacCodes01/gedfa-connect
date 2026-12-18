@@ -535,7 +535,7 @@ class _Segmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : const Color(0xFFDCE6F2),
+        color: isDark ? AppColors.darkSurface : AppColors.segmentTrack,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -549,7 +549,7 @@ class _Segmented<T> extends StatelessWidget {
                 button: true,
                 child: Material(
                   color: values[i] == selected
-                      ? (isDark ? const Color(0xFF24476E) : Colors.white)
+                      ? (isDark ? AppColors.darkSegmentOn : Colors.white)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(11),
                   child: InkWell(
@@ -568,7 +568,7 @@ class _Segmented<T> extends StatelessWidget {
                             color: values[i] == selected
                                 ? (isDark
                                     ? AppColors.darkInk
-                                    : const Color(0xFF0B3F7A))
+                                    : AppColors.infoText)
                                 : scheme.onSurfaceVariant,
                           ),
                         ),

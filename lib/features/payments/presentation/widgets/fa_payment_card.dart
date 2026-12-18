@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -19,14 +20,14 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
 ({Color ink, Color bg, Color line}) _greens(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
     ? (
-        ink: const Color(0xFF7BE3B0),
-        bg: const Color(0xFF123D2B),
-        line: const Color(0xFF2E7D57),
+        ink: AppColors.darkApprovedText,
+        bg: AppColors.darkApprovedBg,
+        line: AppColors.darkApprovedLine,
       )
     : (
-        ink: const Color(0xFF00502F),
-        bg: const Color(0xFFE3F2EA),
-        line: const Color(0xFF1E8E5A),
+        ink: AppColors.approvedText,
+        bg: AppColors.approvedBg,
+        line: AppColors.approvedLine,
       );
 
 /// Board R7: one club's season fee, for the FA. Each waiting payment has
@@ -329,7 +330,7 @@ class _PaymentBlockState extends ConsumerState<_PaymentBlock> {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final link = isDark ? const Color(0xFF7DBBFA) : scheme.primary;
+    final link = isDark ? AppColors.darkLink : scheme.primary;
     final greens = _greens(context);
     final payment = widget.payment;
     final canCorrect = payment.recordedByFa && payment.isConfirmed;
@@ -580,7 +581,7 @@ class RecordCashButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final link = isDark ? const Color(0xFF7DBBFA) : scheme.primary;
+    final link = isDark ? AppColors.darkLink : scheme.primary;
 
     return DashedBorder(
       color: scheme.outline,

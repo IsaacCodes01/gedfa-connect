@@ -209,7 +209,7 @@ class _FormState extends ConsumerState<_Form> {
       for (final g in toMiss) (g, _Kind.counts),
       for (final g in blocked) (g, _Kind.blocked),
     ]..sort((a, b) => a.$1.kickoffAt!.compareTo(b.$1.kickoffAt!));
-    final gold = isDark ? const Color(0xFFF5D25B) : const Color(0xFF8A6A00);
+    final gold = isDark ? AppColors.darkPendingText : AppColors.goldInk;
 
     Widget chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
       label: Text(label),
@@ -546,8 +546,8 @@ class _CalendarRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final (redBg, redInk) = banColours(context);
-    final greenBg = isDark ? const Color(0xFF123D2B) : AppColors.approvedBg;
-    final greenInk = isDark ? const Color(0xFF7BE3B0) : AppColors.approvedText;
+    final greenBg = isDark ? AppColors.darkApprovedBg : AppColors.approvedBg;
+    final greenInk = isDark ? AppColors.darkApprovedText : AppColors.approvedText;
     final f = fixture;
     final team = teamId;
 
@@ -558,7 +558,7 @@ class _CalendarRow extends StatelessWidget {
       title = count == 1 ? '1 more match' : '$count more matches';
       sub = 'Not in the calendar yet: missed when they are added';
       look = (
-        isDark ? AppColors.darkBorder : const Color(0xFFE6EDF5),
+        isDark ? AppColors.darkBorder : AppColors.track,
         scheme.onSurfaceVariant,
         Icons.event_busy_outlined,
         null,
@@ -584,7 +584,7 @@ class _CalendarRow extends StatelessWidget {
           'Returns',
         ),
         _Kind.blocked => (
-          isDark ? AppColors.darkBorder : const Color(0xFFE6EDF5),
+          isDark ? AppColors.darkBorder : AppColors.track,
           scheme.onSurfaceVariant,
           Icons.lock_rounded,
           'Blocked',

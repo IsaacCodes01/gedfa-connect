@@ -49,6 +49,53 @@ class AppColors {
   static const rejectedBg = Color(0xFFFDE7EA);
   static const rejectedText = Color(0xFFA10E1F);
 
+  // Status badges in dark mode, and the thin line on a status card (R-e1)
+  static const darkApprovedBg = Color(0xFF123D2B);
+  static const darkApprovedText = Color(0xFF7BE3B0);
+  static const approvedLine = Color(0xFF1E8E5A);
+  static const darkApprovedLine = Color(0xFF2E7D57);
+  static const darkPendingBg = Color(0xFF3D3410);
+  static const darkPendingText = Color(0xFFF5D25B);
+  static const darkRejectedBg = Color(0xFF4A1820);
+  static const darkRejectedText = Color(0xFFFF9DA6);
+
+  // Info: blue notes, hints and tags (R-e1)
+  static const infoBg = Color(0xFFE3EEFA);
+  static const infoText = Color(0xFF0B3F7A);
+  static const darkInfoBg = Color(0xFF1E3A5F);
+  static const darkInfoText = Color(0xFFCFE4FB);
+
+  // Danger: suspensions, corrections, Remove (R-e1). Red is for errors and
+  // removing only (R7).
+  static const dangerText = Color(0xFF8C1022);
+  static const darkDangerText = Color(0xFFFF9AA5);
+  static const darkDangerFill = Color(0xFFC8283A);
+  static const error = Color(0xFFB3122A);
+  static const darkError = Color(0xFFFF8A94);
+
+  // Gold: the selected mark, highlights, waiting (R7)
+  static const onGold = Color(0xFF3A2C00); // text on a gold bubble
+  static const goldInk = Color(0xFF8A6A00);
+  static const goldBg = Color(0xFFFFF4C2);
+  static const goldDeep = Color(0xFFE0A800);
+  static const goldDark = Color(0xFFC99700);
+
+  // Green and red for progress bars and charts (the bright end)
+  static const greenInk = Color(0xFF00703F);
+  static const greenGlow = Color(0xFF2FB67A);
+  static const redGlow = Color(0xFFFF6B78);
+
+  // Tracks (empty bars, shimmer), segmented switches, soft fills
+  static const track = Color(0xFFE6EDF5);
+  static const darkTrack = Color(0xFF1B2F4B);
+  static const trackSoft = Color(0xFFE3EAF2);
+  static const segmentTrack = Color(0xFFDCE6F2);
+  static const darkSegmentOn = Color(0xFF24476E);
+  static const darkChoiceFill = Color(0xFF16304F);
+
+  /// The soft shadow under photos and the intro pictures
+  static const softShadow = Color(0x38000000);
+
   // Dashboard (2.12): softer card border, and the header gradient
   static const cardBorder = Color(0xFFDCE5EF);
   static const darkCardBorder = Color(0xFF22385A);

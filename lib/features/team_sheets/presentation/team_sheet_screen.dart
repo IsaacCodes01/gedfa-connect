@@ -1510,7 +1510,7 @@ class _Armband extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: captain
-            ? const Color(0xFFFCD116)
+            ? AppColors.ghanaGold
             : Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(5),
       ),
@@ -1519,7 +1519,7 @@ class _Armband extends StatelessWidget {
         style: TextStyle(
           fontSize: 9.5,
           fontWeight: FontWeight.w800,
-          color: captain ? const Color(0xFF3A2C00) : null,
+          color: captain ? AppColors.onGold : null,
         ),
       ),
     );
@@ -1569,7 +1569,7 @@ class _PickSwitch extends StatelessWidget {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: on
-                      ? (isDark ? const Color(0xFF0B1626) : Colors.white)
+                      ? (isDark ? AppColors.darkBackground : Colors.white)
                       : scheme.onSurfaceVariant,
                 ),
               ),

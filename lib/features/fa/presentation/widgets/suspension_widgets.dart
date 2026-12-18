@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fa/presentation/widgets/review_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
@@ -15,14 +16,14 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
   final isDark = Theme.of(context).brightness == Brightness.dark;
   return isDark
       ? (
-          bg: const Color(0xFF4A1820),
+          bg: AppColors.darkRejectedBg,
           border: const Color(0xFF7A2A36),
-          ink: const Color(0xFFFF9AA5),
+          ink: AppColors.darkDangerText,
         )
       : (
           bg: const Color(0xFFFBE3E7),
           border: const Color(0xFFE9B7C0),
-          ink: const Color(0xFF8C1022),
+          ink: AppColors.dangerText,
         );
 }
 
@@ -283,7 +284,7 @@ class _SuspendSheetState extends State<_SuspendSheet> {
                       style: FilledButton.styleFrom(
                         backgroundColor:
                             Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFFC8283A)
+                            ? AppColors.darkDangerFill
                             : scheme.error,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(50),

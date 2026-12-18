@@ -591,7 +591,7 @@ class _SlowBox extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0x1FFFFFFF),
+            color: Colors.white12,
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Row(

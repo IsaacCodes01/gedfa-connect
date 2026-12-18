@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/color_hex.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -59,7 +60,7 @@ class FixtureSide {
     name: map?['name'] as String? ?? '',
     shortName: map?['shortName'] as String? ?? '',
     logoUrl: map?['logoUrl'] as String?,
-    colour: colorFromHex(map?['colour'] as String?) ?? const Color(0xFF1E88E5),
+    colour: colorFromHex(map?['colour'] as String?) ?? AppColors.brandBlue,
   );
 }
 

@@ -116,7 +116,7 @@ class RefereeHomeScreen extends ConsumerWidget {
             label: 'GEDFA CONNECT · REFEREE',
             crest: CircleAvatar(
               radius: 26,
-              backgroundColor: const Color(0xFF0F1B2D),
+              backgroundColor: AppColors.ink,
               child: Text(
                 name.isEmpty ? 'R' : initialsFor(name),
                 style: const TextStyle(

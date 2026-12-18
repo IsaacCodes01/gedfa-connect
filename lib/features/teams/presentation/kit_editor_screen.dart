@@ -6,9 +6,9 @@ import 'package:gedfa_connect/features/teams/presentation/widgets/kit_editor.dar
 import 'package:gedfa_connect/features/teams/presentation/widgets/kit_preview.dart';
 
 const _blankKit = Kit(
-  primary: Color(0xFFFFFFFF),
-  shorts: Color(0xFFFFFFFF),
-  socks: Color(0xFFFFFFFF),
+  primary: Colors.white,
+  shorts: Colors.white,
+  socks: Colors.white,
 );
 
 class KitEditorScreen extends StatefulWidget {

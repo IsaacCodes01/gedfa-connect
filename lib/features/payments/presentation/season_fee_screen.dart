@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -184,8 +185,8 @@ class _Banner extends StatelessWidget {
     final (bg, ink) = summary.isPaid
         ? (greens.bg, greens.ink)
         : isDark
-            ? (const Color(0xFF3D3410), const Color(0xFFF5D25B))
-            : (const Color(0xFFFFF6CC), const Color(0xFF5C4700));
+            ? (AppColors.darkPendingBg, AppColors.darkPendingText)
+            : (AppColors.pendingBg, AppColors.pendingText);
 
     return Container(
       padding: const EdgeInsets.all(12),

@@ -227,7 +227,7 @@ class _NeedRow extends StatelessWidget {
                 child: Text(
                   need.count > 99 ? '99+' : '${need.count}',
                   style: const TextStyle(
-                    color: Color(0xFF3A2C00),
+                    color: AppColors.onGold,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),

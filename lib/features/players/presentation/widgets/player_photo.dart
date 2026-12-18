@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/utils/passport_photo.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
@@ -114,7 +115,7 @@ class PassportPhoto extends StatelessWidget {
           border: Border.all(color: scheme.surface, width: 4),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x38000000),
+              color: AppColors.softShadow,
               blurRadius: 24,
               offset: Offset(0, 10),
             ),

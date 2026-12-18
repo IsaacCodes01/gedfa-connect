@@ -357,7 +357,7 @@ class _Badge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: captain ? const Color(0xFFFCD116) : tone.background(isDark),
+        color: captain ? AppColors.ghanaGold : tone.background(isDark),
       ),
       child: icon != null
           ? Icon(icon, size: 19, color: tone.foreground(isDark))
@@ -367,7 +367,7 @@ class _Badge extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 fontSize: text!.length > 1 ? 12.5 : 14,
                 color: captain
-                    ? const Color(0xFF3A2C00)
+                    ? AppColors.onGold
                     : tone.foreground(isDark),
               ),
             ),
