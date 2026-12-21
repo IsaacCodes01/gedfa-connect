@@ -137,6 +137,11 @@ class Routes {
       '${ageGroup == null ? '' : '&g=$ageGroup'}';
   static String teamMatch(String id) => '$teamFixtures/match/$id';
 
+  /// A played match's result (MT-g): the score, and until the referee's
+  /// report is approved (Phase 4) "Result to come".
+  static String adminMatchResult(String id) => '$adminFixtures/result/$id';
+  static String teamMatchResult(String id) => '$teamFixtures/result/$id';
+
   /// One team's sheet, read only (3.2): the FA any time, the opponent from
   /// the lock.
   static String adminMatchSheet(String id, String teamId) =>

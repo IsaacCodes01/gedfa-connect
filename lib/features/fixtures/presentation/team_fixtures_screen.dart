@@ -24,6 +24,10 @@ import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_status.dart';
@@ -315,12 +319,26 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
                     children: [for (final f in postponed) row(f)],
                   ),
                 ],
+                // MT-g: the last results as circles, then a card per match
                 if (_list == FixtureList.results && played.isNotEmpty) ...[
-                  const DashboardSectionTitle(
-                    title: 'Played',
-                    trailing: 'Results come in Phase 4',
+                  _FormCard(
+                    label: team == null
+                        ? shown.label
+                        : '${team.sideName(shown)} · ${shown.label}',
+                    played: FixtureList.results.pick(allShown, now),
+                    teamId: teamId,
                   ),
-                  FixtureListCard(children: [for (final f in played) row(f)]),
+                  for (final f in played) ...[
+                    MatchdayHeading(
+                      title: 'Matchday ${f.round}',
+                      dates: formatShortDate(f.kickoffAt!),
+                    ),
+                    ResultCard(
+                      fixture: f,
+                      teamId: teamId,
+                      onTap: () => context.push(Routes.teamMatchResult(f.id)),
+                    ),
+                  ],
                 ],
                 if (_list == FixtureList.off && cancelled.isNotEmpty) ...[
                   const DashboardSectionTitle(title: 'Cancelled'),
@@ -627,6 +645,58 @@ class _DueBox extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The team's Results card (MT-g, mockup MT4b): its last five results as
+/// W / D / L circles, newest on the right ("?" until the referee's reports
+/// are approved in Phase 4), and how many it has played.
+class _FormCard extends StatelessWidget {
+  const _FormCard({
+    required this.label,
+    required this.played,
+    required this.teamId,
+  });
+
+  final String label;
+
+  /// Played matches, newest first.
+  final List<Fixture> played;
+  final String teamId;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = played.take(5).toList().reversed.toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SummaryCard(
+        label: label,
+        big: 'Last ${last.length}',
+        small: 'newest on the right',
+        watermark: AppIcons.teamCrest,
+        pill: Row(
+          children: [
+            for (final f in last) ...[
+              ResultCircle(
+                // Scores come with Phase 4's reports
+                mark: ResultMark.of(f, teamId, null),
+                size: 26,
+                ring: true,
+              ),
+              const SizedBox(width: 5),
+            ],
+          ],
+        ),
+        glass: [
+          GlassFact(number: '${played.length}', word: 'played'),
+          const GlassFact(
+            number: "Results come with the referee's report",
+            word: 'after Phase 4',
+            flex: 3,
+          ),
         ],
       ),
     );

@@ -222,6 +222,18 @@ class AppColors {
   ];
   static const glassRed = Color(0x38FF9DA6);
   static const glassRedInk = Color(0xFFFFD3D8);
+
+  // MT-g (mockup MT4b): the FA's Results card (green), the navy date strip
+  // of a result card in dark mode, and a draw's grey circle
+  static const resultsGreenDeep = Color(0xFF06331F);
+  static const resultsGreenLight = Color(0xFF1E9E5E);
+  static const resultsGradient = [resultsGreenDeep, greenInk, resultsGreenLight];
+  static const darkResultsGradient = [
+    Color(0xFF03200F),
+    resultsGreenDeep,
+    Color(0xFF0B5A33),
+  ];
+  static const darkResultStrip = Color(0xFF1B3354);
 }
 
 /// The coloured icon chips on the dashboard (2.12): a soft background

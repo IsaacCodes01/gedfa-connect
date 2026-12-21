@@ -21,6 +21,7 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
@@ -275,6 +276,26 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
         else
           Padding(padding: const EdgeInsets.only(bottom: 12), child: season),
       ];
+    } else if (_list == FixtureList.results) {
+      // MT-g: the league's results so far (scores come with Phase 4)
+      final played = FixtureList.results.pick(league, now).length;
+      summary = [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: SummaryCard(
+            label: '${_category.label} League · results',
+            big: '$played played',
+            small: 'of ${glance.matches}',
+            watermark: Icons.scoreboard_rounded,
+            colors: AppColors.resultsGradient,
+            darkColors: AppColors.darkResultsGradient,
+            glass: [
+              GlassFact(number: '$played', word: 'results to come'),
+              const GlassFact(number: 'Phase 4', word: 'scores from reports'),
+            ],
+          ),
+        ),
+      ];
     } else {
       summary = const [];
     }
@@ -369,7 +390,14 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
                 ? () => _openRound(matches.first)
                 : null,
           ),
-          for (final f in matches) card(f),
+          for (final f in matches)
+            if (_list == FixtureList.results)
+              ResultCard(
+                fixture: f,
+                onTap: () => context.push(Routes.adminMatchResult(f.id)),
+              )
+            else
+              card(f),
         ],
       ];
     }

@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.67, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026); S9 intro photos and MT-a to MT-f changed no data
+**Status:** v2.68, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026); S9 intro photos and MT-a to MT-g changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1031,6 +1031,7 @@ Still open:
 | 21 Dec 2026 | v2.65 (MT-d FA Fixtures look: season + Today cards, match cards): no data or rules change. |
 | 21 Dec 2026 | v2.66 (MT-e Competitions look): no data or rules change. |
 | 21 Dec 2026 | v2.67 (MT-f Fixtures list and matchday dropdowns, FA and team): no data or rules change. |
+| 21 Dec 2026 | v2.68 (MT-g result cards and the Match result page; scores wait for Phase 4's approved reports): no data or rules change. |
 | 21 Dec 2026 | v2.62 (MT-a icons): no data or rules change; Isaac's pictures `assets/images/football-club.png`, `calendar.png`, `passing.png` are app icons. |
 | 21 Dec 2026 | v2.61 (S9 intro photos, P1): no data or rules change; the photos are app pictures (`assets/images/winners.jpg`, `referees.jpg`, `presenting.jpg`). |
 | 21 Dec 2026 | v2.60 (MS-d Help & contact): `settings/league` gains `contactPhone`, `contactWhatsApp`, `contactEmail`, `officePlace`, `officeDirections`, `officeDays`, `officeOpens`, `officeCloses`, all **chairman only** (rules `isValidContacts`, `touchesChairmanFields`), shown on everyone's Help & contact page; GEDFA gives the real details later. 466 rules tests. |

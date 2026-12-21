@@ -434,7 +434,13 @@ class SummaryCard extends StatelessWidget {
                       children: [
                         for (var i = 0; i < boxes.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
-                          Expanded(child: boxes[i]),
+                          Expanded(
+                            flex: switch (boxes[i]) {
+                              GlassFact(:final flex) => flex,
+                              _ => 1,
+                            },
+                            child: boxes[i],
+                          ),
                         ],
                       ],
                     ),
@@ -461,7 +467,13 @@ class GlassFact extends StatelessWidget {
     this.red = false,
     this.arrow = false,
     this.onTap,
+    this.flex = 1,
   });
+
+  /// How wide, next to the other boxes (1 = the same). A wide box shows
+  /// [number] as words that may take two lines (MT-g: "Results come with
+  /// the referee's report").
+  final int flex;
 
   final String number;
   final String word;
@@ -492,17 +504,28 @@ class GlassFact extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
+          if (flex > 1)
+            Text(
               number,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: ink,
-                fontSize: 15,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
+            )
+          else
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                number,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
           // Four boxes in a row (Juvenile): the word gets smaller, not cut
           FittedBox(
             fit: BoxFit.scaleDown,

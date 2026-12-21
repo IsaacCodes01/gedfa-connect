@@ -316,6 +316,13 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ An empty list for that matchday: the picture and "Nothing coming up on this matchday" / "No results on this matchday yet" / "Nothing postponed or cancelled" (with a tick)
 - [ ] ✅ Team Fixtures (List): the same two pills; Coming up keeps the Next match card; the Calendar shows every matchday whatever the pill says
 
+**MT-g Result cards and the Match result page (MT4b)**
+- [ ] ✅ FA Fixtures › Results: a **green** card "Division League · results", "N played of M", boxes **results to come** and **Phase 4 · scores from reports**
+- [ ] ✅ Result cards (different from Coming up on purpose): a **navy date strip** (SAT / 2 / JAN), the two teams on two rows with small crests and "–" score boxes, a gold **Result to come** tag and the ground; on the right **—** (FA) or a grey **?** (team); Juvenile shows the age pill
+- [ ] ✅ Team Fixtures › Results: a navy card "Royal Unique FC · Division", **Last N** "newest on the right" with **?** circles, boxes **played** and "Results come with the referee's report · after Phase 4"; then each played match under "Matchday N"
+- [ ] ✅ Tap a result: the **Match result** page (Division · Matchday 3): navy scoreboard (day, ground, both crests, "– –", gold **PLAYED**), the **Result to come** card with the steps **1 · Played** (green, the day), **2 · Report sent**, **3 · Approved**, and **Open match details**, which opens Match details as before (FA and team)
+- [ ] ✅ Coming up and Postponed and cancelled cards still open **Match details** directly
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

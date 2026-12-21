@@ -396,6 +396,18 @@ void main() {
         );
         expect(find.text('Next match'), findsOneWidget);
         expect(find.textContaining('Team sheet due'), findsOneWidget);
+        // MT-g: Results, with the last results as circles (m3 is played)
+        await tester.tap(find.byKey(const ValueKey('listPill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('list-results')));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Last 1', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.text('Result to come'), findsOneWidget);
+        expect(find.text('?'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets(

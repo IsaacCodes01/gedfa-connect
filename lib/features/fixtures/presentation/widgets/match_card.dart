@@ -185,7 +185,7 @@ class _MatchCardState extends State<MatchCard> {
             ),
           ],
           const SizedBox(height: 10),
-          const _DashedLine(),
+          const DashedLine(),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -301,9 +301,10 @@ class _Side extends StatelessWidget {
   );
 }
 
-/// The dashed line above a card's ground and officials.
-class _DashedLine extends StatelessWidget {
-  const _DashedLine();
+/// The dashed line above a card's ground and officials (and a result
+/// card's ground).
+class DashedLine extends StatelessWidget {
+  const DashedLine({super.key});
 
   @override
   Widget build(BuildContext context) => SizedBox(

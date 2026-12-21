@@ -13,6 +13,8 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/fa_fixtures_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/match_result_screen.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
@@ -375,10 +377,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('list-results')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    // Results: only e (Sat 2 Jan); no season card
-    expect(find.byType(MatchCard), findsOneWidget);
+    // Results (MT-g): only e (Sat 2 Jan), as a result card; the green card
+    expect(find.byType(ResultCard), findsOneWidget);
+    expect(find.byType(MatchCard), findsNothing);
     expect(find.text('Mumford Eagles'), findsOneWidget);
     expect(find.byType(SwipeCards), findsNothing);
+    expect(find.text('Division League · results'), findsOneWidget);
+    expect(find.text('results to come'), findsOneWidget);
+    expect(find.text('Result to come'), findsOneWidget);
+    expect(find.text('SAT'), findsOneWidget);
+    expect(find.text('JAN'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -415,5 +423,81 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(MatchCard), findsNWidgets(2));
     expect(find.text('All matchdays'), findsOneWidget);
+  });
+
+  group('MT-g results', () {
+    final e = _fixtures.firstWhere((f) => f.id == 'e');
+
+    test('W, D or L for a team; nothing without a score', () {
+      // e: Mumford Eagles (home) v Apam Youth
+      expect(ResultMark.of(e, 'mue', (home: 2, away: 0)), ResultMark.win);
+      expect(ResultMark.of(e, 'apy', (home: 2, away: 0)), ResultMark.loss);
+      expect(ResultMark.of(e, 'apy', (home: 1, away: 1)), ResultMark.draw);
+      expect(ResultMark.of(e, 'apy', null), isNull);
+    });
+
+    Future<void> card(WidgetTester tester, Widget child, Brightness b) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: b == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+            home: Scaffold(
+              body: Center(child: SizedBox(width: 320, child: child)),
+            ),
+          ),
+        );
+
+    for (final b in Brightness.values) {
+      testWidgets('a result card with and without a score, $b', (tester) async {
+        await card(tester, ResultCard(fixture: e), b);
+        expect(find.text('Result to come'), findsOneWidget);
+        expect(find.text('–'), findsNWidgets(2));
+        expect(find.text('—'), findsOneWidget);
+        // Phase 4: the score, FT for the FA, W / D / L for a team
+        await card(
+          tester,
+          ResultCard(fixture: e, score: (home: 2, away: 0)),
+          b,
+        );
+        expect(find.text('Result to come'), findsNothing);
+        expect(find.text('0'), findsOneWidget);
+        expect(find.text('FT'), findsOneWidget);
+        await card(
+          tester,
+          ResultCard(fixture: e, teamId: 'apy', score: (home: 2, away: 0)),
+          b,
+        );
+        expect(find.text('L'), findsOneWidget);
+        await card(tester, ResultCard(fixture: e, teamId: 'apy'), b);
+        expect(find.text('?'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the Match result page: result to come, $b', (tester) async {
+        tester.view.physicalSize = const Size(320, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              fixtureProvider.overrideWith((ref, id) => Stream.value(e)),
+            ],
+            child: MaterialApp(
+              theme: b == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+              home: const MatchResultScreen(fixtureId: 'e', isFa: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Match result'), findsOneWidget);
+        expect(find.text('Division · Matchday 3'), findsOneWidget);
+        expect(find.text('– –'), findsOneWidget);
+        expect(find.text('PLAYED'), findsOneWidget);
+        expect(find.text('Result to come'), findsOneWidget);
+        expect(find.text('1 · Played'), findsOneWidget);
+        expect(find.text('3 · Approved'), findsOneWidget);
+        expect(find.text('Open match details'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
