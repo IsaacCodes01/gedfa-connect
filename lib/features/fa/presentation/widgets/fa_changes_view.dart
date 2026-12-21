@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
-import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -61,19 +62,16 @@ class FaChangesView extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Heading(
-              'WAITING FOR YOU · $teamCount ${teamCount == 1 ? 'TEAM' : 'TEAMS'}'
-              ' · $changeCount ${changeCount == 1 ? 'CHANGE' : 'CHANGES'}',
+            LineTitle(
+              'Waiting for you · $teamCount ${teamCount == 1 ? 'team' : 'teams'}'
+              ' · $changeCount ${changeCount == 1 ? 'change' : 'changes'}',
             ),
             if (waiting.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: EmptyView(
-                  icon: Icons.inbox_outlined,
-                  title: 'Nothing waiting',
-                  message: 'When a team asks to change its name, short name '
-                      'or logo, or to add a competition, it appears here.',
-                ),
+              const EmptyArt(
+                title: 'Nothing waiting',
+                message:
+                    'When a team asks to change its name, short name '
+                    'or logo, or to add a competition, it appears here.',
               )
             else
               for (final MapEntry(key: teamId, value: changes)
@@ -82,20 +80,20 @@ class FaChangesView extends ConsumerWidget {
                   // Newest first, like the team's screen
                   changes: changes.reversed.toList(),
                   team: teamOf(teamId),
-                  onTap: () =>
-                      context.open(Routes.adminTeamChanges(teamId)),
+                  onTap: () => context.open(Routes.adminTeamChanges(teamId)),
                 ),
                 const SizedBox(height: 10),
               ],
             if (done.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const _Heading('DECIDED'),
+              const LineTitle('Decided'),
               for (final change in done.take(_decidedShown))
                 _DecidedLine(change: change),
             ],
             const SizedBox(height: 16),
             const _InfoBox(
-              text: 'Direct changes (kits, officials, ground) are not here: '
+              text:
+                  'Direct changes (kits, officials, ground) are not here: '
                   'they show as notes in the bell, e.g. "Royal Unique FC '
                   'updated their kits".',
             ),
@@ -106,52 +104,37 @@ class FaChangesView extends ConsumerWidget {
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
-      ),
-    );
-  }
-}
-
 /// "Name → Golden Unity Stars FC", "Add Juvenile (plays Division)"
 TextSpan asksText(TeamChange change) {
   const bold = TextStyle(fontWeight: FontWeight.w700);
   return switch (change.kind) {
-      TeamChangeKind.name => TextSpan(children: [
-          const TextSpan(text: 'Name → '),
-          TextSpan(text: change.to, style: bold),
-        ]),
-      TeamChangeKind.shortName => TextSpan(children: [
-          const TextSpan(text: 'Short name → '),
-          TextSpan(text: change.to, style: bold),
-        ]),
-      TeamChangeKind.logo => const TextSpan(text: 'New logo'),
-      TeamChangeKind.competition => TextSpan(children: [
-          const TextSpan(text: 'Add '),
-          TextSpan(text: change.competition?.label ?? change.to, style: bold),
-          TextSpan(
-            text: ' (plays ${competitionsText(change.fromCompetitions)})',
-          ),
-        ]),
-      TeamChangeKind.juvenileName => TextSpan(children: [
-          const TextSpan(text: 'Juvenile side name → '),
-          TextSpan(text: change.isBackToB ? '"B"' : change.to, style: bold),
-        ]),
-    };
+    TeamChangeKind.name => TextSpan(
+      children: [
+        const TextSpan(text: 'Name → '),
+        TextSpan(text: change.to, style: bold),
+      ],
+    ),
+    TeamChangeKind.shortName => TextSpan(
+      children: [
+        const TextSpan(text: 'Short name → '),
+        TextSpan(text: change.to, style: bold),
+      ],
+    ),
+    TeamChangeKind.logo => const TextSpan(text: 'New logo'),
+    TeamChangeKind.competition => TextSpan(
+      children: [
+        const TextSpan(text: 'Add '),
+        TextSpan(text: change.competition?.label ?? change.to, style: bold),
+        TextSpan(text: ' (plays ${competitionsText(change.fromCompetitions)})'),
+      ],
+    ),
+    TeamChangeKind.juvenileName => TextSpan(
+      children: [
+        const TextSpan(text: 'Juvenile side name → '),
+        TextSpan(text: change.isBackToB ? '"B"' : change.to, style: bold),
+      ],
+    ),
+  };
 }
 
 /// One team with changes waiting: logo, team, a line per change, when
@@ -184,90 +167,72 @@ class _TeamChangesCard extends StatelessWidget {
     final whenText = count == 1
         ? [...dates, '"${changes.first.reason}"'].join(' · ')
         : dates.isEmpty || dates.first == dates.last
-            ? dates.firstOrNull ?? ''
-            : '${dates.first} – ${dates.last}';
+        ? dates.firstOrNull ?? ''
+        : '${dates.first} – ${dates.last}';
 
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TeamLogo(
-                label: initialsFor(name),
-                color: team?.logoColor ?? scheme.primary,
-                url: team?.logoUrl,
-                size: 46,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    for (final change in changes)
-                      Text.rich(
-                        TextSpan(children: [
-                          const TextSpan(text: '•  '),
-                          asksText(change),
-                        ]),
-                        style: textTheme.bodyMedium,
-                      ),
-                    const SizedBox(height: 2),
-                    Text(
-                      whenText,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // "3 changes" in gold: waiting for the FA
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.ghanaGold,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      count == 1 ? '1 change' : '$count changes',
-                      style: const TextStyle(
-                        color: AppColors.onGold,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+    // MT-b: the team card look (gold edge = waiting for the FA)
+    return EdgeCard(
+      edge: CardEdge.waiting,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TeamLogo(
+            label: initialsFor(name),
+            color: team?.logoColor ?? scheme.primary,
+            url: team?.logoUrl,
+            size: 46,
+            square: true,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 10),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                ),
+                const SizedBox(height: 2),
+                for (final change in changes)
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(text: '•  '),
+                        asksText(change),
+                      ],
+                    ),
+                    style: textTheme.bodyMedium,
+                  ),
+                const SizedBox(height: 2),
+                Text(
+                  whenText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // "3 changes" in gold: waiting for the FA
+              TonePill(
+                count == 1 ? '1 change' : '$count changes',
+                PillTone.gold,
               ),
+              const SizedBox(height: 10),
+              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -291,8 +256,8 @@ class _DecidedLine extends StatelessWidget {
         '${approved ? '✓' : '✕'} ${change.teamName}: ${change.decidedText} · '
         '${approved ? 'approved' : 'rejected'}$when',
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

@@ -17,7 +17,7 @@ void main() {
       'Home': Symbols.home_rounded,
       'Squad': Symbols.groups_3_rounded,
       'Fixtures': AppIcons.fixtures, // MT-a: Isaac's calendar.png
-      'Profiles': Symbols.badge_rounded,
+      'Profiles': AppIcons.profiles, // MT-a2: resume.png
       'More': Symbols.grid_view_rounded,
     });
     expect(icons(adminDestinations), {

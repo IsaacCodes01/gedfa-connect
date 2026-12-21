@@ -10,6 +10,7 @@ class TeamLogo extends StatelessWidget {
     this.bytes,
     this.url,
     this.size = 72,
+    this.square = false,
   });
 
   final String label;
@@ -18,11 +19,15 @@ class TeamLogo extends StatelessWidget {
   final String? url;
   final double size;
 
+  /// A rounded square with a soft shadow (MT-b team cards), not a circle.
+  final bool square;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final textColor =
-        color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+    final textColor = color.computeLuminance() > 0.5
+        ? Colors.black
+        : Colors.white;
 
     final fallback = Container(
       color: color,
@@ -53,15 +58,36 @@ class TeamLogo extends StatelessWidget {
     return Semantics(
       image: true,
       label: '$label logo',
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: scheme.onSurface.withValues(alpha: 0.2)),
-        ),
-        child: ClipOval(child: image),
-      ),
+      child: square
+          ? Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(size * 0.3),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(size * 0.3),
+                child: image,
+              ),
+            )
+          : Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: scheme.onSurface.withValues(alpha: 0.2),
+                ),
+              ),
+              child: ClipOval(child: image),
+            ),
     );
   }
 }

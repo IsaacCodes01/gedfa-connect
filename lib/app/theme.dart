@@ -190,6 +190,17 @@ class AppColors {
     heroDark,
     darkHeroBlue,
   ];
+
+  // MT-b (mockup MT2): the light-gold glass box in dark mode, the "all
+  // caught up" picture (a soft blue disc, a white tray with a shadow) and
+  // the green edge of an approved card in dark mode
+  static const darkGoldGlass = Color(0x38FCD116);
+  static const darkGoldGlassInk = Color(0xFFFFE58A);
+  static const discLight = Color(0xFFE1ECFA);
+  static const discShade = Color(0xFFC9DCF5);
+  static const darkDiscShade = Color(0xFF142B47);
+  static const trayShadow = Color(0x2E0F2A4A);
+  static const darkApprovedEdge = Color(0xFF3FBF7F);
 }
 
 /// The coloured icon chips on the dashboard (2.12): a soft background

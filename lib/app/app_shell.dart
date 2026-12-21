@@ -33,7 +33,7 @@ final teamDestinations = [
     icon: AppIcons.fixtures,
     label: 'Fixtures',
   ),
-  const ShellDestination(icon: Symbols.badge_rounded, label: 'Profiles'),
+  const ShellDestination(icon: AppIcons.profiles, label: 'Profiles'),
   const ShellDestination(icon: Symbols.grid_view_rounded, label: 'More'),
 ];
 

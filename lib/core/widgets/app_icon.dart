@@ -23,11 +23,15 @@ abstract final class AppIcons {
   /// The FA's Players tab (passing.png: a player passing the ball).
   static const players = IconData(0xE003, fontFamily: _family);
 
+  /// The team's Profiles tab (resume.png: a profile sheet and a pencil).
+  static const profiles = IconData(0xE004, fontFamily: _family);
+
   /// The picture behind [icon], or null for a normal icon.
   static String? pictureOf(IconData icon) => switch (icon) {
     teamCrest => 'assets/images/football-club.png',
     fixtures => 'assets/images/calendar.png',
     players => 'assets/images/passing.png',
+    profiles => 'assets/images/resume.png',
     _ => null,
   };
 }

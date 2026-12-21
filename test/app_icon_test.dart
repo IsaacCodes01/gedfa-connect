@@ -12,11 +12,13 @@ void main() {
         'assets/images/football-club.png');
     expect(AppIcons.pictureOf(AppIcons.fixtures), 'assets/images/calendar.png');
     expect(AppIcons.pictureOf(AppIcons.players), 'assets/images/passing.png');
+    expect(AppIcons.pictureOf(AppIcons.profiles), 'assets/images/resume.png');
     expect(AppIcons.pictureOf(Icons.home_rounded), isNull);
     for (final picture in [
       'assets/images/football-club.png',
       'assets/images/calendar.png',
       'assets/images/passing.png',
+      'assets/images/resume.png',
     ]) {
       expect(File(picture).existsSync(), isTrue, reason: picture);
     }
@@ -46,6 +48,7 @@ void main() {
     expect(iconOf(adminDestinations, 'Players'), AppIcons.players);
     expect(iconOf(adminDestinations, 'Fixtures'), AppIcons.fixtures);
     expect(iconOf(teamDestinations, 'Fixtures'), AppIcons.fixtures);
+    expect(iconOf(teamDestinations, 'Profiles'), AppIcons.profiles);
   });
 
   test('no shield icon is left for a team (MT1: the crest everywhere)', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/pitch_lines_painter.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 
@@ -293,6 +294,8 @@ class SummaryCard extends StatelessWidget {
     this.ring,
     this.pill,
     this.facts = const [],
+    this.glass = const [],
+    this.watermark,
     this.colors,
     this.darkColors,
   });
@@ -312,6 +315,12 @@ class SummaryCard extends StatelessWidget {
   /// The glass boxes: (number, word).
   final List<(String, String)> facts;
 
+  /// Glass boxes that can be gold or tapped (MT-b), after [facts].
+  final List<GlassFact> glass;
+
+  /// A big faint icon in the top right corner (FA Teams: the crest).
+  final IconData? watermark;
+
   /// Another gradient (Juvenile screening: violet).
   final List<Color>? colors;
   final List<Color>? darkColors;
@@ -319,6 +328,10 @@ class SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _isDark(context);
+    final boxes = <Widget>[
+      for (final (number, word) in facts) GlassFact(number: number, word: word),
+      ...glass,
+    ];
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -375,6 +388,18 @@ class SummaryCard extends StatelessWidget {
           const Positioned.fill(
             child: CustomPaint(painter: PitchLinesPainter()),
           ),
+          if (watermark != null)
+            Positioned(
+              right: -14,
+              top: -10,
+              child: ExcludeSemantics(
+                child: AppIcon(
+                  watermark!,
+                  size: 120,
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -390,15 +415,18 @@ class SummaryCard extends StatelessWidget {
                       Expanded(child: words),
                     ],
                   ),
-                if (facts.isNotEmpty) ...[
+                if (boxes.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      for (var i = 0; i < facts.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: _GlassFact(facts[i])),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < boxes.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          Expanded(child: boxes[i]),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ],
               ],
@@ -410,40 +438,81 @@ class SummaryCard extends StatelessWidget {
   }
 }
 
-class _GlassFact extends StatelessWidget {
-  const _GlassFact(this.fact);
+/// One glass box on a [SummaryCard]: a number over a word. [gold] makes it
+/// light gold (something waits for you, MT-b); [arrow] adds a small ›
+/// after the word; [onTap] makes it a button (it opens that list).
+class GlassFact extends StatelessWidget {
+  const GlassFact({
+    super.key,
+    required this.number,
+    required this.word,
+    this.gold = false,
+    this.arrow = false,
+    this.onTap,
+  });
 
-  final (String, String) fact;
+  final String number;
+  final String word;
+  final bool gold;
+  final bool arrow;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.glassWhite,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    final dark = _isDark(context);
+    final background = !gold
+        ? AppColors.glassWhite
+        : (dark ? AppColors.darkGoldGlass : AppColors.goldBg);
+    final ink = !gold
+        ? Colors.white
+        : (dark ? AppColors.darkGoldGlassInk : AppColors.pendingText);
+    final wordInk = gold ? ink : Colors.white70;
+
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              fact.$1,
-              style: const TextStyle(
-                color: Colors.white,
+              number,
+              style: TextStyle(
+                color: ink,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          Text(
-            fact.$2,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white70, fontSize: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  word,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: wordInk, fontSize: 10),
+                ),
+              ),
+              if (arrow)
+                Icon(Icons.chevron_right_rounded, size: 13, color: wordInk),
+            ],
           ),
         ],
       ),
+    );
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? body
+          : Semantics(
+              button: true,
+              child: InkWell(onTap: onTap, child: body),
+            ),
     );
   }
 }
@@ -543,11 +612,19 @@ class GoldPill extends StatelessWidget {
 
 /// One choice of [FilterPills].
 class FilterPill<T> {
-  const FilterPill(this.value, this.label, [this.count]);
+  const FilterPill(
+    this.value,
+    this.label, [
+    this.count,
+    this.highlight = false,
+  ]);
 
   final T value;
   final String label;
   final int? count;
+
+  /// A gold count: waiting for you (FA Teams' Pending, MT-b).
+  final bool highlight;
 }
 
 /// Pill filters with counts ("All 5 · Owing 3 · Paid 2"): the chosen one is
@@ -578,6 +655,7 @@ class FilterPills<T> extends StatelessWidget {
             count: pill.count,
             on: pill.value == selected,
             onTap: () => onChanged(pill.value),
+            highlight: pill.highlight && (pill.count ?? 0) > 0,
             onColour: dark ? AppColors.ghanaGold : AppColors.navy,
             onInk: dark ? AppColors.navy : Colors.white,
             offColour: scheme.surface,
@@ -602,12 +680,14 @@ class _FilterChoice extends StatelessWidget {
     required this.offInk,
     required this.line,
     required this.bubble,
+    this.highlight = false,
   });
 
   final String label;
   final int? count;
   final bool on;
   final VoidCallback onTap;
+  final bool highlight;
   final Color onColour;
   final Color onInk;
   final Color offColour;
@@ -646,7 +726,11 @@ class _FilterChoice extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 18),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     decoration: BoxDecoration(
-                      color: on ? onInk.withValues(alpha: 0.2) : bubble,
+                      color: highlight
+                          ? AppColors.ghanaGold
+                          : on
+                          ? onInk.withValues(alpha: 0.2)
+                          : bubble,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
@@ -654,8 +738,10 @@ class _FilterChoice extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: ink,
+                        fontWeight: highlight
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: highlight ? AppColors.navy : ink,
                       ),
                     ),
                   ),
@@ -704,10 +790,19 @@ enum PillTone { blue, red, gold, green, teal, grey, violet }
 
 /// A small coloured tag ("Important", "Pinned", "Chairman", "Referee").
 class TonePill extends StatelessWidget {
-  const TonePill(this.label, this.tone, {super.key, this.dot = false});
+  const TonePill(
+    this.label,
+    this.tone, {
+    super.key,
+    this.dot = false,
+    this.icon,
+  });
 
   final String label;
   final PillTone tone;
+
+  /// A small icon before the word (the crest on "Division", MT-b).
+  final IconData? icon;
 
   /// A small dot before the word ("● Open"), drawn (the fonts have no ●).
   final bool dot;
@@ -762,15 +857,315 @@ class TonePill extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: ink,
+          if (icon != null) ...[
+            AppIcon(icon!, size: 11, color: ink),
+            const SizedBox(width: 3),
+          ],
+          // A long one ("Previously Golden Unity Stars FC") ends in …
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One side of a [PillSwitch].
+class PillSwitchOption<T> {
+  const PillSwitchOption(this.value, this.label, {this.icon, this.count});
+
+  final T value;
+  final String label;
+  final IconData? icon;
+
+  /// A gold bubble after the word (things waiting).
+  final int? count;
+}
+
+/// One round switch across the page (MT-b: New teams | Changes): the chosen
+/// side is navy (gold in dark mode), the others plain; counts in gold.
+class PillSwitch<T> extends StatelessWidget {
+  const PillSwitch({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<PillSwitchOption<T>> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _isDark(context);
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+        ),
+        boxShadow: dark ? null : _softShadow,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final option in options)
+              Expanded(
+                child: _SwitchSide(
+                  option: option,
+                  on: option.value == selected,
+                  onTap: () => onChanged(option.value),
+                  onColour: dark ? AppColors.ghanaGold : AppColors.navy,
+                  onInk: dark ? AppColors.navy : Colors.white,
+                  offInk: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchSide<T> extends StatelessWidget {
+  const _SwitchSide({
+    required this.option,
+    required this.on,
+    required this.onTap,
+    required this.onColour,
+    required this.onInk,
+    required this.offInk,
+  });
+
+  final PillSwitchOption<T> option;
+  final bool on;
+  final VoidCallback onTap;
+  final Color onColour;
+  final Color onInk;
+  final Color offInk;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = on ? onInk : offInk;
+    final count = option.count;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        decoration: BoxDecoration(
+          color: on ? onColour : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (option.icon != null) ...[
+                    AppIcon(option.icon!, size: 17, color: ink),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      option.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        // Gold = waiting for you; 0 waits for nothing
+                        color: on
+                            ? onInk.withValues(alpha: 0.22)
+                            : count > 0
+                            ? AppColors.ghanaGold
+                            : Theme.of(context).scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: on
+                              ? onInk
+                              : count > 0
+                              ? AppColors.navy
+                              : offInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const _softShadow = [
+  BoxShadow(
+    color: AppColors.softShadow,
+    blurRadius: 18,
+    offset: Offset(0, 6),
+    spreadRadius: -10,
+  ),
+];
+
+/// The colour of an [EdgeCard]'s left edge.
+enum CardEdge {
+  /// Waiting for you (gold)
+  waiting,
+
+  /// Rejected or suspended (red)
+  bad,
+
+  /// Approved and playing (green)
+  done,
+}
+
+/// A white card with a soft shadow and, on the left, a 4 px coloured edge
+/// that says what it needs (MT-b team cards): gold = waiting for you, red
+/// = rejected or suspended, green = approved and playing, none = nothing.
+class EdgeCard extends StatelessWidget {
+  const EdgeCard({
+    super.key,
+    required this.child,
+    this.edge,
+    this.onTap,
+    this.padding = const EdgeInsets.all(12),
+  });
+
+  final Widget child;
+  final CardEdge? edge;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _isDark(context);
+    final edgeColour = switch (edge) {
+      CardEdge.waiting => AppColors.ghanaGold,
+      CardEdge.bad => AppColors.ghanaRed,
+      CardEdge.done => dark ? AppColors.darkApprovedEdge : AppColors.greenInk,
+      null => null,
+    };
+    final content = Padding(padding: padding, child: child);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: dark ? null : _softShadow,
+      ),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            children: [
+              content,
+              if (edgeColour != null)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                    key: ValueKey('cardEdge-${edge!.name}'),
+                    width: 4,
+                    color: edgeColour,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small grey heading in capitals with a thin line after it ("OLDEST
+/// FIRST. OPEN A REQUEST TO CHECK IT. ———").
+class LineTitle extends StatelessWidget {
+  const LineTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _isDark(context);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      // The words take what they need (at most all but 30 px); the line
+      // fills the rest
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - 30),
+              child: Text(
+                text.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  color: muted,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 1,
+                color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

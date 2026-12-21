@@ -267,6 +267,20 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ Each page's photo zooms out slowly when you reach it; with Remove animations (Android accessibility) on, it stays still
 - [ ] ✅ The photos are there straight away (no blank top that fills in late); small phone (320 wide) and laptop card look right, light and dark
 
+## 22. Modern tabs (MT)
+
+**MT-a icons**
+- [ ] FA bar: the **crest** on Teams, the **passing player** on Players, the **calendar** on Fixtures; team bar: the calendar on Fixtures, the **resume sheet** on Profiles; each turns blue with the gold bar when chosen
+- [ ] ✅ The crest replaces the shield everywhere a team is meant: FA Home tile and Needs you, team Home switch, More › Team profile tile, Team profile's Club name row, Squad's Division segment, Division chips, Division announcements, team-request notes, the intro's first page, Register your team; light and dark
+
+**MT-b FA Teams (MT2)**
+- [ ] Navy card: "N teams in the league", glass boxes **new teams** (light gold when more than 0), **changes** (light gold when more than 0), **suspended ›**; each opens its list (Pending, Changes, Approved)
+- [ ] ✅ One pill switch **New teams | Changes** (navy; gold in dark mode), gold numbers when something waits, plain when 0
+- [ ] ✅ Pills **Pending / Rejected / Approved** with counts (Pending's number gold); cards with a rounded-square logo, Division (teal, crest) / Juvenile (violet) tags, a pill on the right ("Waiting 3 days", "New today", "Rejected", "In the league", "Suspended", "Previously …") and a coloured edge: **gold** waiting, **red** rejected or suspended, **green** approved
+- [ ] ✅ 🔍 in the app bar: a round box floats down, cursor ready; typing filters (team, short name or town), "2 teams match …", the matching letters in light gold; a word with no team: "No match"; ✕ (or 🔍 again) closes and clears
+- [ ] ✅ No pending requests: the picture (blue disc, crest card, green tick, Ghana dots) and "You're all caught up"; Changes with nothing waiting: the same picture
+- [ ] ✅ Changes: the cards have the same look (square logo, gold edge, "2 changes"); corrections sent back have a gold edge; Done / Ask again still work
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).
