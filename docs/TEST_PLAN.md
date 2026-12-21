@@ -346,6 +346,17 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Juveniles in the Division still at the bottom (clubs in both)
 - [ ] The same new cards on Positions, Profiles and the FA's team page (their words as before), light and dark
 
+**MT-j Team Fixtures (MT6)**
+- [ ] App bar: "Fixtures" and the club's name (Juvenile: its side name, e.g. "… B"), the 📅 icon and the bell; 📅 shows the month calendar, the icon changes to a list, tap again for the list
+- [ ] Clubs in both: Division | Juvenile pill switch (Juvenile violet); Juvenile with more than one age group shows All · U13 · U15 · U17 pills
+- [ ] Coming up: the blue card "Next match · Matchday N": both crests, kick-off time and date, HOME or AWAY, three boxes: the kit you wear ("home kit" / "away kit"; clubs with kit photos see the photos), the sheet ("Thu · sheet due ›" gold, "Saved" green, "Locked"), the ground
+- [ ] Tap the sheet box: makes or changes the sheet (after the lock: opens it on Check); tap the card: Match details
+- [ ] Swipe left (or wait 3 s): "your season": Matchday N of M, the last results, played · to play · postponed ›; postponed › opens Postponed and cancelled
+- [ ] Match day: the card turns teal (violet for Juvenile) with a pulsing dot "Match day today", "3 h 20 min to kick-off", "sheet locks ›" with the time, and "N of 5 officials ›"
+- [ ] "After that": Matchday headings and match cards with HOME / AWAY and a sheet pill: Sheet saved (green), Sheet due Thu (gold, within a week), Sheet opens soon (grey), Sheet locked
+- [ ] Choose a matchday: only its cards (no swipe pair); Postponed and cancelled show the same cards; Results as in MT-g
+- [ ] Light and dark, a small phone and a laptop
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

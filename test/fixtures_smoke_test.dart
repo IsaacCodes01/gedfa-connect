@@ -21,6 +21,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/match_details_scree
 import 'package:gedfa_connect/features/fixtures/presentation/season_draft_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/next_match_hero.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -366,6 +367,48 @@ Future<void> _pump(
 }
 
 void main() {
+  test('MT-j: time to kick-off', () {
+    final k = DateTime(2026, 12, 21, 15);
+    expect(timeToKickoff(k, DateTime(2026, 12, 21, 11, 40)), '3 h 20 min');
+    expect(timeToKickoff(k, DateTime(2026, 12, 21, 14, 15)), '45 min');
+  });
+
+  // MT-j (MT6): on match day the hero counts down and the sheet box says
+  // when it locks; the away team sees AWAY and its away kit.
+  for (final brightness in Brightness.values) {
+    testWidgets('MT-j: next match on match day, away, $brightness', (
+      tester,
+    ) async {
+      final t = DateTime.now();
+      final kickoff = DateTime(t.year, t.month, t.day + 1, 15);
+      final f = _match('md', from: kickoff.difference(t));
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: brightness == Brightness.dark
+              ? AppTheme.dark()
+              : AppTheme.light(),
+          home: Scaffold(
+            body: NextMatchHero(
+              fixture: f,
+              teamId: 'gry',
+              now: kickoff.subtract(const Duration(hours: 3, minutes: 20)),
+              onSheet: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('Match day today'), findsOneWidget);
+      expect(find.text('3 h 20 min'), findsOneWidget);
+      expect(find.text('AWAY'), findsOneWidget);
+      expect(find.text('away kit'), findsOneWidget);
+      expect(find.text('sheet locks ›'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final brightness in Brightness.values) {
     for (final width in [360.0, 1280.0]) {
       testWidgets('FA Fixtures tab, $width wide, $brightness', (tester) async {
@@ -394,8 +437,11 @@ void main() {
           Size(width, 2400),
           brightness,
         );
-        expect(find.text('Next match'), findsOneWidget);
-        expect(find.textContaining('Team sheet due'), findsOneWidget);
+        // MT-j (MT6): the next match card, its sheet box, Home / Away pills
+        expect(find.byKey(const ValueKey('nextMatch')), findsOneWidget);
+        expect(find.textContaining('Next match ·'), findsOneWidget);
+        expect(find.byKey(const ValueKey('heroSheet')), findsOneWidget);
+        expect(find.text('HOME'), findsWidgets);
         // MT-g: Results, with the last results as circles (m3 is played)
         await tester.tap(find.byKey(const ValueKey('listPill')));
         await tester.pumpAndSettle();
@@ -419,7 +465,7 @@ void main() {
             Size(width, 2400),
             brightness,
           );
-          await tester.tap(find.text('Calendar'));
+          await tester.tap(find.byTooltip('Calendar'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(find.byTooltip('Next month'), findsOneWidget);

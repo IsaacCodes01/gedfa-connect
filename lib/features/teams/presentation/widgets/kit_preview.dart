@@ -8,22 +8,32 @@ class KitPreview extends StatelessWidget {
     required this.kit,
     this.width = 88,
     this.semanticLabel,
+    this.socks = true,
+    this.outlineColor,
   });
 
   final Kit kit;
   final double width;
   final String? semanticLabel;
 
+  /// False: only the shirt and shorts (MT-j, the next match's kit).
+  final bool socks;
+
+  /// The lines around it (on a dark card: a soft white).
+  final Color? outlineColor;
+
   @override
   Widget build(BuildContext context) {
     final outline =
+        outlineColor ??
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35);
-    final size = Size(width, width * 1.3);
+    // Shirt and shorts fill 100 of the 130 rows; the socks the rest
+    final size = Size(width, width * (socks ? 1.3 : 1.02));
 
     final painting = CustomPaint(
       key: ValueKey(kit.toMap().toString()),
       size: size,
-      painter: _KitPainter(kit: kit, outline: outline),
+      painter: _KitPainter(kit: kit, outline: outline, socks: socks),
     );
 
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -35,15 +45,12 @@ class KitPreview extends StatelessWidget {
         size: size,
         child: reduceMotion
             ? painting
-                : AnimatedSwitcher(
+            : AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 // Keep the old kit underneath while the new one fades in on top
                 layoutBuilder: (current, previous) => Stack(
                   alignment: Alignment.center,
-                  children: [
-                    ...previous,
-                    ?current,
-                  ],
+                  children: [...previous, ?current],
                 ),
                 transitionBuilder: (child, animation) {
                   // The old kit stays solid; only the new kit fades in
@@ -58,16 +65,18 @@ class KitPreview extends StatelessWidget {
 }
 
 class _KitPainter extends CustomPainter {
-  _KitPainter({required this.kit, required this.outline});
+  _KitPainter({required this.kit, required this.outline, this.socks = true});
 
   final Kit kit;
   final Color outline;
+  final bool socks;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    // Draw on an imaginary 100 × 130 grid, scaled to the real size.
-    canvas.scale(size.width / 100, size.height / 130);
+    // Draw on an imaginary 100 × 130 grid (100 × 102 without the socks),
+    // scaled to the real size.
+    canvas.scale(size.width / 100, size.height / (socks ? 130 : 102));
 
     final stroke = Paint()
       ..style = PaintingStyle.stroke
@@ -145,9 +154,13 @@ class _KitPainter extends CustomPainter {
     canvas.drawPath(shorts, stroke);
 
     // ---------- Socks ----------
-    for (final left in [24.0, 60.0]) {
+    for (final left in socks ? [24.0, 60.0] : const <double>[]) {
       final sock = RRect.fromLTRBR(
-        left, 104, left + 16, 128, const Radius.circular(3),
+        left,
+        104,
+        left + 16,
+        128,
+        const Radius.circular(3),
       );
       canvas.drawRRect(sock, Paint()..color = kit.socks);
       canvas.drawRRect(sock, stroke);
@@ -222,7 +235,7 @@ class _KitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_KitPainter old) =>
-      old.kit != kit || old.outline != outline;
+      old.kit != kit || old.outline != outline || old.socks != socks;
 }
 
 class KitOutline extends StatelessWidget {

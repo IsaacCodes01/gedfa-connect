@@ -24,9 +24,17 @@ class MatchCard extends StatefulWidget {
     this.showJuvenileRules = false,
     this.query = '',
     this.onTap,
+    this.tag,
+    this.status,
   });
 
   final Fixture fixture;
+
+  /// Before the ground (MT-j, the team's cards: HOME or AWAY).
+  final Widget? tag;
+
+  /// In place of the officials pill (MT-j: the team sheet).
+  final Widget? status;
 
   /// The match's appointments (null = none yet).
   final MatchOfficials? officials;
@@ -189,6 +197,10 @@ class _MatchCardState extends State<MatchCard> {
           const SizedBox(height: 9),
           Row(
             children: [
+              if (widget.tag != null) ...[
+                widget.tag!,
+                const SizedBox(width: 8),
+              ],
               Icon(
                 Icons.location_on_outlined,
                 size: 15,
@@ -213,6 +225,8 @@ class _MatchCardState extends State<MatchCard> {
                     ? const TonePill('Postponed', PillTone.red)
                     : f.isCancelled
                     ? const TonePill('Cancelled', PillTone.red)
+                    : widget.status != null
+                    ? widget.status!
                     : widget.showOfficials
                     ? officialsPill
                     : const SizedBox.shrink(),

@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.70, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos, MT-a to MT-g and MT-i changed no data
+**Status:** v2.71, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i and MT-j changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1033,6 +1033,7 @@ Still open:
 | 21 Dec 2026 | v2.67 (MT-f Fixtures list and matchday dropdowns, FA and team): no data or rules change. |
 | 21 Dec 2026 | v2.68 (MT-g result cards and the Match result page; scores wait for Phase 4's approved reports): no data or rules change. |
 | 21 Dec 2026 | v2.69 (MT-h): note kinds `leaguePostponed` / `leagueCancelled` for the rest of a league when the FA postpones or cancels one of its matches (own batches after the save, `targetId` = the match); `targetId` limit 60 → 160. Rules changed (`isValidNotification`), 468 rules tests. |
+| 21 Dec 2026 | v2.71 (MT-j team Fixtures in the MT6 look: next match and season swipe pair, match cards with Home / Away and the team sheet, 📅 in the app bar): no data or rules change. |
 | 21 Dec 2026 | v2.70 (MT-i team Squad in the MT5 look; the photo cards' new look shows on Positions, Profiles and the FA's team page too): no data or rules change. |
 | 21 Dec 2026 | v2.62 (MT-a icons): no data or rules change; Isaac's pictures `assets/images/football-club.png`, `calendar.png`, `passing.png` are app icons. |
 | 21 Dec 2026 | v2.61 (S9 intro photos, P1): no data or rules change; the photos are app pictures (`assets/images/winners.jpg`, `referees.jpg`, `presenting.jpg`). |
