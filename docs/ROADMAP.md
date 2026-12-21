@@ -395,6 +395,7 @@ Work backwards from the GEDFA season start date to decide what the pilot must co
 | 12 Oct 2026 | Renamed to GEDFA Connect; dev/prod projects created |
 | 13 Oct 2026 | Phase 0 complete; added 0.8 design foundation, 1.0 emulators, 1.1a toasts/connectivity/responsive; invite-only roles (2.6); FA announcements (2.7); new Phase 5.5 League feed; navigation, connectivity and responsive standards; pre-pilot checklist |
 | 17 Oct 2026 | 1.1b, 1.2, 1.3 done; new 1.3b Competitions (Division / Juvenile, one registration per club); 1.4 split into Division first, Juvenile after GEDFA answers |
+| 21 Dec 2026 | **MS-d fix** (Isaac, on his phone): Help & contact's navy card words were at the left on wider phones; now in the middle (test on a wide screen). S9 intro photos **P1 approved** (photo fills the top). Next: build the intro photos |
 | 21 Dec 2026 | **MS-d** done: Help & contact for everyone; the chairman fills the details in League settings (rules changed: deploy to dev). Next: the intro photos (Isaac's three pictures) |
 | 21 Dec 2026 | **MS-c** done: the FA's Announcements, Season fees, People and roles ("officials"), League settings and Juvenile screening in the More style. S8 Help & contact approved (chairman fills the details). Next: MS-d |
 | 21 Dec 2026 | **MS-b** done: Team profile and Season fee in the More style (one pill colour, MoMo Copy); About has the PB1 signature and the PB1 pictures are in assets/branding. Next: MS-c mockup (FA pages) |

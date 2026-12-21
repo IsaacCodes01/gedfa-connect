@@ -37,8 +37,9 @@ Future<void> _pump(
   bool chairman = false,
   LeagueSettings settings = const LeagueSettings(),
   Brightness brightness = Brightness.light,
+  Size size = const Size(360, 740),
 }) async {
-  tester.view.physicalSize = const Size(360, 740);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
@@ -168,6 +169,35 @@ void main() {
         expect(find.text('Map'), findsOneWidget);
       });
     }
+
+    testWidgets("the hero's words sit in the middle of the card", (
+      tester,
+    ) async {
+      // A wide screen: the old code left the words at the card's left
+      await _pump(
+        tester,
+        const HelpScreen(),
+        settings: _filled,
+        size: const Size(900, 800),
+      );
+      final card = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('How can we help?'),
+              matching: find.byType(Stack),
+            )
+            .first,
+      );
+      for (final words in [
+        'How can we help?',
+        'The Gomoa East District FA office',
+      ]) {
+        expect(
+          tester.getCenter(find.text(words)).dx,
+          moreOrLessEquals(card.center.dx, epsilon: 1),
+        );
+      }
+    });
 
     testWidgets('nothing added yet: says so, and a tap explains', (
       tester,
