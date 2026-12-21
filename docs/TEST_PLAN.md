@@ -299,6 +299,14 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ No matches: the picture with a calendar, "No matches yet"
 - [ ] ✅ **Make the season** (white, gold sparkle) and **Add a match** (blue): two round buttons side by side; both still open their pages
 
+**MT-e Competitions (MT4)**
+- [ ] ✅ Fixtures › 🏆: navy card "N competitions this season", boxes **leagues**, **cups**, **gala** and light-gold **to draw** (only when there are cups)
+- [ ] ✅ League cards: Division (teal square), Juvenile (**violet** now, not gold); "10 teams · home and away" / "6 clubs"; a green bar "Matchday 4 of 18" with the %; tags **Next: Sat 9 Jan**, red **1 postponed**, Juvenile's U13 / U15 / U17; tapping a card opens Fixtures on that league; the round ⋯ still offers **Postpone**
+- [ ] ✅ No matches yet: the league card says "No matches yet" with a gold **Make the season** tag
+- [ ] ✅ Cups and Gala in one card: the cup with a gold square, "Knockout · 10 teams · not drawn yet"; a Gala shows its **day as a green calendar block**; the gold **Draw** tag; none yet: the picture "No cups or Gala yet"
+- [ ] ✅ A postpone that stopped: a light-gold card on top ("Division League postpone stopped", 42 of 90 moved, who started it, a gold bar) with a blue **Finish** pill that still finishes it
+- [ ] ✅ **New cup or Gala** is a blue floating pill
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

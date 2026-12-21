@@ -423,7 +423,11 @@ void main() {
         );
         expect(find.text('Division League'), findsOneWidget);
         // m3 is played, m1 and m2 come next; m5 is cancelled
-        expect(find.text('2 teams · matchday 4 of 4'), findsOneWidget);
+        expect(find.text('2 teams'), findsOneWidget);
+        expect(
+          find.textContaining('Matchday 4 of 4', findRichText: true),
+          findsNWidgets(2),
+        );
         expect(find.text('GEDFA Cup 2026/27'), findsOneWidget);
         expect(
           find.textContaining(
@@ -432,7 +436,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('New cup or Gala'), findsOneWidget);
-        expect(find.text('Cups and Gala'), findsOneWidget);
+        expect(find.text('CUPS AND GALA'), findsOneWidget);
         // The ⋯ on the Division League (C11)
         await tester.tap(find.byTooltip('More').first);
         await tester.pump();
@@ -481,17 +485,10 @@ void main() {
             brightness,
             jobs: {job.competitionId: job},
           );
+          expect(find.text('Division League postpone stopped'), findsOneWidget);
           expect(
-            find.text('Division League: postponing stopped'),
-            findsOneWidget,
-          );
-          expect(
-            find.textContaining('42 of 306 matches moved 2 weeks later.'),
-            findsOneWidget,
-          );
-          expect(
-            find.text(
-              "Started by Kofi Mensah · Mon 9 Nov, 10:42 am · \"The FA's congress\"",
+            find.textContaining(
+              '42 of 306 matches moved 2 weeks later · started by Kofi Mensah.',
             ),
             findsOneWidget,
           );

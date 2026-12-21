@@ -19,11 +19,24 @@ const _monthCaps = [
   'DEC',
 ];
 
-/// The calendar block: violet "JAN" over "9" and "Sat".
+/// The calendar block: violet "JAN" over "9" and "Sat". A Gala's day on
+/// Competitions is green ([colour], [line]; MT-e).
 class DateBlock extends StatelessWidget {
-  const DateBlock({super.key, required this.day, this.compact = false});
+  const DateBlock({
+    super.key,
+    required this.day,
+    this.compact = false,
+    this.colour = AppColors.tileViolet,
+    this.line,
+  });
 
   final DateTime day;
+
+  /// The month band.
+  final Color colour;
+
+  /// The border (light mode); null = the card border.
+  final Color? line;
 
   /// The smaller one (44 px) on a strip (MT3's next screening).
   final bool compact;
@@ -43,14 +56,16 @@ class DateBlock extends StatelessWidget {
           color: Theme.of(context).scaffoldBackgroundColor,
           borderRadius: BorderRadius.circular(compact ? 12 : 14),
           border: Border.all(
-            color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+            color: dark
+                ? AppColors.darkCardBorder
+                : (line ?? AppColors.cardBorder),
           ),
         ),
         child: Column(
           children: [
             Container(
               width: double.infinity,
-              color: AppColors.tileViolet,
+              color: colour,
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
                 _monthCaps[day.month - 1],
