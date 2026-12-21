@@ -43,7 +43,6 @@ class DashboardHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     // The sign-in account's name (Google's for Google users), as on
     // My profile; then the one on the user document
     final name =
@@ -62,9 +61,8 @@ class DashboardHeader extends ConsumerWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: isDark
-                  ? AppColors.darkHeroGradient
-                  : AppColors.heroGradient,
+              // The bright blue in both modes (Isaac, 21 Dec 2026)
+              colors: AppColors.heroGradient,
               stops: const [0, 0.55, 1],
             ),
           ),

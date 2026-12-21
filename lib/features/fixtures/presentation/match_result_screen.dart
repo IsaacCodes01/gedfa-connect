@@ -106,7 +106,6 @@ class ScoreBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final f = fixture;
     final score = this.score;
     const white = TextStyle(color: Colors.white);
@@ -154,9 +153,7 @@ class ScoreBoard extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: dark
-                ? AppColors.darkHeroGradient
-                : const [AppColors.navy, AppColors.deepBlue],
+            colors: const [AppColors.navy, AppColors.deepBlue],
           ),
         ),
         child: Stack(

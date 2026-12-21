@@ -217,7 +217,6 @@ class _FaScreeningDaysScreenState extends ConsumerState<FaScreeningDaysScreen> {
                       index: 0,
                       child: SummaryCard(
                         colors: AppColors.violetGradient,
-                        darkColors: AppColors.darkVioletGradient,
                         label: 'Waiting for screening',
                         big: waiting.length == 1
                             ? '1 player'

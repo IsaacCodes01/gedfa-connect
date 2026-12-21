@@ -158,6 +158,9 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
         suggestions: _found,
+        noMatchHint: widget.juvenile
+            ? 'Search by team, child or player ID.'
+            : 'Search by team, player name, ID or #number.',
         child: body,
       ),
     );
@@ -268,7 +271,6 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         small: 'waiting',
         watermark: Icons.child_care_rounded,
         colors: AppColors.violetGradient,
-        darkColors: AppColors.darkVioletGradient,
         glass: [
           for (final group in AgeGroup.values)
             GlassFact(
@@ -300,14 +302,10 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         ],
         const SizedBox(height: 6),
       ],
+      // Nothing found: the floating card under the search box says so
       if (shownTeams.isEmpty && matchingChildren.isEmpty)
         searching
-            ? EmptyArt.noMatch(
-                query: _search,
-                message:
-                    'No team or child matches "${_search.trim()}". Check the '
-                    'spelling, or search by player ID.',
-              )
+            ? const SizedBox.shrink()
             : const EmptyArt(
                 title: 'No juvenile teams yet',
                 message:
@@ -435,14 +433,10 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         ],
         const SizedBox(height: 6),
       ],
+      // Nothing found: the floating card under the search box says so
       if (shownTeams.isEmpty && matchingPlayers.isEmpty)
         searching
-            ? EmptyArt.noMatch(
-                query: _search,
-                message:
-                    'No team or player matches "${_search.trim()}". Check '
-                    'the spelling, or search by player ID or #number.',
-              )
+            ? const SizedBox.shrink()
             : const EmptyArt(
                 title: 'No teams yet',
                 message: 'Approved teams and their players will appear here.',

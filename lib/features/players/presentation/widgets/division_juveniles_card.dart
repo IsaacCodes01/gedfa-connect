@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
@@ -383,14 +384,10 @@ class _PickerState extends ConsumerState<_Picker> {
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             if (approved.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'No approved juvenile players yet. They are approved at '
-                  'the screening day.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
+              const EmptyView(
+                icon: Icons.child_care_rounded,
+                title: 'No approved juveniles yet',
+                message: 'They are approved at the screening day.',
               ),
             for (final g in AgeGroup.values.reversed)
               if (approved.where((p) => p.ageGroup == g).toList()

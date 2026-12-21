@@ -164,6 +164,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
         suggestions: _found,
+        noMatchHint: 'No match in this list has that team. Try another list.',
         child: fixturesAsync.when(
           loading: () => const SkeletonList(message: 'Loading fixtures…'),
           error: (error, _) => ErrorView(
@@ -317,7 +318,6 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
             small: 'of ${glance.matches}',
             watermark: Icons.scoreboard_rounded,
             colors: AppColors.resultsGradient,
-            darkColors: AppColors.darkResultsGradient,
             glass: [
               GlassFact(number: '$played', word: 'results to come'),
               const GlassFact(number: 'Phase 4', word: 'scores from reports'),
@@ -348,13 +348,9 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
     final List<Widget> body;
     if (picked.isEmpty) {
       body = [
+        // Nothing found: the floating card under the search box says so
         if (query.isNotEmpty)
-          EmptyArt.noMatch(
-            query: query,
-            message:
-                'No match in this list has a team called "$query". Check '
-                'the spelling, or try another list.',
-          )
+          const SizedBox.shrink()
         else
           switch (_list) {
             FixtureList.coming => ListEmptyArt(
@@ -469,7 +465,6 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
       small: next == null ? '${g.lastRound} matchdays' : 'of ${g.lastRound}',
       watermark: Icons.calendar_month_rounded,
       colors: juvenile ? AppColors.violetGradient : null,
-      darkColors: juvenile ? AppColors.darkVioletGradient : null,
       pill: _CardLine(
         icon: Icons.event_outlined,
         text: g.nextDates == null
@@ -513,9 +508,6 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
       colors: juvenile
           ? AppColors.todayVioletGradient
           : AppColors.todayGradient,
-      darkColors: juvenile
-          ? AppColors.darkTodayVioletGradient
-          : AppColors.darkTodayGradient,
       pill: _CardLine(
         icon: Icons.schedule_rounded,
         text: 'First kick-off ${formatTime(first)}',

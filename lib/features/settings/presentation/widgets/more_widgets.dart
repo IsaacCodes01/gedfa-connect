@@ -153,7 +153,6 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _isDark(context);
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -163,9 +162,7 @@ class _Banner extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: dark
-                    ? AppColors.darkHeroGradient
-                    : const [
+                colors: const [
                         AppColors.deepBlue,
                         AppColors.deepBlue,
                         AppColors.brandBlue,

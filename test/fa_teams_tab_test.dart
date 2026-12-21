@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/fa/presentation/fa_requests_screen.dart';
+import 'package:gedfa_connect/features/fa/presentation/suspended_teams_screen.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
@@ -112,7 +115,16 @@ Future<void> _pump(
   final router = GoRouter(
     initialLocation: Routes.admin,
     routes: [
-      GoRoute(path: Routes.admin, builder: (_, _) => const FaRequestsScreen()),
+      GoRoute(
+        path: Routes.admin,
+        builder: (_, _) => const FaRequestsScreen(),
+        routes: [
+          GoRoute(
+            path: 'suspended-teams',
+            builder: (_, _) => const SuspendedTeamsScreen(),
+          ),
+        ],
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -189,12 +201,42 @@ void main() {
     expect(find.byKey(const ValueKey('cardEdge-bad')), findsOneWidget);
   });
 
-  testWidgets('"suspended ›" opens the Approved list', (tester) async {
+  testWidgets('"suspended ›" opens the Suspended teams page', (tester) async {
     await _pump(tester);
     await tester.tap(find.text('suspended'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Suspended teams'), findsOneWidget);
     expect(find.text('Apam Youth'), findsOneWidget);
-    expect(find.text('Asebu Stars'), findsNothing);
+    expect(find.text('Unpaid fees'), findsOneWidget);
+    expect(find.text('SUSPENDED'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('New teams is lit only when chosen; Approved turns it off', (
+    tester,
+  ) async {
+    await _pump(tester);
+    bool lit(String label) =>
+        tester
+            .getSemantics(
+              find
+                  .ancestor(
+                    of: find.text(label),
+                    matching: find.byType(Semantics),
+                  )
+                  .first,
+            )
+            .flagsCollection
+            .isSelected ==
+        Tristate.isTrue;
+    expect(lit('New teams'), isFalse);
+    expect(lit('Changes'), isFalse);
+    await tester.tap(find.text('New teams'));
+    await tester.pump();
+    expect(lit('New teams'), isTrue);
+    await tester.tap(find.text('Approved'));
+    await tester.pump();
+    expect(lit('New teams'), isFalse);
   });
 
   testWidgets('Rejected: red edge and the reason', (tester) async {
@@ -228,7 +270,14 @@ void main() {
       'zzz',
     );
     await tester.pump();
-    expect(find.text('No match'), findsOneWidget);
+    // The "No match" picture is on the floating card, not under it
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('searchNoMatch')),
+        matching: find.text('No match'),
+      ),
+      findsOneWidget,
+    );
 
     // ✕ closes it and clears the words
     await tester.tap(find.bySemanticsLabel('Close search').first);

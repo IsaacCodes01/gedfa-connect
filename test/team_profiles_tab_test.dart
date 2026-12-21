@@ -61,6 +61,7 @@ Future<void> _pump(
   double width = 360,
   Brightness brightness = Brightness.light,
   List<Player>? players,
+  Team team = _team,
 }) async {
   tester.view.physicalSize = Size(width, 2600);
   tester.view.devicePixelRatio = 1;
@@ -88,7 +89,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        myTeamProvider.overrideWith((ref) => Stream.value(_team)),
+        myTeamProvider.overrideWith((ref) => Stream.value(team)),
         appUserProvider.overrideWith(
           (ref) => Stream.value(
             const AppUser(uid: 'u', role: null, displayName: 'Isaac Otabil'),
@@ -217,6 +218,39 @@ void main() {
     await tester.tap(_inCard('Yaw Boateng'));
     await tester.pumpAndSettle();
     expect(find.text('Profile of boat'), findsOneWidget);
+  });
+
+  testWidgets('a club in both: Division | Juvenile, then the age pills', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      width: 320,
+      team: const Team(
+        id: 'ruf',
+        name: 'Royal Unique FC',
+        shortName: 'RUF',
+        town: 'Ojobi',
+        categories: {Competition.division, Competition.juvenile},
+        adminUids: ['u'],
+        requestUid: 'req',
+      ),
+    );
+    expect(find.text('Division'), findsOneWidget);
+    await tester.tap(find.text('Juvenile'));
+    await tester.pumpAndSettle();
+    _noError(tester);
+    // U13 has nobody: the picture, then U15 shows its six children
+    expect(find.text('No players yet'), findsOneWidget);
+    await tester.tap(find.text('U15'));
+    await tester.pumpAndSettle();
+    _noError(tester);
+    expect(find.text('Paa Kwesi Bentil'), findsOneWidget);
+    expect(find.text('Kwesi Arthur'), findsNothing);
+    expect(
+      find.textContaining('Juvenile U15', findRichText: true),
+      findsWidgets,
+    );
   });
 
   testWidgets('no players: Add them on the Squad tab', (tester) async {

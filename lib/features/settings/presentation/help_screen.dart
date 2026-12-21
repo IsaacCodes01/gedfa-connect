@@ -311,7 +311,6 @@ class _HelpHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final s = settings;
     final hours = hoursText(s.officeDays, s.officeOpens, s.officeCloses);
     final open =
@@ -330,7 +329,7 @@ class _HelpHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark ? AppColors.darkHeroGradient : AppColors.heroGradient,
+          colors: AppColors.heroGradient,
         ),
       ),
       child: Stack(

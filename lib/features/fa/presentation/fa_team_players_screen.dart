@@ -256,6 +256,7 @@ class _FaTeamPlayersScreenState extends ConsumerState<FaTeamPlayersScreen> {
                     message: tab == _Tab.toReview
                         ? 'All players of this team have been reviewed.'
                         : 'Players appear here once the team adds them.',
+                    tick: tab == _Tab.toReview,
                   ),
                 )
               else

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
@@ -723,9 +724,10 @@ class _TeamsCard extends StatelessWidget {
           ),
           children: [
             if (sides.isEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Text('No approved teams in this competition yet.'),
+              const EmptyView(
+                icon: AppIcons.teamCrest,
+                title: 'No teams yet',
+                message: 'No approved teams in this competition yet.',
               ),
             for (final s in sides)
               CheckboxListTile(

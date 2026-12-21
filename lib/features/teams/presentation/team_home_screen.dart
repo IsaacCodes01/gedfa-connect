@@ -255,6 +255,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
         suggestions: found,
+        noMatchHint: 'Search by name, player ID or #number.',
         child: _SquadBody(
           team: team,
           competition: competition,
@@ -483,7 +484,6 @@ class _SquadBody extends ConsumerWidget {
           small: 'of ${settings?.maxSquadSize ?? 30}',
           watermark: AppIcons.teamCrest,
           colors: isDivision ? null : AppColors.violetGradient,
-          darkColors: isDivision ? null : AppColors.darkVioletGradient,
           pill: _ReadyBar(approved: approved, ready: ready),
           glass: [
             box(SquadFilter.approved, approved, 'approved', green: true),
@@ -575,22 +575,20 @@ class _SquadBody extends ConsumerWidget {
                 ),
               ),
             ),
+          // Nothing found: the floating card under the search box says so
           if (shown.isEmpty)
             searching
-                ? EmptyArt.noMatch(
-                    query: search,
-                    message:
-                        'No player matches "${search.trim()}". Search by '
-                        'name, player ID or #number.',
-                  )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Text(
-                      'No ${filter?.word(juvenile: !isDivision) ?? ''} '
-                      'players.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
+                ? const SizedBox.shrink()
+                : EmptyArt(
+                    title:
+                        'No ${filter?.word(juvenile: !isDivision) ?? ''} '
+                        'players',
+                    message: 'Tap the box again to show everyone.',
+                    icon: Icons.person_search_rounded,
+                    tick:
+                        filter == SquadFilter.pending ||
+                        filter == SquadFilter.rejected ||
+                        filter == SquadFilter.suspended,
                   )
           else
             PositionRows(

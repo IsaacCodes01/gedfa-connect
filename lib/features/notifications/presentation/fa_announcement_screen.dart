@@ -168,14 +168,15 @@ class _FaAnnouncementScreenState extends ConsumerState<FaAnnouncementScreen> {
         ),
         const SizedBox(height: 14),
         if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
-              _showSeen ? 'Nobody has opened it yet.' : 'Everyone has seen it.',
-              textAlign: TextAlign.center,
-              style:
-                  textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+          EmptyView(
+            icon: _showSeen
+                ? Icons.mark_email_unread_outlined
+                : Icons.mark_email_read_outlined,
+            title: _showSeen ? 'Nobody yet' : 'Everyone has seen it',
+            message: _showSeen
+                ? 'Nobody has opened it yet.'
+                : 'Every club has opened this announcement.',
+            tick: !_showSeen,
           )
         else
           Wrap(

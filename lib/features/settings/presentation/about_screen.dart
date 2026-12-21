@@ -123,13 +123,12 @@ class _AboutHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark ? AppColors.darkHeroGradient : AppColors.heroGradient,
+          colors: AppColors.heroGradient,
         ),
       ),
       child: Stack(

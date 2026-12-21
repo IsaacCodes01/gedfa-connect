@@ -369,6 +369,14 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] More than 6 matches: 6 on the card, "Show all N in the list"; ✕ closes the search and the card
 - [ ] Light and dark, a small phone and a laptop
 
+**MT fixes (21 Dec 2026)**
+- [ ] Profiles, a club in both: Division | Juvenile at the top; Juvenile shows U13 · U15 · U17 pills with counts, the violet card, and "No players yet" for an empty age group
+- [ ] Dark mode: every hero card is the bright blue (violet, green, teal) as in light mode, and the boxes on it are easy to read (Teams, Players, Fixtures, Squad, Profiles, Homes, Match result, More, About, Help)
+- [ ] FA Teams: tap "suspended ›": the Suspended teams page (logo, reason, since / until, by whom); a tap opens the team; none suspended: the picture with a tick
+- [ ] FA Teams: on opening, neither New teams nor Changes is lit; tap New teams (or Pending): lit; tap Rejected or Approved: not lit
+- [ ] Every empty list shows the picture with its own icon and words (a team with no players on FA Players, To review / Approved tabs, People, Notifications, Announcements, Referee Matches …)
+- [ ] Search with no match: the "No match" picture on the floating card, nothing under it; change the words and the names come back
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

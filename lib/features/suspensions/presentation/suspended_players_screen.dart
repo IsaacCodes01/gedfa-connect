@@ -43,6 +43,7 @@ class SuspendedPlayersScreen extends ConsumerWidget {
     } else if (bans.isEmpty) {
       body = const EmptyView(
         icon: Icons.verified_user_outlined,
+        tick: true,
         title: 'Nobody is suspended',
         message:
             "Suspend a player from their page (Players › a team › the "

@@ -5,6 +5,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
@@ -12,6 +13,7 @@ import 'package:gedfa_connect/core/widgets/notification_bell.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/players/data/player_profile_repository.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
@@ -35,7 +37,8 @@ import 'package:material_symbols_icons/symbols.dart';
 /// - All · GK · DEF · MID · FWD pills; one group → rows by detailed position.
 /// - Cards: the availability strip, "RCB · 24 yrs", "1.82 m · Right", C / VC.
 ///
-/// Division only for now (Juvenile waits for GEDFA's age rules).
+/// Clubs in both competitions switch Division | Juvenile at the top (as on
+/// the Squad), and Juvenile shows one age group at a time (Isaac, 21 Dec).
 class TeamPositionsScreen extends ConsumerStatefulWidget {
   const TeamPositionsScreen({super.key});
 
@@ -45,6 +48,8 @@ class TeamPositionsScreen extends ConsumerStatefulWidget {
 }
 
 class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
+  Competition? _competition; // null = the team's first competition
+  AgeGroup _ageGroup = AgeGroup.u13; // Juvenile: one age group at a time
   PositionGroup? _group; // null = All
   Availability? _filter; // null = everyone
   bool _searching = false;
@@ -53,8 +58,6 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
   /// What the search finds, for the card under the box (a new list each
   /// build, filled while the page builds).
   var _found = <SearchSuggestion>[];
-
-  static const _category = 'division';
 
   void _toggleSearch() => setState(() {
     _searching = !_searching;
@@ -67,8 +70,21 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
     final team = ref.watch(myTeamProvider).value;
     final playersAsync = ref.watch(teamPlayersProvider);
     final profilesAsync = ref.watch(teamProfilesProvider);
+    final categories = team?.categories ?? const {Competition.division};
+    final competition =
+        _competition != null && categories.contains(_competition)
+        ? _competition!
+        : Competition.values.firstWhere(
+            categories.contains,
+            orElse: () => Competition.division,
+          );
+    final isDivision = competition == Competition.division;
     final armbands =
-        ref.watch(armbandsProvider(_category)).value ?? const Armbands();
+        ref.watch(armbandsProvider(competition.name)).value ?? const Armbands();
+    final side = team == null
+        ? 'Your team'
+        : '${team.sideName(competition)} · '
+              '${isDivision ? 'Division' : 'Juvenile ${_ageGroup.label}'}';
 
     Widget body;
     var hasPlayers = false;
@@ -84,22 +100,72 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
     } else if (!playersAsync.hasValue || !profilesAsync.hasValue) {
       body = const LoadingView(message: 'Getting your squad…');
     } else {
-      final division = playersAsync.requireValue
-          .where((p) => p.category == Competition.division)
+      final inCompetition = playersAsync.requireValue
+          .where((p) => p.category == competition)
           .toList();
-      hasPlayers = division.isNotEmpty;
+      final players = isDivision
+          ? inCompetition
+          : inCompetition.where((p) => p.ageGroup == _ageGroup).toList();
+      hasPlayers = players.isNotEmpty;
       body = _body(
-        team?.name ?? 'Your team',
-        division,
-        profilesAsync.requireValue,
-        armbands,
+        side: side,
+        top: [
+          // Clubs in both: Division | Juvenile, as on the Squad
+          if (team != null && team.hasBoth) ...[
+            PillSwitch<Competition>(
+              options: const [
+                PillSwitchOption(
+                  Competition.division,
+                  'Division',
+                  icon: AppIcons.teamCrest,
+                ),
+                PillSwitchOption(
+                  Competition.juvenile,
+                  'Juvenile',
+                  icon: Icons.child_care_rounded,
+                  color: AppColors.violetInk,
+                ),
+              ],
+              selected: competition,
+              onChanged: (value) => setState(() {
+                _competition = value;
+                _filter = null;
+                _group = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (!isDivision) ...[
+            FilterPills<AgeGroup>(
+              pills: [
+                for (final g in AgeGroup.values)
+                  FilterPill(
+                    g,
+                    g.label,
+                    inCompetition.where((p) => p.ageGroup == g).length,
+                  ),
+              ],
+              selected: _ageGroup,
+              onChanged: (g) => setState(() {
+                _ageGroup = g;
+                _filter = null;
+                _group = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+        juvenile: !isDivision,
+        division: players,
+        profiles: profilesAsync.requireValue,
+        armbands: armbands,
       );
     }
 
     return Scaffold(
       appBar: GedfaAppBar(
         title: 'Player profiles',
-        subtitle: team == null ? null : '${team.name} · Division',
+        subtitle: team == null ? null : side,
         actions: [
           if (hasPlayers)
             SearchToggleButton(open: _searching, onPressed: _toggleSearch),
@@ -112,30 +178,49 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
         suggestions: _found,
+        noMatchHint: 'Search by name, player ID or #number.',
         child: body,
       ),
     );
   }
 
-  Widget _body(
-    String teamName,
-    List<Player> division,
-    Map<String, PlayerProfile> profiles,
-    Armbands armbands,
-  ) {
+  /// [division] = the players on show (the Division, or one age group).
+  Widget _body({
+    required String side,
+    required List<Widget> top,
+    required bool juvenile,
+    required List<Player> division,
+    required Map<String, PlayerProfile> profiles,
+    required Armbands armbands,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (division.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 40, 16, 32),
-        children: const [
-          EmptyArt(
-            title: 'No players yet',
-            message:
-                'Add players on the Squad tab. They appear here by position.',
-            icon: Symbols.groups_3_rounded,
-            tick: false,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+        children: [
+          ResponsiveCenter(
+            maxWidth: 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...top,
+                const SizedBox(height: 26),
+                EmptyArt(
+                  title: 'No players yet',
+                  message: juvenile
+                      ? 'Add ${_ageGroup.label} players on the Squad tab. '
+                            'They appear here by position.'
+                      : 'Add players on the Squad tab. They appear here by '
+                            'position.',
+                  icon: juvenile
+                      ? Icons.child_care_rounded
+                      : Symbols.groups_3_rounded,
+                  tick: false,
+                ),
+              ],
+            ),
           ),
         ],
       );
@@ -230,12 +315,11 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
     final vice = nameOf(armbands.viceCaptainId);
 
     final summary = SummaryCard(
-      label: '$teamName · Division',
+      label: side,
       big: '$canPlay can play',
       small: 'of ${division.length}',
       watermark: Symbols.badge_rounded,
-      colors: AppColors.profilesGradient,
-      darkColors: AppColors.darkProfilesGradient,
+      colors: juvenile ? AppColors.violetGradient : AppColors.profilesGradient,
       pill: captain == null && vice == null
           ? null
           : _Captains(captain: captain, vice: vice),
@@ -292,6 +376,7 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              ...top,
               summary,
               hint,
               pills,
@@ -303,24 +388,18 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
                   one: 'player matches',
                   many: 'players match',
                 ),
-              if (sections.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: searching
-                      ? EmptyArt.noMatch(
-                          query: _search,
-                          message:
-                              'No player matches "${_search.trim()}". Search '
-                              'by name, player ID or #number.',
-                        )
-                      : const EmptyArt(
-                          title: 'No players here',
-                          message:
-                              'No players with this availability in this '
-                              'position.',
-                          icon: Icons.person_search_rounded,
-                          tick: false,
-                        ),
+              // Nothing found: the floating card under the search box says so
+              if (sections.isEmpty && !searching)
+                const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: EmptyArt(
+                    title: 'No players here',
+                    message:
+                        'No players with this availability in this '
+                        'position.',
+                    icon: Icons.person_search_rounded,
+                    tick: false,
+                  ),
                 )
               else
                 PositionRows(

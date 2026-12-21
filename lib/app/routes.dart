@@ -36,6 +36,9 @@ class Routes {
   static String? backOf(Uri uri) => uri.queryParameters['back'];
   static String adminRequest(String uid) => '/admin/request/$uid';
 
+  /// FA: the teams suspended now (Teams › "suspended", 21 Dec 2026).
+  static const adminSuspendedTeams = '/admin/suspended-teams';
+
   /// FA: Teams with the Changes switch on (2.10b), and all of one team's
   /// changes to decide (2.10c).
   static const adminChanges = '$admin?view=changes';

@@ -56,6 +56,11 @@ class FaRequestsScreen extends ConsumerStatefulWidget {
 
 class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
   late bool _changes = widget.changes;
+
+  /// "New teams" is lit only after the FA chooses it (or the Pending
+  /// pill), not by itself; Rejected and Approved turn it off (Isaac,
+  /// 21 Dec 2026).
+  bool _newChosen = false;
   ApprovalStatus _tab = ApprovalStatus.pending;
   bool _searching = false;
   String _search = '';
@@ -102,6 +107,7 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
         }),
         onClose: _toggleSearch,
         suggestions: _found,
+        noMatchHint: 'Search by team, short name or town.',
         child: requestsAsync.when(
           data: _body,
           loading: () => const SkeletonList(message: 'Getting the requests…'),
@@ -134,6 +140,7 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
           gold: pending > 0,
           onTap: () => setState(() {
             _changes = false;
+            _newChosen = true;
             _tab = ApprovalStatus.pending;
           }),
         ),
@@ -147,15 +154,13 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
           number: '${teamList.where((t) => t.isSuspended).length}',
           word: 'suspended',
           arrow: true,
-          onTap: () => setState(() {
-            _changes = false;
-            _tab = ApprovalStatus.approved;
-          }),
+          // Its own page: the teams suspended now
+          onTap: () => context.open(Routes.adminSuspendedTeams),
         ),
       ],
     );
 
-    final viewSwitch = PillSwitch<bool>(
+    final viewSwitch = PillSwitch<bool?>(
       options: [
         PillSwitchOption(
           false,
@@ -170,8 +175,13 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
           count: changesWaiting,
         ),
       ],
-      selected: _changes,
-      onChanged: (changes) => setState(() => _changes = changes),
+      // null = neither lit until the FA chooses one
+      selected: _changes ? true : (_newChosen ? false : null),
+      onChanged: (changes) => setState(() {
+        _changes = changes ?? false;
+        _newChosen = changes == false;
+        if (changes == false) _tab = ApprovalStatus.pending;
+      }),
     );
 
     final List<Widget> content;
@@ -275,12 +285,16 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
             ),
         ],
         selected: _tab,
-        onChanged: (status) => setState(() => _tab = status),
+        onChanged: (status) => setState(() {
+          _tab = status;
+          _newChosen = status == ApprovalStatus.pending;
+        }),
       ),
       const SizedBox(height: 12),
       if (shown.isEmpty)
         searching
-            ? EmptyArt.noMatch(query: _search)
+            // The floating card under the search box says so
+            ? const SizedBox.shrink()
             : EmptyArt(
                 title: _tab == ApprovalStatus.pending
                     ? 'No pending requests'

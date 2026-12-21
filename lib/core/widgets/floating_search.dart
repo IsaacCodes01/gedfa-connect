@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/empty_art.dart';
 
 // MT-b (mockup MT2, Isaac 21 Dec 2026): search lives in the app bar. Tap
 // the magnifier: a round search box floats down under the bar, ready to
@@ -66,6 +67,7 @@ class FloatingSearchBox extends StatefulWidget {
     required this.onClose,
     this.suggestions = const [],
     this.maxPanelHeight = 360,
+    this.noMatchHint,
   });
 
   final String hint;
@@ -75,6 +77,10 @@ class FloatingSearchBox extends StatefulWidget {
   /// The names that match the words so far (the page works them out).
   final List<SearchSuggestion> suggestions;
   final double maxPanelHeight;
+
+  /// Under "Nothing matches …" on the card, e.g. "Search by name, player
+  /// ID or #number."
+  final String? noMatchHint;
 
   /// At most this many names on the card; the rest are in the list.
   static const shown = 6;
@@ -195,8 +201,11 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
       child: box,
     );
     final query = _controller.text;
-    final showPanel =
-        !_folded && query.trim().isNotEmpty && widget.suggestions.isNotEmpty;
+    final searching = query.trim().isNotEmpty;
+    final showPanel = !_folded && searching && widget.suggestions.isNotEmpty;
+    // Nothing matches: the picture on the card itself, not on the page
+    // under it (Isaac, 21 Dec 2026); it stays until the words change
+    final noMatch = searching && widget.suggestions.isEmpty;
     final withPanel = TapRegion(
       onTapOutside: (_) => _fold(),
       child: Column(
@@ -222,6 +231,10 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
               },
             ),
           ],
+          if (noMatch) ...[
+            const SizedBox(height: 8),
+            _NoMatchCard(query: query, hint: widget.noMatchHint, calm: calm),
+          ],
         ],
       ),
     );
@@ -238,6 +251,56 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
         ),
       ),
       child: withPanel,
+    );
+  }
+}
+
+/// The white card under the box when nothing matches: the "No match"
+/// picture and what to search by.
+class _NoMatchCard extends StatelessWidget {
+  const _NoMatchCard({required this.query, required this.calm, this.hint});
+
+  final String query;
+  final String? hint;
+  final bool calm;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final card = DecoratedBox(
+      key: const ValueKey('searchNoMatch'),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.softShadow,
+            blurRadius: 30,
+            offset: Offset(0, 14),
+            spreadRadius: -4,
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: EmptyArt.noMatch(
+          query: query,
+          message:
+              'Nothing matches "${query.trim()}". ${hint ?? 'Check the spelling.'}',
+        ),
+      ),
+    );
+    if (calm) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(opacity: t, child: child),
+      child: card,
     );
   }
 }
@@ -460,9 +523,13 @@ class FloatingSearchLayout extends StatelessWidget {
     required this.child,
     this.maxWidth = 720,
     this.suggestions = const [],
+    this.noMatchHint,
   });
 
   final bool open;
+
+  /// Under "Nothing matches …" on the floating card.
+  final String? noMatchHint;
 
   /// The names matching the words so far, shown on the floating card.
   final List<SearchSuggestion> suggestions;
@@ -508,6 +575,7 @@ class FloatingSearchLayout extends StatelessWidget {
                   onChanged: onChanged,
                   onClose: onClose,
                   suggestions: suggestions,
+                  noMatchHint: noMatchHint,
                   // Under the box, leaving a little page below the card
                   maxPanelHeight: (height - 10 - 48 - 8 - 16).clamp(
                     120.0,

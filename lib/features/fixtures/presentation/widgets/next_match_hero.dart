@@ -60,7 +60,6 @@ class NextMatchHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = fixture;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final kickoff = f.kickoffAt!.toLocal();
     final today = _sameDay(kickoff, now.toLocal());
     final started = !kickoff.isAfter(now);
@@ -73,13 +72,12 @@ class NextMatchHero extends StatelessWidget {
     const white = TextStyle(color: Colors.white);
     final soft = white.copyWith(fontSize: 10.5, color: Colors.white70);
 
+    // The bright colours in both modes (Isaac, 21 Dec 2026)
     final colours = !today
-        ? (dark ? AppColors.darkHeroGradient : AppColors.heroGradient)
+        ? AppColors.heroGradient
         : juvenile
-        ? (dark
-              ? AppColors.darkTodayVioletGradient
-              : AppColors.todayVioletGradient)
-        : (dark ? AppColors.darkTodayGradient : AppColors.todayGradient);
+        ? AppColors.todayVioletGradient
+        : AppColors.todayGradient;
 
     Widget side(FixtureSide s) => Expanded(
       child: Column(
@@ -453,7 +451,6 @@ class SeasonGlanceCard extends StatelessWidget {
       small: 'of $rounds',
       watermark: AppIcons.teamCrest,
       colors: violet ? AppColors.violetGradient : null,
-      darkColors: violet ? AppColors.darkVioletGradient : null,
       pill: last.isEmpty
           ? const Text(
               'No matches played yet',

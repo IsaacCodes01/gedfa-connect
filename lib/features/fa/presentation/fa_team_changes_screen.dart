@@ -379,6 +379,7 @@ class _FaTeamChangesScreenState extends ConsumerState<FaTeamChangesScreen> {
           data: (_) => mine.isEmpty
               ? const EmptyView(
                   icon: Icons.inbox_outlined,
+                  tick: true,
                   title: 'Nothing waiting',
                   message: 'This team has no changes waiting for the FA.',
                 )

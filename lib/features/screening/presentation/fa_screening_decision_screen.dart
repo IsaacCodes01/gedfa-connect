@@ -762,6 +762,7 @@ class _AllDone extends StatelessWidget {
           children: [
             EmptyView(
               icon: Icons.task_alt_rounded,
+              tick: true,
               title: 'Nobody left to screen',
               message: done == 0
                   ? 'No ${day.groupsText} children are waiting for screening.'

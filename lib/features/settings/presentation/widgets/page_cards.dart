@@ -297,7 +297,6 @@ class SummaryCard extends StatelessWidget {
     this.glass = const [],
     this.watermark,
     this.colors,
-    this.darkColors,
     this.labelLead,
   });
 
@@ -325,13 +324,11 @@ class SummaryCard extends StatelessWidget {
   /// A big faint icon in the top right corner (FA Teams: the crest).
   final IconData? watermark;
 
-  /// Another gradient (Juvenile screening: violet).
+  /// Another gradient (Juvenile screening: violet), in both modes.
   final List<Color>? colors;
-  final List<Color>? darkColors;
 
   @override
   Widget build(BuildContext context) {
-    final dark = _isDark(context);
     final boxes = <Widget>[
       for (final (number, word) in facts) GlassFact(number: number, word: word),
       ...glass,
@@ -389,9 +386,9 @@ class SummaryCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark
-              ? (darkColors ?? AppColors.darkHeroGradient)
-              : (colors ?? AppColors.heroGradient),
+          // The bright colours in both modes (Isaac, 21 Dec 2026): the
+          // dark ones made the glass boxes hard to read
+          colors: colors ?? AppColors.heroGradient,
         ),
       ),
       child: Stack(

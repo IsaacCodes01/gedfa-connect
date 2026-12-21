@@ -46,6 +46,7 @@ import 'package:gedfa_connect/features/officials/presentation/referee_matches_sc
 import 'package:gedfa_connect/features/officials/presentation/appoint_round_screen.dart';
 import 'package:gedfa_connect/features/suspensions/presentation/suspend_player_screen.dart';
 import 'package:gedfa_connect/features/suspensions/presentation/suspended_players_screen.dart';
+import 'package:gedfa_connect/features/fa/presentation/suspended_teams_screen.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/fa/presentation/fa_team_juvenile_screen.dart';
 import 'package:gedfa_connect/features/fa/presentation/fa_team_players_screen.dart';
@@ -245,6 +246,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, state) => FaRequestReviewScreen(
                       uid: state.pathParameters['uid']!,
                     ),
+                  ),
+                  // The suspended teams (Teams › "suspended")
+                  GoRoute(
+                    path: 'suspended-teams',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) => const SuspendedTeamsScreen(),
                   ),
                 ],
               ),
