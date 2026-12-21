@@ -201,6 +201,27 @@ class AppColors {
   static const darkDiscShade = Color(0xFF142B47);
   static const trayShadow = Color(0x2E0F2A4A);
   static const darkApprovedEdge = Color(0xFF3FBF7F);
+
+  // MT-d (mockup MT4e): the Today card beside the season card (navy to
+  // teal; violet to blue for Juvenile), its live dot, and a red glass box
+  static const todayTeal = Color(0xFF0D5C6E);
+  static const todayCyan = Color(0xFF1590A8);
+  static const todayGradient = [heroDark, todayTeal, todayCyan];
+  static const darkTodayGradient = [darkNavy, Color(0xFF0B3F4C), todayTeal];
+  static const todayVioletMid = Color(0xFF47309E);
+  static const todayVioletBlue = Color(0xFF2F7FB0);
+  static const todayVioletGradient = [
+    violetDeep,
+    todayVioletMid,
+    todayVioletBlue,
+  ];
+  static const darkTodayVioletGradient = [
+    darkVioletDeep,
+    violetDeep,
+    Color(0xFF1F5578),
+  ];
+  static const glassRed = Color(0x38FF9DA6);
+  static const glassRedInk = Color(0xFFFFD3D8);
 }
 
 /// The coloured icon chips on the dashboard (2.12): a soft background

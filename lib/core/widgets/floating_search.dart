@@ -231,12 +231,14 @@ class HighlightText extends StatelessWidget {
     required this.query,
     this.style,
     this.maxLines = 1,
+    this.textAlign,
   });
 
   final String text;
   final String query;
   final TextStyle? style;
   final int maxLines;
+  final TextAlign? textAlign;
 
   /// The pieces of [text]: (words, is it a match).
   static List<(String, bool)> pieces(String text, String query) {
@@ -272,6 +274,7 @@ class HighlightText extends StatelessWidget {
       ),
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
+      textAlign: textAlign,
       style: style,
     );
   }

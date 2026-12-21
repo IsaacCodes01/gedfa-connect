@@ -1,27 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/core/widgets/empty_art.dart';
+import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
+import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
-import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/core/widgets/swipe_cards.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
-import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
+import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
+import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:go_router/go_router.dart';
 
 /// FA: the Fixtures tab (3.0a, mockup F1 and F3). Division | Juvenile,
-/// U13 / U15 / U17 chips for juvenile, matches by matchday, then the
+/// U13 / U15 / U17 pills for juvenile, matches by matchday, then the
 /// postponed and cancelled ones. Tap a match to change, postpone or cancel
 /// it. "Add a match" for one match at a time.
+///
+/// MT-d (mockup MT4, MT4e): the pill switch, the league's summary card
+/// (on a match day it swipes with a Today card), "Matchday 4" headings with
+/// an Officials pill, one card per match, two round buttons at the bottom
+/// and the app-bar search (find a team's matches).
 class FaFixturesScreen extends ConsumerStatefulWidget {
-  const FaFixturesScreen({super.key});
+  const FaFixturesScreen({super.key, this.now});
+
+  /// The time to use (tests); null = the clock.
+  final DateTime? now;
 
   @override
   ConsumerState<FaFixturesScreen> createState() => _FaFixturesScreenState();
@@ -33,24 +51,77 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
   /// Juvenile only; null = all three age groups.
   AgeGroup? _group;
 
+  bool _searching = false;
+  String _search = '';
+
+  /// "postponed ›" scrolls down to the Postponed heading
+  final _postponedKey = GlobalKey();
+
+  void _toggleSearch() => setState(() {
+    _searching = !_searching;
+    _search = '';
+  });
+
+  void _showPostponed() {
+    final target = _postponedKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _openRound(Fixture first) => context.open(
+    Routes.adminAppointRound(
+      first.competitionId,
+      first.round,
+      ageGroup: first.ageGroup?.label,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final fixturesAsync = ref.watch(seasonFixturesProvider);
+    final officialsAsync = ref.watch(seasonOfficialsProvider);
     final juvenile = _category == Competition.juvenile;
+
+    final viewSwitch = PillSwitch<Competition>(
+      options: const [
+        PillSwitchOption(
+          Competition.division,
+          'Division',
+          icon: AppIcons.teamCrest,
+        ),
+        PillSwitchOption(
+          Competition.juvenile,
+          'Juvenile',
+          icon: Icons.child_care_rounded,
+          color: AppColors.violetInk,
+        ),
+      ],
+      selected: _category,
+      onChanged: (value) => setState(() {
+        _category = value;
+        _group = null;
+      }),
+    );
 
     return Scaffold(
       appBar: GedfaAppBar(
         title: 'Fixtures',
         subtitle: 'Gomoa East District FA',
         actions: [
+          SearchToggleButton(open: _searching, onPressed: _toggleSearch),
           // Competitions (3.0c1, C1). Tapping a league there comes back
           // here on that league.
           IconButton(
             tooltip: 'Competitions',
             icon: const Icon(Icons.emoji_events_outlined),
             onPressed: () async {
-              final league =
-                  await context.push<Competition>(Routes.adminCompetitions);
+              final league = await context.push<Competition>(
+                Routes.adminCompetitions,
+              );
               if (league != null && mounted) {
                 setState(() {
                   _category = league;
@@ -62,143 +133,128 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
           const NotificationBell(),
         ],
       ),
-      // Mockup F1: "Make the season" on the left, "Add a match" on the right
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        // Each button shrinks a little on a narrow phone so both fit
-        child: Row(
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: FloatingActionButton.extended(
-                  heroTag: 'season',
-                  backgroundColor: Theme.of(context).colorScheme.surface,
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  onPressed: () => context.push(
-                    Uri(
-                      path: Routes.adminSeason,
-                      queryParameters: {'category': _category.name},
-                    ).toString(),
-                  ),
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Make the season'),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: FloatingActionButton.extended(
-                  heroTag: 'add',
-                  onPressed: () => context.push(
-                    Uri(
-                      path: Routes.adminNewFixture,
-                      queryParameters: {
-                        'category': _category.name,
-                        'group': ?_group?.label,
-                      },
-                    ).toString(),
-                  ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add a match'),
-                ),
-              ),
-            ),
-          ],
+      floatingActionButton: _Buttons(
+        onSeason: () => context.push(
+          Uri(
+            path: Routes.adminSeason,
+            queryParameters: {'category': _category.name},
+          ).toString(),
+        ),
+        onAdd: () => context.push(
+          Uri(
+            path: Routes.adminNewFixture,
+            queryParameters: {
+              'category': _category.name,
+              'group': ?_group?.label,
+            },
+          ).toString(),
         ),
       ),
-      body: fixturesAsync.when(
-        loading: () => const SkeletonList(message: 'Loading fixtures…'),
-        error: (error, _) => ErrorView(
-          message: appErrorMessage(error),
-          onRetry: () => ref.invalidate(seasonFixturesProvider),
-        ),
-        data: (all) {
-          final shown = [
-            for (final f in all)
-              if (f.category == _category &&
-                  (!juvenile || _group == null || f.ageGroup == _group))
-                f,
-          ];
-          return ResponsiveCenter(
-            maxWidth: 720,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+      body: FloatingSearchLayout(
+        open: _searching,
+        hint: "Find a team's matches",
+        onChanged: (value) => setState(() => _search = value),
+        onClose: _toggleSearch,
+        child: fixturesAsync.when(
+          loading: () => const SkeletonList(message: 'Loading fixtures…'),
+          error: (error, _) => ErrorView(
+            message: appErrorMessage(error),
+            onRetry: () => ref.invalidate(seasonFixturesProvider),
+          ),
+          data: (all) {
+            final league = [
+              for (final f in all)
+                if (f.category == _category &&
+                    (!juvenile || _group == null || f.ageGroup == _group))
+                  f,
+            ];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
               children: [
-                SegmentedButton<Competition>(
-                  segments: const [
-                    ButtonSegment(
-                      value: Competition.division,
-                      label: Text('Division'),
-                    ),
-                    ButtonSegment(
-                      value: Competition.juvenile,
-                      label: Text('Juvenile'),
-                    ),
-                  ],
-                  selected: {_category},
-                  onSelectionChanged: (v) => setState(() {
-                    _category = v.first;
-                    _group = null;
-                  }),
-                ),
-                if (juvenile) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
+                ResponsiveCenter(
+                  maxWidth: 720,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ChoiceChip(
-                        label: const Text('All'),
-                        selected: _group == null,
-                        onSelected: (_) => setState(() => _group = null),
-                      ),
-                      for (final g in AgeGroup.values)
-                        ChoiceChip(
-                          label: Text(g.label),
-                          selected: _group == g,
-                          onSelected: (_) => setState(() => _group = g),
+                      viewSwitch,
+                      if (juvenile) ...[
+                        const SizedBox(height: 12),
+                        FilterPills<AgeGroup?>(
+                          pills: [
+                            const FilterPill(null, 'All'),
+                            for (final g in AgeGroup.values)
+                              FilterPill(g, g.label),
+                          ],
+                          selected: _group,
+                          onChanged: (g) => setState(() => _group = g),
                         ),
+                      ],
+                      const SizedBox(height: 12),
+                      ..._content(league, officialsAsync.value),
                     ],
                   ),
-                ],
-                ..._sections(shown, juvenile),
+                ),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 
-  List<Widget> _sections(List<Fixture> shown, bool juvenile) {
-    if (shown.isEmpty) {
-      return const [
-        SizedBox(height: 48),
-        EmptyView(
-          icon: Icons.calendar_month_outlined,
+  List<Widget> _content(
+    List<Fixture> league,
+    Map<String, MatchOfficials>? officials,
+  ) {
+    final juvenile = _category == Competition.juvenile;
+    if (league.isEmpty) {
+      return [
+        const SizedBox(height: 24),
+        EmptyArt(
+          icon: Icons.calendar_month_rounded,
+          tick: false,
           title: 'No matches yet',
           message:
-              'Tap "Make the season" to draw the whole league, or '
-              '"Add a match" for one match.',
+              'Make the season to draw the whole ${_category.label} League '
+              'in one go, or add one match at a time.',
         ),
       ];
     }
 
-    Widget row(Fixture f) => FixtureRow(
+    final now = widget.now ?? DateTime.now();
+    final glance = LeagueGlance.of(league, officials ?? const {}, now);
+    final query = _search.trim();
+    final shown = [
+      for (final f in league)
+        if (matchesSearch(query, [
+          f.home.name,
+          f.away.name,
+          f.home.shortName,
+          f.away.shortName,
+        ]))
+          f,
+    ];
+
+    final season = _seasonCard(glance);
+    // On a match day the season card and the Today card swipe (MT4e)
+    final summary = glance.isMatchDay && query.isEmpty
+        ? SwipeCards(children: [season, _todayCard(glance)])
+        : Padding(padding: const EdgeInsets.only(bottom: 4), child: season);
+
+    Widget card(Fixture f) => MatchCard(
       fixture: f,
+      officials: officials?[f.id],
+      showOfficials: officials != null,
       showJuvenileRules: juvenile,
+      query: query,
       // Match details (F5, F6); its ⋯ button manages the match
       onTap: () => context.push(Routes.adminMatch(f.id)),
     );
 
     // Scheduled matches by matchday, each in kick-off order
     final byRound = <int, List<Fixture>>{};
-    for (final f in shown.where((f) => f.isScheduled)) {
+    for (final f in shown.where((f) => f.isScheduled && f.kickoffAt != null)) {
       byRound.putIfAbsent(f.round, () => []).add(f);
     }
     final rounds = byRound.keys.toList()..sort();
@@ -206,54 +262,279 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
     final cancelled = shown.where((f) => f.isCancelled).toList();
 
     return [
-      for (final round in rounds) ...[
-        DashboardSectionTitle(
-          title: 'Matchday $round',
-          // MO3 (3.5a): the matchday's officials in one go
-          trailing: '${_dates(byRound[round]!)} · Officials',
-          onTap: () {
-            final first = byRound[round]!.first;
-            context.open(
-              Routes.adminAppointRound(
-                first.competitionId,
-                round,
-                ageGroup: first.ageGroup?.label,
+      summary,
+      if (query.isNotEmpty)
+        shown.isEmpty
+            ? EmptyArt.noMatch(
+                query: query,
+                message:
+                    'No match has a team called "$query". Check the '
+                    'spelling, or search by short name.',
+              )
+            : Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: SearchFoundLine(
+                  count: shown.length,
+                  query: query,
+                  one: 'match with',
+                  many: 'matches with',
+                ),
               ),
-            );
-          },
+      for (final round in rounds) ...[
+        MatchdayHeading(
+          title: 'Matchday $round',
+          dates: matchdayDates(byRound[round]!),
+          // The whole matchday, also while searching
+          toSet: officials == null
+              ? 0
+              : league
+                    .where(
+                      (f) =>
+                          f.round == round &&
+                          f.isScheduled &&
+                          officialsStateOf(officials[f.id]) !=
+                              OfficialsState.set,
+                    )
+                    .length,
+          // MO3 (3.5a): the matchday's officials in one go
+          onOfficials: () => _openRound(byRound[round]!.first),
         ),
-        FixtureListCard(
-          children: [
-            for (final f
-                in byRound[round]!
-                  ..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!)))
-              row(f),
-          ],
-        ),
+        for (final f
+            in byRound[round]!
+              ..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!)))
+          card(f),
       ],
       if (postponed.isNotEmpty) ...[
-        DashboardSectionTitle(
+        MatchdayHeading(
+          key: _postponedKey,
           title: 'Postponed',
-          trailing: '${postponed.length}',
+          count: postponed.length,
         ),
-        FixtureListCard(children: [for (final f in postponed) row(f)]),
+        for (final f in postponed) card(f),
       ],
       if (cancelled.isNotEmpty) ...[
-        const DashboardSectionTitle(title: 'Cancelled'),
-        FixtureListCard(children: [for (final f in cancelled) row(f)]),
+        MatchdayHeading(title: 'Cancelled', count: cancelled.length),
+        for (final f in cancelled) card(f),
       ],
     ];
   }
 
-  /// "Sat 14 Nov" or "Sat 14 – Sun 15 Nov"
-  static String _dates(List<Fixture> list) {
-    final days = [for (final f in list) f.kickoffAt!]..sort();
-    final first = formatShortDate(days.first);
-    final last = formatShortDate(days.last);
-    if (first == last) return first;
-    final a = first.split(' ');
-    final b = last.split(' ');
-    // Same month: "Sat 14 – Sun 15 Nov"
-    return a.last == b.last ? '${a[0]} ${a[1]} – $last' : '$first – $last';
+  String get _leagueLabel {
+    if (_category == Competition.division) {
+      return 'Division League · ${Season.label(Season.current)}';
+    }
+    final group = _group;
+    return group == null
+        ? 'Juvenile League · U13 · U15 · U17'
+        : 'Juvenile League · ${group.label}';
+  }
+
+  Widget _seasonCard(LeagueGlance g) {
+    final juvenile = _category == Competition.juvenile;
+    final next = g.nextRound;
+    final firstNoReferee = g.firstNoReferee;
+    return SummaryCard(
+      label: _leagueLabel,
+      big: next == null ? 'All played' : 'Matchday $next',
+      small: next == null ? '${g.lastRound} matchdays' : 'of ${g.lastRound}',
+      watermark: Icons.calendar_month_rounded,
+      colors: juvenile ? AppColors.violetGradient : null,
+      darkColors: juvenile ? AppColors.darkVioletGradient : null,
+      pill: _CardLine(
+        icon: Icons.event_outlined,
+        text: g.nextDates == null
+            ? 'No matches coming up'
+            : 'Next up · ${g.nextDates}',
+      ),
+      glass: [
+        GlassFact(number: '${g.matches}', word: 'matches'),
+        GlassFact(number: '${g.played}', word: 'played'),
+        GlassFact(
+          number: '${g.postponed}',
+          word: 'postponed',
+          arrow: g.postponed > 0,
+          onTap: g.postponed > 0 ? _showPostponed : null,
+        ),
+        GlassFact(
+          number: '${g.noReferee}',
+          word: 'no referee',
+          gold: g.noReferee > 0,
+          arrow: true,
+          onTap: firstNoReferee == null
+              ? null
+              : () => _openRound(firstNoReferee),
+        ),
+      ],
+    );
+  }
+
+  Widget _todayCard(LeagueGlance g) {
+    final juvenile = _category == Competition.juvenile;
+    final first = g.firstKickoff!;
+    final n = g.today.length;
+    final firstNoReferee = g.firstTodayNoReferee;
+    return SummaryCard(
+      key: const ValueKey('todayCard'),
+      labelLead: const LiveDot(),
+      label: 'Today · ${formatShortDate(first)} · Matchday ${g.todayRound}',
+      big: '$n ${n == 1 ? 'match' : 'matches'}',
+      small: 'today',
+      watermark: Icons.today_rounded,
+      colors: juvenile
+          ? AppColors.todayVioletGradient
+          : AppColors.todayGradient,
+      darkColors: juvenile
+          ? AppColors.darkTodayVioletGradient
+          : AppColors.darkTodayGradient,
+      pill: _CardLine(
+        icon: Icons.schedule_rounded,
+        text: 'First kick-off ${formatTime(first)}',
+      ),
+      glass: [
+        GlassFact(number: '$n', word: 'to play'),
+        GlassFact(
+          number: '${g.todayPostponed}',
+          word: 'postponed',
+          red: g.todayPostponed > 0,
+          arrow: g.todayPostponed > 0,
+          onTap: g.todayPostponed > 0 ? _showPostponed : null,
+        ),
+        GlassFact(
+          number: '${g.todayNoReferee}',
+          word: 'no referee',
+          gold: g.todayNoReferee > 0,
+          arrow: true,
+          onTap: firstNoReferee == null
+              ? null
+              : () => _openRound(firstNoReferee),
+        ),
+      ],
+    );
+  }
+}
+
+/// A small line under the big words: "📅 Next up · Sat 9 – Sun 10 Jan".
+class _CardLine extends StatelessWidget {
+  const _CardLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 15, color: Colors.white70),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ),
+    ],
+  );
+}
+
+/// "Make the season" (white, gold sparkle) and "Add a match" (blue): two
+/// round buttons side by side above the tab bar (MT4).
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.onSeason, required this.onAdd});
+
+  final VoidCallback onSeason;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget button({
+      required String label,
+      required IconData icon,
+      required Color fill,
+      required Color ink,
+      required Color iconInk,
+      required VoidCallback onTap,
+      BorderSide side = BorderSide.none,
+    }) => Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          boxShadow: const [
+            BoxShadow(
+              color: AppColors.trayShadow,
+              blurRadius: 20,
+              offset: Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Material(
+          color: fill,
+          shape: StadiumBorder(side: side),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 46,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 20, color: iconInk),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: OneLine(
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Row(
+          children: [
+            button(
+              label: 'Make the season',
+              icon: Icons.auto_awesome,
+              fill: scheme.surface,
+              ink: scheme.primary,
+              iconInk: AppColors.goldDark,
+              side: BorderSide(
+                color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
+              ),
+              onTap: onSeason,
+            ),
+            const SizedBox(width: 10),
+            button(
+              label: 'Add a match',
+              icon: Icons.add_rounded,
+              fill: AppColors.deepBlue,
+              ink: Colors.white,
+              iconInk: Colors.white,
+              onTap: onAdd,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

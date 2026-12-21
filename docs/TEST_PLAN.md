@@ -289,6 +289,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ Juvenile teams: the club's juvenile name ("Royal Unique FC B"), a **gold ring** round the logo for clubs in both competitions, age pills ("U13 · 1 waiting"), right "N waiting" or "Screened"
 - [ ] ✅ 🔍 in the app bar: search a team, player name, ID ("GE26") or shirt ("#9"); "Players · n" with the matching letters marked, then "Teams · n"; no match: the No match picture
 
+**MT-d FA Fixtures (MT4, MT4e)**
+- [ ] ✅ Pill switch **Division | Juvenile** (Juvenile violet); Juvenile shows **All · U13 · U15 · U17** pills
+- [ ] ✅ Season card: "Division League · 2026/27", **Matchday N of M**, "Next up · Sat 9 – Sun 10 Jan"; boxes **matches** (without postponed / cancelled), **played**, **postponed ›** (scrolls to Postponed), **no referee ›** (light gold; opens Appoint officials for that matchday)
+- [ ] ✅ On a **match day**: a second card **Today** (navy to teal; violet to blue for Juvenile) with a breathing green dot, "N matches today", "First kick-off 3:00 pm", boxes **to play**, **postponed** (soft red), **no referee**; two dots under the cards; they **slide every 3 s**, stop while your finger is on them, and swipe by hand; tapping a dot goes to that card
+- [ ] ✅ Headings "Matchday 4" with the days under them and a pill **Officials · 2 to set ›** (light gold) or **Officials set ›** (blue): it opens Appoint officials
+- [ ] ✅ Match cards: both crests big, names under them, the time in the middle (PM small) and the day; ground at the bottom with **Officials set** (green), **2 of 5 officials** or **No referee yet** (gold); postponed: red edge, red TBC, the reason; cancelled: faded; Juvenile: age pill and "2 × 40 min · U13 players may play up"; a B side keeps its gold ring; a renamed team keeps its "Previously …" pill
+- [ ] ✅ 🔍 in the app bar: "Find a team's matches"; "2 matches with "ojo"", the letters marked; no match: the No match picture
+- [ ] ✅ No matches: the picture with a calendar, "No matches yet"
+- [ ] ✅ **Make the season** (white, gold sparkle) and **Add a match** (blue): two round buttons side by side; both still open their pages
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

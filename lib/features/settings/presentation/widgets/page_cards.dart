@@ -298,9 +298,13 @@ class SummaryCard extends StatelessWidget {
     this.watermark,
     this.colors,
     this.darkColors,
+    this.labelLead,
   });
 
   final String label;
+
+  /// Before [label] (the Today card: a pulsing green dot).
+  final Widget? labelLead;
   final String big;
 
   /// Smaller words after [big] (" of 5,000").
@@ -335,13 +339,20 @@ class SummaryCard extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          children: [
+            if (labelLead != null) ...[labelLead!, const SizedBox(width: 6)],
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 2),
         Text.rich(
@@ -447,6 +458,7 @@ class GlassFact extends StatelessWidget {
     required this.number,
     required this.word,
     this.gold = false,
+    this.red = false,
     this.arrow = false,
     this.onTap,
   });
@@ -454,19 +466,26 @@ class GlassFact extends StatelessWidget {
   final String number;
   final String word;
   final bool gold;
+
+  /// Soft red (the Today card: matches postponed today, MT-d).
+  final bool red;
   final bool arrow;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final dark = _isDark(context);
-    final background = !gold
-        ? AppColors.glassWhite
-        : (dark ? AppColors.darkGoldGlass : AppColors.goldBg);
-    final ink = !gold
-        ? Colors.white
-        : (dark ? AppColors.darkGoldGlassInk : AppColors.pendingText);
-    final wordInk = gold ? ink : Colors.white70;
+    final background = gold
+        ? (dark ? AppColors.darkGoldGlass : AppColors.goldBg)
+        : red
+        ? AppColors.glassRed
+        : AppColors.glassWhite;
+    final ink = gold
+        ? (dark ? AppColors.darkGoldGlassInk : AppColors.pendingText)
+        : red
+        ? AppColors.glassRedInk
+        : Colors.white;
+    final wordInk = gold || red ? ink : Colors.white70;
 
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
