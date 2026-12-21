@@ -33,7 +33,6 @@ void main() {
 
   double logoCenterY(Positioned box) => box.top! + box.width! * 237 / 728 / 2;
 
-
   testWidgets('starts at the splash size in the middle, then grows', (
     tester,
   ) async {
@@ -131,6 +130,48 @@ void main() {
 
     await tester.pumpWidget(app(const StartupView(entrance: false)));
     expect(logoBox(tester).width, 280);
+  });
+
+  group('S3 no internet', () {
+    test('waits 8 s; the message depends on the network', () {
+      expect(startupWaitLimit, const Duration(seconds: 8));
+      expect(StartupTrouble.of(online: false), StartupTrouble.noInternet);
+      expect(StartupTrouble.of(online: true), StartupTrouble.connectionDropped);
+    });
+
+    testWidgets('the message takes the place of the lines and the bar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const StartupView()));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      await tester.pumpWidget(
+        app(const StartupView(trouble: StartupTrouble.connectionDropped)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Connection dropped'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      // The name stays
+      expect(find.text('Gedfa Connect'), findsOneWidget);
+    });
+
+    testWidgets('Try again: the lines start over, without the greeting', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const StartupView()));
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpWidget(
+        app(const StartupView(trouble: StartupTrouble.noInternet)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.pumpWidget(app(const StartupView(attempt: 1)));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(startupLines.first), findsOneWidget);
+      expect(find.text('No internet connection'), findsNothing);
+    });
   });
 
   group('the gate', () {

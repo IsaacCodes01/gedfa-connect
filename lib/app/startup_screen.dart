@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/startup_gate.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
-import 'package:gedfa_connect/core/widgets/loading.dart';
 import 'package:gedfa_connect/core/widgets/pitch_lines_painter.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
@@ -20,6 +20,39 @@ import 'package:gedfa_connect/features/officials/data/officials_repository.dart'
 import 'package:gedfa_connect/features/onboarding/data/intro_seen.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+/// S3 (Isaac, 20 Dec 2026): how long the start-up screen waits for your
+/// account before it says what is wrong and offers Try again.
+const startupWaitLimit = Duration(seconds: 8);
+
+/// S3: why the start-up screen can't go on. The words and icon it shows.
+enum StartupTrouble {
+  /// The phone has no Wi-Fi or mobile data at all.
+  noInternet(
+    'No internet connection',
+    'Turn on your mobile data or Wi-Fi, then try again.',
+    Icons.wifi_off_rounded,
+  ),
+
+  /// The phone says it is connected, but our server doesn't answer (weak
+  /// signal, data bundle finished, Wi-Fi with no internet).
+  connectionDropped(
+    'Connection dropped',
+    "We can't reach GEDFA's server. Your signal may be weak, or your data "
+        'has run out.',
+    Icons.signal_wifi_bad_rounded,
+  );
+
+  const StartupTrouble(this.title, this.message, this.icon);
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  /// Which one, from whether the phone has a network.
+  static StartupTrouble of({required bool online}) =>
+      online ? connectionDropped : noInternet;
+}
 
 /// L1 (M1) and R-a2: what a user sees when the app opens. The logo grows
 /// from where the phone's splash left it, breathes, and the app moves on
@@ -40,6 +73,13 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
 
   bool _started = false;
 
+  /// S3: the wait has passed [startupWaitLimit]: show what is wrong.
+  bool _waitedTooLong = false;
+  Timer? _waitTimer;
+
+  /// Goes up with each Try again, so the friendly lines start over.
+  int _attempt = 0;
+
   /// The minimum time has passed and the fonts and pictures are loaded.
   bool _ready = false;
   bool _gliding = false;
@@ -47,10 +87,37 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_opening && !_started) {
+    if (!_started) {
       _started = true;
-      unawaited(_getReady());
+      _startWaiting();
+      if (_opening) unawaited(_getReady());
     }
+  }
+
+  @override
+  void dispose() {
+    _waitTimer?.cancel();
+    super.dispose();
+  }
+
+  /// S3: still here after [startupWaitLimit]? Then something is wrong (the
+  /// router moves you on, and this screen goes away, as soon as it can).
+  void _startWaiting() {
+    _waitTimer?.cancel();
+    _waitTimer = Timer(startupWaitLimit, () {
+      if (mounted && !_gliding) setState(() => _waitedTooLong = true);
+    });
+  }
+
+  /// Try again: the lines start over, your account is asked for again, and
+  /// the wait starts again.
+  void _tryAgain() {
+    setState(() {
+      _attempt++;
+      _waitedTooLong = false;
+    });
+    _startWaiting();
+    ref.invalidate(appUserProvider);
   }
 
   Future<void> _getReady() async {
@@ -122,14 +189,19 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
   Widget build(BuildContext context) {
     final appUser = ref.watch(appUserProvider);
     final failed = appUser.hasError && !appUser.isLoading;
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    final trouble = failed || _waitedTooLong
+        ? StartupTrouble.of(online: online)
+        : null;
     if (_opening) {
       ref.listen(authStateProvider, (_, _) => _leaveIfReady());
       _warmUp(appUser.value?.role);
     }
 
     return StartupView(
-      failed: failed,
-      onRetry: () => ref.invalidate(appUserProvider),
+      trouble: trouble,
+      onRetry: _tryAgain,
+      attempt: _attempt,
       entrance: _opening,
       glideToLogin: _gliding,
       onGlided: _glided,
@@ -166,15 +238,21 @@ double _logoHeight(double width) => width * 237 / 728;
 class StartupView extends StatefulWidget {
   const StartupView({
     super.key,
-    this.failed = false,
+    this.trouble,
     this.onRetry,
+    this.attempt = 0,
     this.entrance = true,
     this.glideToLogin = false,
     this.onGlided,
   });
 
-  final bool failed;
+  /// S3: what is wrong (no internet, connection dropped), shown with Try
+  /// again in place of the friendly lines. Null while all is well.
+  final StartupTrouble? trouble;
   final VoidCallback? onRetry;
+
+  /// Goes up with each Try again: the friendly lines start over.
+  final int attempt;
 
   /// Grow from the splash's small logo (the app opening). False: big at once.
   final bool entrance;
@@ -196,10 +274,7 @@ class _StartupViewState extends State<StartupView>
   late final AnimationController _breathe;
   late final AnimationController _glide;
 
-  late final List<String> _lines = [
-    greetingFor(DateTime.now().hour),
-    ...startupLines,
-  ];
+  List<String> _lines = [greetingFor(DateTime.now().hour), ...startupLines];
   int _line = 0;
   Timer? _timer;
   bool _reduceMotion = false;
@@ -223,6 +298,11 @@ class _StartupViewState extends State<StartupView>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
+    _startLines();
+  }
+
+  void _startLines() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 2), (_) {
       // The last line stays: the app is nearly ready.
       if (mounted && _line < _lines.length - 1) setState(() => _line++);
@@ -247,12 +327,20 @@ class _StartupViewState extends State<StartupView>
   void didUpdateWidget(StartupView old) {
     super.didUpdateWidget(old);
     if (widget.glideToLogin && !old.glideToLogin) _startGlide();
-    if (widget.failed) _breathe.stop();
-    if (!widget.failed && old.failed) _startBreathing();
+    if (widget.trouble != null) _breathe.stop();
+    if (widget.trouble == null && old.trouble != null) _startBreathing();
+    if (widget.attempt != old.attempt) {
+      // Try again: the lines start over (no greeting this time)
+      _lines = [...startupLines];
+      _line = 0;
+      _startLines();
+    }
   }
 
   void _startBreathing() {
-    if (_reduceMotion || widget.failed || widget.glideToLogin) return;
+    if (_reduceMotion || widget.trouble != null || widget.glideToLogin) {
+      return;
+    }
     if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
   }
 
@@ -392,9 +480,9 @@ class _StartupViewState extends State<StartupView>
                     child: Transform.translate(
                       offset: Offset(0, 10 * (1 - grow)),
                       child: _Words(
-                        failed: widget.failed,
+                        trouble: widget.trouble,
                         line: _lines[_line],
-                        lineKey: _line,
+                        lineKey: '${widget.attempt}-$_line',
                         onRetry: widget.onRetry,
                       ),
                     ),
@@ -477,24 +565,24 @@ class _Logo extends StatelessWidget {
   }
 }
 
-/// Under the logo: the name, then the friendly line and the gold bar (or
-/// "We couldn't reach the pitch" with Try again).
+/// Under the logo: the name, then the friendly line and the gold bar; or
+/// (S3) what is wrong, with Try again. The two fade into each other.
 class _Words extends StatelessWidget {
   const _Words({
-    required this.failed,
+    required this.trouble,
     required this.line,
     required this.lineKey,
     required this.onRetry,
   });
 
-  final bool failed;
+  final StartupTrouble? trouble;
   final String line;
-  final int lineKey;
+  final String lineKey;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    const white = Colors.white;
+    final trouble = this.trouble;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -502,40 +590,59 @@ class _Words extends StatelessWidget {
           'Gedfa Connect',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: white,
+            color: Colors.white,
             fontSize: 24,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 30),
-        if (failed) ...[
-          const Text(
-            "We couldn't reach the pitch.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: white,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
-            "We couldn't load your account. Check your connection "
-            'and try again.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+          // Both start at the top, so the name above never moves
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previous, ?current],
           ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: onRetry,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(160, 44),
-              foregroundColor: white,
-              side: const BorderSide(color: Colors.white70, width: 1.5),
-            ),
-            child: const Text('Try again'),
-          ),
-        ] else ...[
+          child: trouble == null
+              ? _Loading(
+                  key: const ValueKey('loading'),
+                  line: line,
+                  lineKey: lineKey,
+                )
+              : _Trouble(
+                  key: ValueKey(trouble),
+                  trouble: trouble,
+                  onRetry: onRetry,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The friendly line (changing every 2 s) and the gold bar.
+class _Loading extends StatelessWidget {
+  const _Loading({super.key, required this.line, required this.lineKey});
+
+  final String line;
+  final String lineKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           SizedBox(
             height: 24,
             child: AnimatedSwitcher(
@@ -554,7 +661,7 @@ class _Words extends StatelessWidget {
                 line,
                 key: ValueKey(lineKey),
                 style: const TextStyle(
-                  color: white,
+                  color: Colors.white,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -573,41 +680,67 @@ class _Words extends StatelessWidget {
               ),
             ),
           ),
-          const SlowNote(child: _SlowBox()),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _SlowBox extends StatelessWidget {
-  const _SlowBox();
+/// S3: "No internet connection" / "Connection dropped", a line that says
+/// what to do, and Try again.
+class _Trouble extends StatelessWidget {
+  const _Trouble({super.key, required this.trouble, required this.onRetry});
+
+  final StartupTrouble trouble;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white12,
-            borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              color: AppColors.glassWhite,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(trouble.icon, color: AppColors.ghanaGold, size: 28),
           ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.wifi_off_rounded, color: Colors.white, size: 16),
-              SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  slowLoadingText,
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            trouble.title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            trouble.message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: onRetry,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(160, 44),
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white70, width: 1.5),
+            ),
+            child: const Text('Try again'),
+          ),
+        ],
       ),
     );
   }

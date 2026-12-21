@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -14,9 +16,15 @@ Future<void> main() async {
   // A page opened on top (push) shows its own address on the web, so a
   // refresh keeps it (3.0f2)
   GoRouter.optionURLReflectsImperativeAPIs = true;
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // S3: on the web, keep a copy of what you saw (phones do this already), so
+  // your Home still shows it with no internet. Before anything uses Firestore.
+  if (kIsWeb) {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      webPersistentTabManager: WebPersistentMultipleTabManager(),
+    );
+  }
   await connectToEmulatorsIfNeeded();
 
   final prefs = await SharedPreferences.getInstance();

@@ -32,8 +32,12 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 
 - [ ] Open the app: ✅ blue start-up screen, Ghana stripe on top, GEDFA logo gently "breathing", gold bar sliding, a greeting ("Good morning / afternoon / evening!") then friendly lines every 2 s ("Warming up…", "Pumping the balls…", … "Almost kick-off…"), "Season 2026/27" at the bottom
 - [ ] Same in dark mode (darker blue)
-- [ ] Slow: stop the Firestore emulator (or turn on airplane mode), open the app: after 8 s ✅ "Still working, your connection seems slow."
-- [ ] Account can't load: ✅ "We couldn't reach the pitch." with **Try again**; turn the connection back on, tap Try again → ✅ goes in
+- [ ] **Offline, signed in (SO-a):** open the app once online (so the phone remembers you), close it, turn on airplane mode (web: DevTools › Network › Offline), open it: ✅ the start-up screen, then your Home with the dark "You're offline" banner; what you saw last time shows (web too)
+- [ ] **Offline, never signed in on this phone / browser** (or clear the site data, then log in, then go offline before Home loads): ✅ the lines run, then after 8 s "No internet connection", a wifi-off icon in gold, "Turn on your mobile data or Wi-Fi, then try again." and **Try again**
+- [ ] Try again while still offline: ✅ the lines start over ("Warming up…", no greeting), the message comes back after 8 s. Turn the internet on, Try again → ✅ your Home
+- [ ] **Connection dropped:** Wi-Fi on but the Firestore emulator stopped (or a Wi-Fi with no internet), on a browser with no saved copy: ✅ after 8 s "Connection dropped", "We can't reach GEDFA's server…" and Try again; start the emulator, Try again → ✅ goes in
+- [ ] Offline and logged out: ✅ the intro (first time) or Log in, with the offline banner
+- [ ] Log out, then log in as someone else on the same phone: ✅ their own Home (the first person's role is never used)
 - [ ] Pages loading: open Match details, a player, League settings: ✅ rolling football with the screen's own words ("Loading the match…")
 - [ ] Lists loading: Squad, Notifications, FA Requests, Fixtures, Fees, People, Suspended players, referee Matches: ✅ grey cards shimmering with "Getting your squad…" etc.
 - [ ] FA team fee card: ✅ small line "Getting the payments…"

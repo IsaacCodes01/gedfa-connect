@@ -19,27 +19,36 @@ void main() {
       expect(greetingFor(19), 'Good evening!');
     });
 
-    testWidgets('changes its friendly line and says when it is slow', (
+    testWidgets('changes its friendly line; the slow note is gone (S3)', (
       tester,
     ) async {
       await tester.pumpWidget(app(const StartupView()));
       expect(find.text('Gedfa Connect'), findsOneWidget);
-      expect(find.text(slowLoadingText), findsNothing);
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(startupLines.first), findsOneWidget);
 
+      // S3: after the wait the screen itself says what is wrong
       await tester.pump(const Duration(seconds: 7));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(slowLoadingText), findsOneWidget);
+      expect(find.text(slowLoadingText), findsNothing);
     });
 
-    testWidgets('a failed start-up offers Try again', (tester) async {
+    testWidgets('no internet: the message and Try again (S3)', (tester) async {
       var tries = 0;
       await tester.pumpWidget(
-        app(StartupView(failed: true, onRetry: () => tries++), dark: true),
+        app(
+          StartupView(
+            trouble: StartupTrouble.noInternet,
+            onRetry: () => tries++,
+          ),
+          dark: true,
+        ),
       );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('No internet connection'), findsOneWidget);
+      expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
       await tester.tap(find.text('Try again'));
       expect(tries, 1);
     });

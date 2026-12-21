@@ -30,4 +30,14 @@ class AppUser {
       isChairman: data['isChairman'] == true,
     );
   }
+
+  /// The same fields as [AppUser.fromMap] reads, so the phone can keep a
+  /// copy (`RememberedUser`, S3) and read it back.
+  Map<String, dynamic> toMap() => {
+    'role': ?role?.name,
+    'teamId': ?teamId,
+    'displayName': ?displayName,
+    'email': ?email,
+    if (isChairman) 'isChairman': true,
+  };
 }
