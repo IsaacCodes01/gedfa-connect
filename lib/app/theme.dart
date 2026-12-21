@@ -125,6 +125,14 @@ class AppColors {
   static const darkVioletInk = Color(0xFFB6A6FF);
   static const violetGlow = Color(0xFF8E77F0);
 
+  // SO-c: the More screen's solid icon squares (each kind its own colour;
+  // blue = deepBlue, green = greenInk, gold = goldInk are reused)
+  static const tileOrange = Color(0xFFC2410C);
+  static const tileViolet = Color(0xFF7C3AED);
+  static const tileTeal = Color(0xFF0E7490);
+  static const tileSlate = Color(0xFF475569);
+  static const tileGrey = Color(0xFF64748B);
+
   // Headers: Match details (coming up / played or off) and a cup's page
   static const matchHeroBlue = [
     Color(0xFF2E7BD6),

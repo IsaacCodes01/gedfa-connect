@@ -204,6 +204,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 
 ---
 
+## 16. The More screen (SO-c)
+
+- [ ] Team admin › More: ✅ blue banner with faint pitch lines and a curved bottom; big avatar (your initials) with white and gold rings and a gold pencil; your name and email; "TEAM ADMIN" gold chip and your club chip with its crest
+- [ ] Under it, three facts: ✅ approved players, Division / Juvenile / Both, the next match's date (– when none)
+- [ ] "Your team" tiles: ✅ Team profile (crest, home and away colours, officials), Season fee (ring with %, "GH₵ … left", "… of … paid"; "Fully paid" when done), Settings (your look and data saver), Help ("Coming soon"); each opens its page; a tile shrinks a little when pressed
+- [ ] Rows: League rules (Coming soon page), About (version); soft red Log out → ✅ still asks "Log out?"; GEDFA logo, version and season at the bottom
+- [ ] FA admin › More: ✅ "FA ADMIN" and "Gomoa East DFA" chips; teams, players, season; tiles Announcements ("Last sent today / yesterday / 3 days ago", or "None sent yet"), Season fees ("N of M teams fully paid" + bar), People & roles (faces, "N officials · N referees"), League settings ("Registration open / closed"); rows Juvenile screening, Settings, Help, League rules, About
+- [ ] Referee › More: ✅ "REFEREE", appointments coming up and done, season; no tiles; rows Settings, Help, League rules, About
+- [ ] Opening the tab: ✅ the parts rise in one after another; with less motion (phone setting) they are there at once
+- [ ] Dark mode and a laptop: ✅ readable, nothing cut off
+- [ ] Change the look or data saver in Settings, come back: ✅ the Settings tile shows the new choice
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).
