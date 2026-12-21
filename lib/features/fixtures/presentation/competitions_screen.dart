@@ -748,10 +748,6 @@ class _StoppedCard extends ConsumerWidget {
           FilledButton.icon(
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 36),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
               backgroundColor: AppColors.deepBlue,
               foregroundColor: Colors.white,
               shape: const StadiumBorder(),
@@ -759,7 +755,10 @@ class _StoppedCard extends ConsumerWidget {
             ),
             onPressed: () => _runPostpone(context, ref, job),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: const Text('Finish'),
+            label: const Text(
+              'Finish',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

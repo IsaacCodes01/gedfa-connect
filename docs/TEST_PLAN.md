@@ -307,6 +307,15 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ A postpone that stopped: a light-gold card on top ("Division League postpone stopped", 42 of 90 moved, who started it, a gold bar) with a blue **Finish** pill that still finishes it
 - [ ] ✅ **New cup or Gala** is a blue floating pill
 
+**MT-f List and matchday dropdowns (MT4b, MT4d), FA and team Fixtures**
+- [ ] ✅ Under Division | Juvenile two pills: **Coming up N ▾** (blue edge) and **All matchdays ▾**; the tab opens on Coming up every time
+- [ ] ✅ The list pill's card: **Coming up** (blue, "Not played yet, soonest first"), **Results** (green, "Played, newest first"), **Postponed and cancelled** (red, "With the reason"), each with its count; the chosen one is tinted
+- [ ] ✅ Coming up: the season card (and Today card) and the matchdays still to play; Results: played matches by matchday, newest first, no season card (the result cards come in MT-g); Postponed and cancelled: "Postponed" and "Cancelled" headings with their cards
+- [ ] ✅ The season card's **postponed ›** opens the Postponed and cancelled list
+- [ ] ✅ The matchday pill's card: **All matchdays**, then each matchday with its days; **green** number = played, **blue** = next; choosing one turns the pill navy (gold in dark mode), filters **all three lists**, and shows **✕ Show all matchdays**
+- [ ] ✅ An empty list for that matchday: the picture and "Nothing coming up on this matchday" / "No results on this matchday yet" / "Nothing postponed or cancelled" (with a tick)
+- [ ] ✅ Team Fixtures (List): the same two pills; Coming up keeps the Next match card; the Calendar shows every matchday whatever the pill says
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

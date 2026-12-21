@@ -22,6 +22,8 @@ import 'package:gedfa_connect/features/fixtures/domain/match_calendar.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_calendar_card.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_status.dart';
@@ -49,6 +51,12 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
 
   /// List (false) or Calendar (true), TDc
   bool _calendar = false;
+
+  /// The list on show (MT-f); it opens on Coming up every time.
+  FixtureList _list = FixtureList.coming;
+
+  /// The matchday chosen in the matchday pill; null = all.
+  int? _round;
 
   @override
   void initState() {
@@ -89,9 +97,15 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
         ),
         data: (everything) {
           // TDc: only the competition (and age group) on the switch
-          final all = team == null
+          final allShown = team == null
               ? everything
               : view.filter(everything, team.categories);
+          // MT-f: a chosen matchday filters all three lists
+          final round = _round;
+          final all = [
+            for (final f in allShown)
+              if (round == null || f.round == round) f,
+          ];
           final groups = juvenileGroupsOf(everything);
           final shown = team == null
               ? Competition.division
@@ -142,7 +156,7 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
             );
           }
 
-          final next = coming.firstOrNull;
+          final next = _list == FixtureList.coming ? coming.firstOrNull : null;
           int count(Competition c) =>
               everything.where((f) => f.category == c && !f.isCancelled).length;
           String matches(int n) => n == 1 ? '1 match' : '$n matches';
@@ -198,14 +212,18 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
                   ...controls,
                   MatchCalendarCard(
                     key: ValueKey('${shown.name}-${view.ageGroup?.label}'),
-                    fixtures: all,
+                    // The calendar shows every matchday
+                    fixtures: allShown,
                     teamId: teamId,
                     cups: {
                       for (final c
                           in ref.watch(seasonCupsProvider).value ?? const [])
                         c.id: c,
                     },
-                    startMonth: startMonth(next, now),
+                    startMonth: startMonth(
+                      FixtureList.coming.pick(allShown, now).firstOrNull,
+                      now,
+                    ),
                     onOpen: (f) => context.push(Routes.teamMatch(f.id)),
                   ),
                 ],
@@ -213,13 +231,62 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
             );
           }
 
+          final showList = allShown.isNotEmpty;
+          final empty = switch (_list) {
+            FixtureList.coming => coming.isEmpty,
+            FixtureList.results => played.isEmpty,
+            FixtureList.off => postponed.isEmpty && cancelled.isEmpty,
+          };
           return ResponsiveCenter(
             maxWidth: 720,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
               children: [
                 ...controls,
-                if (all.isEmpty) NoMatchCard(anyMatches: everything.isNotEmpty),
+                if (allShown.isEmpty)
+                  NoMatchCard(anyMatches: everything.isNotEmpty),
+                if (showList) ...[
+                  FixtureListDropdowns(
+                    list: _list,
+                    counts: {
+                      FixtureList.coming: coming.length,
+                      FixtureList.results: played.length,
+                      FixtureList.off: postponed.length + cancelled.length,
+                    },
+                    onList: (l) => setState(() => _list = l),
+                    matchdays: MatchdayChoice.of(allShown, now),
+                    round: round,
+                    onRound: (r) => setState(() => _round = r),
+                  ),
+                  const SizedBox(height: 6),
+                  if (empty)
+                    switch (_list) {
+                      FixtureList.coming => ListEmptyArt(
+                        title: round == null
+                            ? 'Nothing coming up'
+                            : 'Nothing coming up on this matchday',
+                        message: round == null
+                            ? 'All your matches are played. Choose Results '
+                                  'to see them.'
+                            : 'It has been played. Choose Results to see '
+                                  'the score.',
+                      ),
+                      FixtureList.results => ListEmptyArt(
+                        title: round == null
+                            ? 'No results yet'
+                            : 'No results on this matchday yet',
+                        message: round == null
+                            ? 'Your played matches show here, newest first.'
+                            : "It hasn't been played. Choose Coming up to "
+                                  'see your match.',
+                      ),
+                      FixtureList.off => const ListEmptyArt(
+                        allGood: true,
+                        title: 'Nothing postponed',
+                        message: 'All your matches are on their dates.',
+                      ),
+                    },
+                ],
                 if (next != null) ...[
                   DashboardSectionTitle(
                     title: 'Next match',
@@ -236,26 +303,26 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
                     onTap: () => context.push(Routes.teamMatch(next.id)),
                   ),
                 ],
-                if (coming.length > 1) ...[
+                if (_list == FixtureList.coming && coming.length > 1) ...[
                   const DashboardSectionTitle(title: 'Coming up'),
                   FixtureListCard(
                     children: [for (final f in coming.skip(1)) row(f)],
                   ),
                 ],
-                if (postponed.isNotEmpty) ...[
+                if (_list == FixtureList.off && postponed.isNotEmpty) ...[
                   const DashboardSectionTitle(title: 'Postponed'),
                   FixtureListCard(
                     children: [for (final f in postponed) row(f)],
                   ),
                 ],
-                if (played.isNotEmpty) ...[
+                if (_list == FixtureList.results && played.isNotEmpty) ...[
                   const DashboardSectionTitle(
                     title: 'Played',
                     trailing: 'Results come in Phase 4',
                   ),
                   FixtureListCard(children: [for (final f in played) row(f)]),
                 ],
-                if (cancelled.isNotEmpty) ...[
+                if (_list == FixtureList.off && cancelled.isNotEmpty) ...[
                   const DashboardSectionTitle(title: 'Cancelled'),
                   FixtureListCard(
                     children: [for (final f in cancelled) row(f)],

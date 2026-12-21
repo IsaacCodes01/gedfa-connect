@@ -9,6 +9,7 @@ import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/swipe_cards.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/fa_fixtures_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
@@ -122,6 +123,16 @@ final _officials = {
     places: {OfficialPlace.referee: _o, OfficialPlace.commissioner: _o},
   ),
 };
+
+/// Opens the list pill and picks [list] (MT-f).
+Future<void> _chooseList(WidgetTester tester, FixtureList list) async {
+  await tester.tap(find.byKey(const ValueKey('listPill')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byKey(ValueKey('list-${list.name}')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -249,12 +260,16 @@ void main() {
 
   testWidgets('match cards: officials, postponed, cancelled', (tester) async {
     await _pump(tester);
-    expect(find.byType(MatchCard), findsNWidgets(6));
+    // Coming up: a, b (today) and d
+    expect(find.byType(MatchCard), findsNWidgets(3));
     expect(find.text('Officials set'), findsWidgets);
     expect(find.text('2 of 5 officials'), findsOneWidget);
     expect(find.text('No referee yet'), findsWidgets);
     // The heading: matchday 4 has one match still to set (b)
     expect(find.text('Officials · 1 to set'), findsWidgets);
+    // Postponed and cancelled (MT-f): their own list
+    await _chooseList(tester, FixtureList.off);
+    expect(find.byType(MatchCard), findsNWidgets(2));
     // Postponed: red edge, TBC, the reason
     expect(find.byKey(const ValueKey('cardEdge-bad')), findsOneWidget);
     expect(find.text('TBC'), findsOneWidget);
@@ -309,5 +324,96 @@ void main() {
     await _pump(tester, fixtures: const []);
     expect(find.byType(EmptyArt), findsOneWidget);
     expect(find.text('No matches yet'), findsOneWidget);
+  });
+
+  group('MT-f lists', () {
+    test('each match in one list, in the list\'s order', () {
+      final division = [
+        for (final f in _fixtures)
+          if (f.category == Competition.division) f,
+      ];
+      expect(
+        [for (final f in FixtureList.coming.pick(division, _now)) f.id],
+        ['a', 'b', 'd'],
+      );
+      expect(
+        [for (final f in FixtureList.results.pick(division, _now)) f.id],
+        ['e'],
+      );
+      expect(
+        [for (final f in FixtureList.off.pick(division, _now)) f.id],
+        ['c', 'x'],
+      );
+    });
+
+    test('matchdays: played, next, later', () {
+      final division = [
+        for (final f in _fixtures)
+          if (f.category == Competition.division) f,
+      ];
+      final days = MatchdayChoice.of(division, _now);
+      expect([for (final d in days) d.round], [3, 4, 5]);
+      expect(
+        [for (final d in days) d.state],
+        [MatchdayState.played, MatchdayState.next, MatchdayState.later],
+      );
+      expect(days[0].dates, 'Sat 2 Jan');
+      expect(days[2].dates, 'Sat 16 Jan');
+    });
+  });
+
+  testWidgets('the list pill: Coming up, Results, Postponed and cancelled', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.text('Coming up'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('listPill')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Postponed and cancelled'), findsOneWidget);
+    expect(find.text('Played, newest first'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('list-results')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Results: only e (Sat 2 Jan); no season card
+    expect(find.byType(MatchCard), findsOneWidget);
+    expect(find.text('Mumford Eagles'), findsOneWidget);
+    expect(find.byType(SwipeCards), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the season card\'s postponed › opens that list', (tester) async {
+    await _pump(tester, now: DateTime(2027, 1, 11));
+    await tester.tap(find.text('postponed'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Waterlogged pitch'), findsOneWidget);
+  });
+
+  testWidgets('the matchday pill filters every list', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('matchdayPill')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sat 2 Jan · played'), findsOneWidget);
+    expect(find.text('Sat 9 Jan · next'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('matchday-5')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Matchday 5'), findsWidgets);
+    expect(find.text('Show all matchdays'), findsOneWidget);
+    // Matchday 5 isn't the next: no season card; only d to come
+    expect(find.byType(MatchCard), findsOneWidget);
+    // Results of matchday 5: none yet
+    await _chooseList(tester, FixtureList.results);
+    expect(find.text('No results on this matchday yet'), findsOneWidget);
+    // Postponed and cancelled: x (cancelled, matchday 5)
+    await _chooseList(tester, FixtureList.off);
+    expect(find.text('Club withdrew'), findsOneWidget);
+    await tester.tap(find.text('Show all matchdays'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(MatchCard), findsNWidgets(2));
+    expect(find.text('All matchdays'), findsOneWidget);
   });
 }

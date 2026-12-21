@@ -376,7 +376,13 @@ void main() {
           brightness,
         );
         expect(find.text('Matchday 4'), findsOneWidget);
+        // MT-f: the postponed matches have their own list
+        await tester.tap(find.byKey(const ValueKey('listPill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('list-off')));
+        await tester.pumpAndSettle();
         expect(find.text('Postponed'), findsWidgets);
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('team Fixtures tab, $width wide, $brightness', (

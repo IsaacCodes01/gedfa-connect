@@ -17,7 +17,9 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/swipe_cards.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -54,23 +56,19 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
   bool _searching = false;
   String _search = '';
 
-  /// "postponed ›" scrolls down to the Postponed heading
-  final _postponedKey = GlobalKey();
+  /// The list on show (MT-f); it opens on Coming up every time.
+  FixtureList _list = FixtureList.coming;
+
+  /// The matchday chosen in the matchday pill; null = all.
+  int? _round;
 
   void _toggleSearch() => setState(() {
     _searching = !_searching;
     _search = '';
   });
 
-  void _showPostponed() {
-    final target = _postponedKey.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
-      target,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeInOut,
-    );
-  }
+  /// "postponed ›" opens the Postponed and cancelled list
+  void _showPostponed() => setState(() => _list = FixtureList.off);
 
   void _openRound(Fixture first) => context.open(
     Routes.adminAppointRound(
@@ -104,6 +102,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
       onChanged: (value) => setState(() {
         _category = value;
         _group = null;
+        _round = null;
       }),
     );
 
@@ -126,6 +125,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
                 setState(() {
                   _category = league;
                   _group = null;
+                  _round = null;
                 });
               }
             },
@@ -187,7 +187,10 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
                               FilterPill(g, g.label),
                           ],
                           selected: _group,
-                          onChanged: (g) => setState(() => _group = g),
+                          onChanged: (g) => setState(() {
+                            _group = g;
+                            _round = null;
+                          }),
                         ),
                       ],
                       const SizedBox(height: 12),
@@ -236,11 +239,45 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
           f,
     ];
 
-    final season = _seasonCard(glance);
-    // On a match day the season card and the Today card swipe (MT4e)
-    final summary = glance.isMatchDay && query.isEmpty
-        ? SwipeCards(children: [season, _todayCard(glance)])
-        : Padding(padding: const EdgeInsets.only(bottom: 4), child: season);
+    final round = _round;
+    final inRound = [
+      for (final f in shown)
+        if (round == null || f.round == round) f,
+    ];
+    final counts = {
+      for (final l in FixtureList.values)
+        l: l.pick([
+          for (final f in league)
+            if (round == null || f.round == round) f,
+        ], now).length,
+    };
+    final picked = _list.pick(inRound, now);
+
+    final dropdowns = FixtureListDropdowns(
+      list: _list,
+      counts: counts,
+      onList: (l) => setState(() => _list = l),
+      matchdays: MatchdayChoice.of(league, now),
+      round: round,
+      onRound: (r) => setState(() => _round = r),
+    );
+
+    // Coming up opens with the season card; on a match day it swipes with
+    // the Today card (MT4e). A chosen matchday shows it only if it is the
+    // next one.
+    final List<Widget> summary;
+    if (_list == FixtureList.coming &&
+        (round == null || round == glance.nextRound)) {
+      final season = _seasonCard(glance);
+      summary = [
+        if (glance.isMatchDay && query.isEmpty)
+          SwipeCards(children: [season, _todayCard(glance)])
+        else
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: season),
+      ];
+    } else {
+      summary = const [];
+    }
 
     Widget card(Fixture f) => MatchCard(
       fixture: f,
@@ -252,70 +289,106 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
       onTap: () => context.push(Routes.adminMatch(f.id)),
     );
 
-    // Scheduled matches by matchday, each in kick-off order
+    // Coming up and Results: by matchday, in the list's order
     final byRound = <int, List<Fixture>>{};
-    for (final f in shown.where((f) => f.isScheduled && f.kickoffAt != null)) {
+    for (final f in picked) {
       byRound.putIfAbsent(f.round, () => []).add(f);
     }
-    final rounds = byRound.keys.toList()..sort();
-    final postponed = shown.where((f) => f.isPostponed).toList();
-    final cancelled = shown.where((f) => f.isCancelled).toList();
+
+    final List<Widget> body;
+    if (picked.isEmpty) {
+      body = [
+        if (query.isNotEmpty)
+          EmptyArt.noMatch(
+            query: query,
+            message:
+                'No match in this list has a team called "$query". Check '
+                'the spelling, or try another list.',
+          )
+        else
+          switch (_list) {
+            FixtureList.coming => ListEmptyArt(
+              title: round == null
+                  ? 'Nothing coming up'
+                  : 'Nothing coming up on this matchday',
+              message: round == null
+                  ? 'Every match has been played. Choose Results to see them.'
+                  : 'It has been played. Choose Results to see the scores.',
+            ),
+            FixtureList.results => ListEmptyArt(
+              title: round == null
+                  ? 'No results yet'
+                  : 'No results on this matchday yet',
+              message: round == null
+                  ? 'Played matches show here, newest first.'
+                  : "It hasn't been played. Choose Coming up to see its "
+                        'matches.',
+            ),
+            FixtureList.off => ListEmptyArt(
+              allGood: true,
+              title: 'Nothing postponed or cancelled',
+              message: round == null
+                  ? 'Every ${_category.label} match is on its date.'
+                  : 'Every match of this matchday is on its date.',
+            ),
+          },
+      ];
+    } else if (_list == FixtureList.off) {
+      final postponed = picked.where((f) => f.isPostponed).toList();
+      final cancelled = picked.where((f) => f.isCancelled).toList();
+      body = [
+        if (postponed.isNotEmpty) ...[
+          MatchdayHeading(title: 'Postponed', count: postponed.length),
+          for (final f in postponed) card(f),
+        ],
+        if (cancelled.isNotEmpty) ...[
+          MatchdayHeading(title: 'Cancelled', count: cancelled.length),
+          for (final f in cancelled) card(f),
+        ],
+      ];
+    } else {
+      body = [
+        for (final MapEntry(key: r, value: matches) in byRound.entries) ...[
+          MatchdayHeading(
+            title: 'Matchday $r',
+            dates: matchdayDates(matches),
+            // The whole matchday, also while searching
+            toSet: officials == null
+                ? 0
+                : league
+                      .where(
+                        (f) =>
+                            f.round == r &&
+                            f.isScheduled &&
+                            officialsStateOf(officials[f.id]) !=
+                                OfficialsState.set,
+                      )
+                      .length,
+            // MO3 (3.5a): the matchday's officials in one go (Coming up)
+            onOfficials: _list == FixtureList.coming
+                ? () => _openRound(matches.first)
+                : null,
+          ),
+          for (final f in matches) card(f),
+        ],
+      ];
+    }
 
     return [
-      summary,
-      if (query.isNotEmpty)
-        shown.isEmpty
-            ? EmptyArt.noMatch(
-                query: query,
-                message:
-                    'No match has a team called "$query". Check the '
-                    'spelling, or search by short name.',
-              )
-            : Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: SearchFoundLine(
-                  count: shown.length,
-                  query: query,
-                  one: 'match with',
-                  many: 'matches with',
-                ),
-              ),
-      for (final round in rounds) ...[
-        MatchdayHeading(
-          title: 'Matchday $round',
-          dates: matchdayDates(byRound[round]!),
-          // The whole matchday, also while searching
-          toSet: officials == null
-              ? 0
-              : league
-                    .where(
-                      (f) =>
-                          f.round == round &&
-                          f.isScheduled &&
-                          officialsStateOf(officials[f.id]) !=
-                              OfficialsState.set,
-                    )
-                    .length,
-          // MO3 (3.5a): the matchday's officials in one go
-          onOfficials: () => _openRound(byRound[round]!.first),
+      dropdowns,
+      const SizedBox(height: 12),
+      ...summary,
+      if (query.isNotEmpty && picked.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: SearchFoundLine(
+            count: picked.length,
+            query: query,
+            one: 'match with',
+            many: 'matches with',
+          ),
         ),
-        for (final f
-            in byRound[round]!
-              ..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!)))
-          card(f),
-      ],
-      if (postponed.isNotEmpty) ...[
-        MatchdayHeading(
-          key: _postponedKey,
-          title: 'Postponed',
-          count: postponed.length,
-        ),
-        for (final f in postponed) card(f),
-      ],
-      if (cancelled.isNotEmpty) ...[
-        MatchdayHeading(title: 'Cancelled', count: cancelled.length),
-        for (final f in cancelled) card(f),
-      ],
+      ...body,
     ];
   }
 
