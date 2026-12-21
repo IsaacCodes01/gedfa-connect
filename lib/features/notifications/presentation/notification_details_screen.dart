@@ -285,7 +285,9 @@ class _DetailsCard extends StatelessWidget {
         NotificationKind.fixtureAdded ||
         NotificationKind.fixtureChanged ||
         NotificationKind.fixturePostponed ||
-        NotificationKind.fixtureCancelled =>
+        NotificationKind.fixtureCancelled ||
+        NotificationKind.leaguePostponed ||
+        NotificationKind.leagueCancelled =>
           Icons.sports_soccer_outlined,
         NotificationKind.paymentConfirmed ||
         NotificationKind.paymentNotFound ||

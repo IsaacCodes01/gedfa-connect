@@ -23,6 +23,9 @@ enum NotificationKind {
   fixtureChanged,
   fixturePostponed,
   fixtureCancelled,
+  // MT-h: a match of the team's league (not its own) postponed / cancelled
+  leaguePostponed,
+  leagueCancelled,
   playerSuspended, // the FA suspends a player for matches (3.1e1)
   playerSuspensionLifted,
   // For one person: a referee or FA official (3.5a), written by the FA
@@ -174,6 +177,12 @@ class AppNotification {
           people == 1 ? 'Match postponed' : '$people matches postponed',
         NotificationKind.fixtureCancelled =>
           people == 1 ? 'Match cancelled' : '$people matches cancelled',
+        NotificationKind.leaguePostponed => people == 1
+            ? 'A league match was postponed'
+            : '$people league matches postponed',
+        NotificationKind.leagueCancelled => people == 1
+            ? 'A league match was cancelled'
+            : '$people league matches cancelled',
         NotificationKind.playerSuspended => people == 1
             ? splitLine(names.firstOrNull ?? 'A player suspended').$1
             : '$people players suspended',
@@ -225,7 +234,9 @@ class AppNotification {
       NotificationKind.appointed ||
       NotificationKind.appointmentRemoved ||
       NotificationKind.cantMakeIt ||
-      NotificationKind.playerMismatch => people > 1,
+      NotificationKind.playerMismatch ||
+      NotificationKind.leaguePostponed ||
+      NotificationKind.leagueCancelled => people > 1,
       _ => true,
     };
   }
@@ -316,6 +327,13 @@ class AppNotification {
       NotificationKind.fixtureChanged => withNames('See Fixtures.'),
       NotificationKind.fixturePostponed => withNames('See Fixtures.'),
       NotificationKind.fixtureCancelled => withNames('See Fixtures.'),
+      // MT-h: one match = its own line ("Matchday 4: … Reason: …")
+      NotificationKind.leaguePostponed ||
+      NotificationKind.leagueCancelled => people == 1
+          ? this.names.firstOrNull ?? ''
+          : names == null
+              ? 'Each match of your league is below.'
+              : 'Other matches of your league. Open it to see each one.',
       NotificationKind.playerSuspended ||
       NotificationKind.playerSuspensionLifted => people == 1
           ? splitLine(this.names.firstOrNull ?? '').$2

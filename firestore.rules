@@ -493,11 +493,14 @@ service cloud.firestore {
                            'teamSuspended', 'suspensionLifted',
                            'fixtureAdded', 'fixtureChanged', 'fixturePostponed',
                            'fixtureCancelled', 'divisionJuveniles',
+                           // MT-h: another match of the team's league
+                           'leaguePostponed', 'leagueCancelled',
                            'playerSuspended', 'playerSuspensionLifted',
                            'appointed', 'appointmentRemoved', 'cantMakeIt',
                            'playerMismatch']
-          // What the note's button opens (3.1e1: a player)
-          && isOptionalText(data, 'targetId', 60)
+          // What the note's button opens (3.1e1: a player; MT-h: a match,
+          // whose ID can be ~80 characters)
+          && isOptionalText(data, 'targetId', 160)
           && data.teamId is string
           && data.teamName is string
           && data.names is list && data.names.size() <= 60

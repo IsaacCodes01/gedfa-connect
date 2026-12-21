@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.68, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026); S9 intro photos and MT-a to MT-g changed no data
+**Status:** v2.69, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos and MT-a to MT-g changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -610,13 +610,13 @@ Readable and writable only by FA admins. Created with `next: 2` by the very firs
 | Field | Notes |
 | ----- | ----- |
 | `audience` | `fa`, `team:<teamId>`, or `person:<uid>` (3.5a: a referee or FA official; FA writes only `appointed` / `appointmentRemoved`; read by that person). A referee's bell reads `person:<uid>`; an FA official's bell reads `fa` **and** `person:<uid>` (3.5b) |
-| `kind` | `playersApproved`, `playersRejected`, `teamApproved`, `paymentConfirmed`, `paymentNotFound`, `feeReminder`, `changeApproved`, `changeRefused`, `teamCorrected`, `correctionAsked`, `correctionDone`, `teamSuspended`, `suspensionLifted`, `fixtureAdded`, `fixtureChanged`, `fixturePostponed`, `fixtureCancelled`, `playerSuspended`, `playerSuspensionLifted` (for teams, written by the FA); `teamRequest`, `playersSubmitted`, `playersResubmitted`, `juvenileSubmitted`, `inviteAccepted`, `paymentSent`, `teamUpdated`, `changeRequested`, `correctionSentBack` (for the FA) |
+| `kind` | `playersApproved`, `playersRejected`, `teamApproved`, `paymentConfirmed`, `paymentNotFound`, `feeReminder`, `changeApproved`, `changeRefused`, `teamCorrected`, `correctionAsked`, `correctionDone`, `teamSuspended`, `suspensionLifted`, `fixtureAdded`, `fixtureChanged`, `fixturePostponed`, `fixtureCancelled`, `leaguePostponed`, `leagueCancelled` (MT-h: another match of the team's league), `playerSuspended`, `playerSuspensionLifted` (for teams, written by the FA); `teamRequest`, `playersSubmitted`, `playersResubmitted`, `juvenileSubmitted`, `inviteAccepted`, `paymentSent`, `teamUpdated`, `changeRequested`, `correctionSentBack` (for the FA) |
 | `teamId`, `teamName` | The team concerned (`teamRequest`: the club's uid) |
 | `names` | e.g. `Kojo Arthur (GE26-0011)`, `Yaw Boateng: Jersey number #10 → #14` |
 | `count`, `day`, `updatedAt` | |
-| `targetId` | Optional (3.1e1): what the note's button opens, e.g. the suspended player ("Open the player"); a grouped note keeps the latest |
+| `targetId` | Optional (3.1e1): what the note's button opens, e.g. the suspended player ("Open the player") or the match (MT-h, "Open the match"); up to 160 characters (a match ID is ~80); a grouped note keeps the latest |
 
-- Written in the **same batch or transaction** as the action. Teams write only `playersSubmitted` / `playersResubmitted` / `juvenileSubmitted` / `paymentSent` / `teamUpdated` / `changeRequested` / `correctionSentBack` for their own team; only the FA writes team notifications.
+- Written in the **same batch or transaction** as the action. Exception (MT-h): after the FA postpones or cancels a **league** match, `leaguePostponed` / `leagueCancelled` go to every **other** team with a match in that league (found from the league's `fixtures`; the two playing teams keep their own `fixturePostponed` / `fixtureCancelled`), in batches of 9 of their own **after** the match is saved (the postpone batch is near the rules' 1000-expression limit). Text: "Matchday 4: Apam Youth v Royal Unique FC is postponed, new date to come. Reason: …" (juvenile: "U15 · " first); one note per team, kind and day. A whole league postponed (3.0c1d) already tells every club about its own match. A failure there is only logged: the match is already saved. Teams write only `playersSubmitted` / `playersResubmitted` / `juvenileSubmitted` / `paymentSent` / `teamUpdated` / `changeRequested` / `correctionSentBack` for their own team; only the FA writes team notifications.
 - Read: the FA reads `fa`; a team admin reads `team:<their team>`.
 - Indexes: `audience` + `updatedAt` (desc); announcements `to` + `createdAt` (desc). See `firestore.indexes.json`.
 
@@ -1032,6 +1032,7 @@ Still open:
 | 21 Dec 2026 | v2.66 (MT-e Competitions look): no data or rules change. |
 | 21 Dec 2026 | v2.67 (MT-f Fixtures list and matchday dropdowns, FA and team): no data or rules change. |
 | 21 Dec 2026 | v2.68 (MT-g result cards and the Match result page; scores wait for Phase 4's approved reports): no data or rules change. |
+| 21 Dec 2026 | v2.69 (MT-h): note kinds `leaguePostponed` / `leagueCancelled` for the rest of a league when the FA postpones or cancels one of its matches (own batches after the save, `targetId` = the match); `targetId` limit 60 → 160. Rules changed (`isValidNotification`), 468 rules tests. |
 | 21 Dec 2026 | v2.62 (MT-a icons): no data or rules change; Isaac's pictures `assets/images/football-club.png`, `calendar.png`, `passing.png` are app icons. |
 | 21 Dec 2026 | v2.61 (S9 intro photos, P1): no data or rules change; the photos are app pictures (`assets/images/winners.jpg`, `referees.jpg`, `presenting.jpg`). |
 | 21 Dec 2026 | v2.60 (MS-d Help & contact): `settings/league` gains `contactPhone`, `contactWhatsApp`, `contactEmail`, `officePlace`, `officeDirections`, `officeDays`, `officeOpens`, `officeCloses`, all **chairman only** (rules `isValidContacts`, `touchesChairmanFields`), shown on everyone's Help & contact page; GEDFA gives the real details later. 466 rules tests. |

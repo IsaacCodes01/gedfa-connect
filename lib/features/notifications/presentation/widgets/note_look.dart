@@ -45,6 +45,8 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.fixtureChanged => Icons.edit_calendar_rounded,
   NotificationKind.fixturePostponed => Icons.update_rounded,
   NotificationKind.fixtureCancelled => Icons.event_busy_rounded,
+  NotificationKind.leaguePostponed => Icons.event_repeat_rounded,
+  NotificationKind.leagueCancelled => Icons.free_cancellation_rounded,
   NotificationKind.playerSuspended => Icons.block_rounded,
   NotificationKind.playerSuspensionLifted => Icons.lock_open_rounded,
   NotificationKind.appointed => Icons.sports_rounded,
@@ -210,6 +212,20 @@ const announcementIcon = Icons.campaign_rounded;
       Routes.teamFixtures,
       fixtures,
     ),
+    // MT-h: another match of the league; one match opens it
+    NotificationKind.leaguePostponed ||
+    NotificationKind.leagueCancelled => switch (n.targetId) {
+      final id? when n.people == 1 => (
+        n.kind == NotificationKind.leaguePostponed ? NoteLook.no : NoteLook.fa,
+        Routes.teamMatch(id),
+        'Open the match',
+      ),
+      _ => (
+        n.kind == NotificationKind.leaguePostponed ? NoteLook.no : NoteLook.fa,
+        Routes.teamFixtures,
+        fixtures,
+      ),
+    },
     // Player suspensions (3.1e1, SP5): one player opens their page
     NotificationKind.playerSuspended => switch (n.targetId) {
       final id? when n.people == 1 => (

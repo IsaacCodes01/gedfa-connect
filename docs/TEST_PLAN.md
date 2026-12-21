@@ -323,6 +323,15 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ Tap a result: the **Match result** page (Division · Matchday 3): navy scoreboard (day, ground, both crests, "– –", gold **PLAYED**), the **Result to come** card with the steps **1 · Played** (green, the day), **2 · Report sent**, **3 · Approved**, and **Open match details**, which opens Match details as before (FA and team)
 - [ ] ✅ Coming up and Postponed and cancelled cards still open **Match details** directly
 
+**MT-h Notes to the rest of the league (MT4c)** (deploy the rules to dev first)
+- [ ] FA: postpone a Division match (Apam Youth v Royal Unique FC, reason "Waterlogged pitch"). Log in as a **third** Division club: the bell has **A league match was postponed**, "Matchday 4: Apam Youth v Royal Unique FC is postponed, new date to come. Reason: Waterlogged pitch.", and **Open the match** opens that match
+- [ ] The two playing clubs get only their own note (Match postponed), not this one
+- [ ] Postpone with a new date: the text says "is postponed, now Sat 21 Nov, 3:00 pm"
+- [ ] Cancel a match: **A league match was cancelled** "… is cancelled. Reason: …"
+- [ ] Two in one day: one note "2 league matches postponed", the details list both, the button opens Fixtures
+- [ ] A U15 match: Juvenile clubs get it, starting "U15 · Matchday …"; Division-only clubs don't
+- [ ] A whole league postponed (Competitions ⋯): each club still gets one note about its own match (no extra note)
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

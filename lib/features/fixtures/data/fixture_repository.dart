@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
@@ -8,6 +9,7 @@ import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/kit_clash.dart';
+import 'package:gedfa_connect/features/fixtures/domain/league_note.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_job.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_plan.dart';
 import 'package:gedfa_connect/features/fixtures/domain/season_plan.dart';
@@ -201,9 +203,7 @@ class FixtureRepository {
     final category = Competition.fromString(match['category'] as String?);
     if (category == null) return null;
     final names = namesFor(team, category);
-    final previous = {
-      ...?(match['previousNames'] as Map<String, dynamic>?),
-    };
+    final previous = {...?(match['previousNames'] as Map<String, dynamic>?)};
     final update = <String, dynamic>{};
     for (final key in const ['home', 'away']) {
       final side = match[key] as Map<String, dynamic>?;
@@ -260,10 +260,7 @@ class FixtureRepository {
         batch.update(ref, {...update, ..._stamp(by)});
       }
       await batch.commit().timeout(_timeout);
-      onProgress?.call(
-        (i + 6).clamp(0, todo.length),
-        todo.length,
-      );
+      onProgress?.call((i + 6).clamp(0, todo.length), todo.length);
     }
     return todo.length;
   }
@@ -534,6 +531,17 @@ class FixtureRepository {
     await batch.commit().timeout(_timeout);
     // The blocked period follows the moved ban (3.1e3)
     await BanSync(_db).trySync([f.home.id, f.away.id]);
+    // The rest of the league is told (MT-h)
+    await tellLeague(
+      f,
+      NotificationKind.leaguePostponed,
+      LeagueNote.line(
+        f,
+        cancelled: false,
+        reason: reason,
+        newKickoff: newKickoff,
+      ),
+    );
   }
 
   /// "Postpone" a league (3.0c1c, mockup C11): saves the job first
@@ -729,6 +737,49 @@ class FixtureRepository {
     }
     await batch.commit().timeout(_timeout);
     await BanSync(_db).trySync([f.home.id, f.away.id]);
+    await tellLeague(
+      f,
+      NotificationKind.leagueCancelled,
+      LeagueNote.line(f, cancelled: true, reason: reason),
+    );
+  }
+
+  /// MT-h: one note to every OTHER team of [f]'s league, in batches of
+  /// their own AFTER the postpone / cancel (a batch shares the rules'
+  /// 1000-expression limit, and those saves are near it). Grouped: one
+  /// note per team, kind and day. The match is already saved, so a
+  /// failure here is only logged.
+  Future<void> tellLeague(Fixture f, NotificationKind kind, String line) async {
+    if (!LeagueNote.appliesTo(f)) return;
+    try {
+      final league = [
+        for (final doc
+            in (await _fixtures
+                    .where('competitionId', isEqualTo: f.competitionId)
+                    .get()
+                    .timeout(_timeout))
+                .docs)
+          ?Fixture.fromMap(doc.id, doc.data()),
+      ];
+      final others = LeagueNote.othersOf(f, league).values.toList();
+      final writer = NotificationWriter(_db);
+      for (var i = 0; i < others.length; i += 9) {
+        final batch = _db.batch();
+        for (final side in others.skip(i).take(9)) {
+          writer.forTeamInBatch(
+            batch,
+            kind: kind,
+            teamId: side.id,
+            teamName: side.name,
+            name: line,
+            targetId: f.id,
+          );
+        }
+        await batch.commit().timeout(_timeout);
+      }
+    } catch (error) {
+      debugPrint('League not told: $error');
+    }
   }
 
   // ---------- Helpers ----------

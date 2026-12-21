@@ -3573,6 +3573,33 @@ describe('Fixtures (3.0a)', () => {
     await assertFails(notify(dbAs('admin1'), 'fa_fixtureChanged_royal_2026-11-08',
       { audience: 'fa', kind: 'fixtureChanged', teamId: 'royal' }));
   });
+
+  // MT-h: the rest of the league hears of a postponed / cancelled match
+  const LONG_ID = '2026-27_juvenile-league_U15_md10_aBcDeFgHiJkLmNoPqRsT_v_uVwXyZ0123456789abcd';
+
+  it("the FA tells every other team of the league, in a batch of its own, with the match's long ID", async () => {
+    const db = dbAs('fa1');
+    const batch = writeBatch(db);
+    for (const [team, kind] of [['royal', 'leaguePostponed'], ['stars', 'leagueCancelled']]) {
+      batch.set(doc(db, `${D}/notifications/team-${team}_${kind}_${team}_2026-11-08`), {
+        audience: `team:${team}`, kind, teamId: team, teamName: 'x',
+        names: arrayUnion('Matchday 4: Apam Youth v Ojobi Rangers is postponed, new date to come. Reason: Waterlogged pitch.'),
+        count: increment(1), day: '2026-11-08', updatedAt: serverTimestamp(), targetId: LONG_ID,
+      }, { merge: true });
+    }
+    await assertSucceeds(batch.commit());
+  });
+
+  it('a team cannot write a league note, and the match ID has a limit', async () => {
+    await assertFails(notify(dbAs('admin1'), 'team-stars_leaguePostponed_stars_2026-11-08',
+      { audience: 'team:stars', kind: 'leaguePostponed', teamId: 'stars', targetId: 'm1' }));
+    await assertFails(notify(dbAs('admin1'), 'team-royal_leagueCancelled_royal_2026-11-08',
+      { audience: 'team:royal', kind: 'leagueCancelled', teamId: 'royal', targetId: 'm1' }));
+    await assertFails(notify(dbAs('fa1'), 'team-royal_leaguePostponed_royal_2026-11-08',
+      { audience: 'team:royal', kind: 'leaguePostponed', teamId: 'royal', targetId: 'x'.repeat(161) }));
+    await assertFails(notify(dbAs('fa1'), 'team-royal_leagueMoved_royal_2026-11-08',
+      { audience: 'team:royal', kind: 'leagueMoved', teamId: 'royal', targetId: 'm1' }));
+  });
 });
 
 describe('Renamed teams in matches (JSc2)', () => {
