@@ -129,6 +129,9 @@ class AppColors {
   // blue = deepBlue, green = greenInk, gold = goldInk are reused)
   static const tileOrange = Color(0xFFC2410C);
   static const tileViolet = Color(0xFF7C3AED);
+
+  /// The gold square on a Home tile (MT8).
+  static const tileGold = Color(0xFFC9A000);
   static const tileTeal = Color(0xFF0E7490);
   static const tileSlate = Color(0xFF475569);
   static const tileGrey = Color(0xFF64748B);
@@ -282,6 +285,16 @@ enum AccentTone {
 
   Color background(bool isDark) => isDark ? _darkBg : _bg;
   Color foreground(bool isDark) => isDark ? _darkFg : _fg;
+
+  /// The solid square of a Home tile, and its soft wash (MT8).
+  Color get solid => switch (this) {
+    blue => AppColors.deepBlue,
+    violet => AppColors.tileViolet,
+    green => AppColors.greenInk,
+    gold => AppColors.tileGold,
+    red => AppColors.ghanaRed,
+    grey => AppColors.tileGrey,
+  };
 }
 
 class AppTheme {

@@ -555,7 +555,7 @@ class _ShortcutTileState extends State<ShortcutTile> {
                                 color: widget.color,
                               ),
                               const Spacer(),
-                              widget.corner ?? const _GoArrow(),
+                              widget.corner ?? const GoArrow(),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -589,8 +589,9 @@ class _ShortcutTileState extends State<ShortcutTile> {
   }
 }
 
-class _GoArrow extends StatelessWidget {
-  const _GoArrow();
+/// The round ↗ at the top right of a tile (More, and the Homes' MT8).
+class GoArrow extends StatelessWidget {
+  const GoArrow({super.key});
 
   @override
   Widget build(BuildContext context) {

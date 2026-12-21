@@ -27,8 +27,12 @@ class CompetitionChart extends StatelessWidget {
     final biggest = rows.fold<int>(0, (m, r) => r.$2 > m ? r.$2 : m);
     final waiting = s.waitingDivision + s.waitingJuvenile;
 
+    // MT8: only the card behind the chart changes (a blue wash and faint
+    // bars in the corner); the chart is as it was
     return DashboardCard(
       padding: const EdgeInsets.all(16),
+      wash: AppColors.deepBlue,
+      corner: const GhostBars(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -115,8 +119,11 @@ class _PositionChartState extends State<PositionChart> {
     final total = counts.values.fold<int>(0, (a, b) => a + b);
     final groups = PositionGroup.values;
 
+    // MT8: a green wash and faint bars behind the chart
     return DashboardCard(
       padding: const EdgeInsets.all(16),
+      wash: AppColors.greenInk,
+      corner: const GhostBars(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -360,6 +367,42 @@ class _Switch extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [side('Division', false), side('Juvenile', true)],
+      ),
+    );
+  }
+}
+
+/// The faint bar-chart picture in the corner of a chart card (MT8).
+class GhostBars extends StatelessWidget {
+  const GhostBars({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: dark ? 0.10 : 0.07);
+    return Padding(
+      // The card puts its corner picture 12 / 14 px over the edge
+      padding: const EdgeInsets.only(right: 22, bottom: 20),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final height in const [34.0, 58.0, 44.0, 80.0, 64.0]) ...[
+            Container(
+              width: 18,
+              height: height,
+              decoration: BoxDecoration(
+                color: ink,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(4),
+                ),
+              ),
+            ),
+            if (height != 64.0) const SizedBox(width: 6),
+          ],
+        ],
       ),
     );
   }

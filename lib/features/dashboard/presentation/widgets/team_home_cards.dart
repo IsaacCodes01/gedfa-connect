@@ -9,7 +9,9 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_home_
 import 'package:gedfa_connect/features/notifications/domain/announcement.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// The team's Home, second part (TDb, mockup td-team-dashboard TD1–TD4):
 /// Squad at a glance, Season fee and From GEDFA.
@@ -65,7 +67,7 @@ class TeamGlanceTiles extends StatelessWidget {
     final tiles = [
       inDivision
           ? GlanceTile(
-              icon: Icons.groups_rounded,
+              icon: Symbols.groups_3_rounded,
               tone: AccentTone.blue,
               value: g.division,
               suffix: '/ $maxSquad',
@@ -76,7 +78,7 @@ class TeamGlanceTiles extends StatelessWidget {
               onTap: onSquad,
             )
           : GlanceTile(
-              icon: Icons.groups_rounded,
+              icon: Symbols.groups_3_rounded,
               tone: AccentTone.blue,
               value: 0,
               valueText: '—',
@@ -119,6 +121,11 @@ class TeamGlanceTiles extends StatelessWidget {
                 for (final group in juvenileGroups)
                   '${group.label} ${g.juvenileByGroup[group] ?? 0}',
               ].join(' · '),
+              // MT8: the age groups as small pills
+              tags: [
+                for (final group in juvenileGroups)
+                  '${group.label} ${g.juvenileByGroup[group] ?? 0}',
+              ],
               onTap: onSquad,
             )
           : GlanceTile(
@@ -131,7 +138,7 @@ class TeamGlanceTiles extends StatelessWidget {
               onTap: onJuvenile,
             ),
       GlanceTile(
-        icon: Icons.event_rounded,
+        icon: AppIcons.fixtures,
         tone: AccentTone.green,
         value: g.matches,
         label: 'Matches this season',

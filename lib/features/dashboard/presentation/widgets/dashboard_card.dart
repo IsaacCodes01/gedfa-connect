@@ -10,10 +10,19 @@ class DashboardCard extends StatelessWidget {
     required this.child,
     this.padding,
     this.onTap,
+    this.wash,
+    this.corner,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+
+  /// MT8: a soft wash of this colour at the top, fading into the card
+  /// (like the More tiles).
+  final Color? wash;
+
+  /// MT8: a faint picture in the bottom-right corner, behind the content.
+  final Widget? corner;
 
   /// Optional: the whole card opens something.
   final VoidCallback? onTap;
@@ -25,8 +34,23 @@ class DashboardCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
+      clipBehavior: corner == null ? Clip.none : Clip.antiAlias,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
+        gradient: wash == null
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.58],
+                colors: [
+                  Color.alphaBlend(
+                    wash!.withValues(alpha: isDark ? 0.22 : 0.10),
+                    Theme.of(context).colorScheme.surface,
+                  ),
+                  Theme.of(context).colorScheme.surface,
+                ],
+              ),
         borderRadius: BorderRadius.circular(_radius),
         border: Border.all(color: dashboardBorder(context)),
         boxShadow: [
@@ -55,7 +79,18 @@ class DashboardCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(_radius),
-          child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+          child: corner == null
+              ? Padding(padding: padding ?? EdgeInsets.zero, child: child)
+              : Stack(
+                  children: [
+                    Positioned(
+                      right: -12,
+                      bottom: -14,
+                      child: ExcludeSemantics(child: corner!),
+                    ),
+                    Padding(padding: padding ?? EdgeInsets.zero, child: child),
+                  ],
+                ),
         ),
       ),
     );

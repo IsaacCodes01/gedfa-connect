@@ -377,6 +377,12 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Every empty list shows the picture with its own icon and words (a team with no players on FA Players, To review / Approved tabs, People, Notifications, Announcements, Referee Matches …)
 - [ ] Search with no match: the "No match" picture on the floating card, nothing under it; change the words and the names come back
 
+**MT-l Homes (MT8)**
+- [ ] FA Home, League at a glance: four tiles like the More tiles (a soft colour at the top, a solid square icon, ↗ top right, a faint big icon bottom right): Teams (crest), Players approved (your passing picture, "+N this week" pill), Fees collected (green bar), Squads ready (violet bar); each opens the same page as before
+- [ ] FA Home: Players by competition (blue wash) and Players by position (green wash) have faint bars in the corner; the charts and the Division | Juvenile switch work as before
+- [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
+- [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

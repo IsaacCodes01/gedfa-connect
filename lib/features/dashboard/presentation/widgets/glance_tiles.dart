@@ -6,6 +6,7 @@ import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 
 /// League at a glance (2.12b): teams, players approved, fees collected
 /// (every FA official sees it) and squads ready. 2 by 2 on phones, 4 in a
@@ -34,7 +35,7 @@ class GlanceTiles extends StatelessWidget {
         route: Routes.admin,
       ),
       GlanceTile(
-        icon: Icons.groups_rounded,
+        icon: AppIcons.players,
         tone: AccentTone.green,
         value: s.approved,
         label: 'Players approved',
@@ -66,7 +67,7 @@ class GlanceTiles extends StatelessWidget {
         label: 'Squads ready',
         progress: s.divisionTeams == 0 ? 0 : s.squadsReady / s.divisionTeams,
         progressColors: const [AppColors.violetInk, AppColors.violetGlow],
-        detail: 'At least ${s.squadSize} approved Division players',
+        detail: '${s.squadSize}+ approved Division players',
         route: Routes.adminPlayers,
       ),
     ];
@@ -94,8 +95,12 @@ class GlanceTiles extends StatelessWidget {
   }
 }
 
-/// One tile (2.12b), also on the team's Home (TDb). [route] opens with
-/// `from=home` (the FA); [onTap] instead does whatever it is given.
+/// One tile (2.12b), also on the team's Home (TDb); the More-tile look
+/// since MT-l (mockup MT8): a soft wash of the tile's colour at the top,
+/// a solid square with a white icon, the round ↗, a faint big icon in the
+/// corner; the number, the name, then the detail and its bar, pill or age
+/// tags at the bottom. [route] opens with `from=home` (the FA); [onTap]
+/// instead does whatever it is given.
 class GlanceTile extends StatelessWidget {
   const GlanceTile({
     super.key,
@@ -112,6 +117,7 @@ class GlanceTile extends StatelessWidget {
     this.chip,
     this.progress,
     this.progressColors = const [],
+    this.tags = const [],
   });
 
   final IconData icon;
@@ -129,22 +135,66 @@ class GlanceTile extends StatelessWidget {
   final String? prefix;
   final String? suffix;
 
-  /// Green pill at the top right ("+17 this week").
+  /// A green pill under the detail ("+17 this week").
   final String? chip;
 
-  /// A bar under the label (0 to 1), when given.
+  /// A bar at the bottom (0 to 1), when given.
   final double? progress;
   final List<Color> progressColors;
+
+  /// Small pills in place of the detail ("U13 9", "U15 6"), MT8.
+  final List<String> tags;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colour = tone.solid;
     final small = TextStyle(
-      fontSize: 14,
+      fontSize: 12,
       fontWeight: FontWeight.w600,
       color: scheme.onSurfaceVariant,
     );
+    final textScale = MediaQuery.textScalerOf(context);
+
+    Widget pill(String text, AccentTone t) => Container(
+      margin: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: t.background(isDark),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: t.foreground(isDark),
+        ),
+      ),
+    );
+
+    // The bottom: the bar, or the pill, or the room they would take, so
+    // the tiles in a row line up without being measured
+    final Widget bottom = progress != null
+        ? Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: GrowingBar(
+              fraction: progress!,
+              colors: progressColors,
+              height: 5,
+            ),
+          )
+        : chip != null
+        ? Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: pill(chip!, AccentTone.green),
+            ),
+          )
+        : SizedBox(height: textScale.scale(17));
 
     return Semantics(
       button: true,
@@ -153,7 +203,9 @@ class GlanceTile extends StatelessWidget {
           '$detail',
       excludeSemantics: true,
       child: DashboardCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
+        wash: colour,
+        corner: AppIcon(icon, size: 72, color: colour.withValues(alpha: 0.07)),
         onTap: onTap ?? () => context.go(Routes.fromHome(route)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,43 +213,16 @@ class GlanceTile extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AccentIcon(icon: icon, tone: tone),
-                const SizedBox(width: 6),
+                ColourSquare(icon: icon, color: colour),
                 const Spacer(),
-                // Shrinks on a narrow tile instead of overflowing
-                if (chip != null)
-                  Flexible(
-                    flex: 6,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topRight,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AccentTone.green.background(isDark),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          chip!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AccentTone.green.foreground(isDark),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                const GoArrow(),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             // A fixed height: a long number shrinks to fit the width
             // without making this tile shorter than the others
             SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(28) * 1.15,
+              height: textScale.scale(22) * 1.2,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -210,8 +235,8 @@ class GlanceTile extends StatelessWidget {
                       Text(
                         valueText!,
                         style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                           height: 1,
                         ),
                       )
@@ -220,8 +245,8 @@ class GlanceTile extends StatelessWidget {
                         value,
                         format: _thousands,
                         style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
                           height: 1,
                         ),
@@ -231,30 +256,40 @@ class GlanceTile extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
-            FixedLinesText(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (progress != null) ...[
-              const SizedBox(height: 8),
-              GrowingBar(
-                fraction: progress!,
-                colors: progressColors,
-                height: 7,
-              ),
-            ],
             const SizedBox(height: 2),
             FixedLinesText(
-              detail,
+              label,
               lines: 2,
-              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
             ),
-            // Tiles without a bar keep its room at the bottom
-            if (progress == null) const SizedBox(height: 15),
+            const SizedBox(height: 6),
+            if (tags.isNotEmpty)
+              SizedBox(
+                height: textScale.scale(10.5) * 1.35 * 2,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(children: [for (final t in tags) pill(t, tone)]),
+                  ),
+                ),
+              )
+            else
+              FixedLinesText(
+                detail,
+                lines: 2,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.35,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            bottom,
           ],
         ),
       ),
