@@ -43,6 +43,7 @@ import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// Team: the Home tab, the first screen after signing in (TDa, mockup
 /// td-team-dashboard TD1–TD3). The blue header, the Division | Juvenile
@@ -91,7 +92,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
           ),
           data: (team) => team == null
               ? const EmptyView(
-                  icon: Icons.shield_outlined,
+                  icon: AppIcons.teamCrest,
                   title: 'No team linked',
                   message:
                       'Your account is not linked to a team yet. '

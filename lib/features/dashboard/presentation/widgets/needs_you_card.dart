@@ -6,6 +6,7 @@ import 'package:gedfa_connect/features/dashboard/domain/fa_waiting.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/screening/data/screening_repository.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// "Needs you" (2.12a): one row for each kind of thing waiting for the FA,
 /// with a gold number. A row with 0 is left out. Tapping a row opens the
@@ -22,7 +23,7 @@ class NeedsYouCard extends ConsumerWidget {
     final rows = [
       if (waiting.newTeams > 0)
         _Need(
-          icon: Icons.shield_rounded,
+          icon: AppIcons.teamCrest,
           tone: AccentTone.blue,
           label: 'New teams',
           detail: 'Registration requests to review',

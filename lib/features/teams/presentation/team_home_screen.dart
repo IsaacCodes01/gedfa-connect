@@ -27,6 +27,7 @@ import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/division_juveniles_card.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 class TeamHomeScreen extends ConsumerStatefulWidget {
   const TeamHomeScreen({super.key});
@@ -86,7 +87,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
           return Scaffold(
             appBar: const GedfaAppBar(title: 'My team'),
             body: const EmptyView(
-              icon: Icons.shield_outlined,
+              icon: AppIcons.teamCrest,
               title: 'No team linked',
               message:
                   'Your account is not linked to a team yet. '
@@ -205,7 +206,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
                     segments: const [
                       ButtonSegment(
                         value: Competition.division,
-                        icon: Icon(Icons.shield_outlined),
+                        icon: TeamCrestIcon(),
                         label: Text('Division'),
                       ),
                       ButtonSegment(

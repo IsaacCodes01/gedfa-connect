@@ -9,6 +9,7 @@ import 'package:gedfa_connect/features/onboarding/data/intro_seen.dart';
 import 'package:gedfa_connect/features/onboarding/domain/intro_pages.dart';
 import 'package:gedfa_connect/features/onboarding/presentation/intro_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// R-b: the three intro screens, once per phone, before Log in.
 void main() {
@@ -126,7 +127,12 @@ void main() {
       );
       expect(photo, findsOneWidget);
       expect(tester.widget<Image>(photo).fit, BoxFit.cover);
-      expect(find.byIcon(introPages[i].icon), findsWidgets);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == introPages[i].icon,
+        ),
+        findsWidgets,
+      );
       if (i < introPages.length - 1) {
         await tester.tap(find.byTooltip('Next'));
         await tester.pumpAndSettle();

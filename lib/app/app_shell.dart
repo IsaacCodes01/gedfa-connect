@@ -6,6 +6,7 @@ import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// One tab in the shell's navigation (bottom bar on phones, rail on wide
 /// screens).
@@ -29,7 +30,7 @@ final teamDestinations = [
   const ShellDestination(icon: Symbols.home_rounded, label: 'Home'),
   const ShellDestination(icon: Symbols.groups_3_rounded, label: 'Squad'),
   const ShellDestination(
-    icon: Symbols.calendar_month_rounded,
+    icon: AppIcons.fixtures,
     label: 'Fixtures',
   ),
   const ShellDestination(icon: Symbols.badge_rounded, label: 'Profiles'),
@@ -49,19 +50,19 @@ final refereeDestinations = [
 final adminDestinations = [
   const ShellDestination(icon: Symbols.home_rounded, label: 'Home'),
   ShellDestination(
-    icon: Symbols.shield_rounded,
+    icon: AppIcons.teamCrest,
     label: 'Teams',
     // New teams + change requests waiting (2.10b)
     badge: faTeamsWaitingCountProvider,
   ),
   ShellDestination(
     // A player, apart from the team's Squad (R6)
-    icon: Symbols.directions_run_rounded,
+    icon: AppIcons.players,
     label: 'Players',
     badge: pendingPlayerCountProvider,
   ),
   const ShellDestination(
-    icon: Symbols.calendar_month_rounded,
+    icon: AppIcons.fixtures,
     label: 'Fixtures',
   ),
   const ShellDestination(icon: Symbols.grid_view_rounded, label: 'More'),
@@ -221,6 +222,8 @@ class TabIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Isaac's pictures (MT-a) have one look: the colour says selected
+    if (AppIcons.pictureOf(icon) != null) return AppIcon(icon);
     return Icon(
       icon,
       fill: selected ? 1 : 0,

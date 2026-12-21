@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/notifications/data/notifications_reposito
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/notifications/presentation/widgets/note_look.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// Notification details (3.0f, N2): the whole note, every name, who it is
 /// from, and a button to where it is about. Opening it marks only this
@@ -152,7 +153,7 @@ class _DetailsCard extends StatelessWidget {
                     color: bg,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(icon, size: 28, color: ink),
+                  child: AppIcon(icon, size: 28, color: ink),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -227,7 +228,7 @@ class _DetailsCard extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(
+                            AppIcon(
                               _nameIcon(note.kind),
                               size: 20,
                               color: scheme.onSurfaceVariant,
@@ -290,7 +291,7 @@ class _DetailsCard extends StatelessWidget {
         NotificationKind.paymentNotFound ||
         NotificationKind.paymentSent =>
           Icons.payments_outlined,
-        NotificationKind.teamRequest => Icons.shield_outlined,
+        NotificationKind.teamRequest => AppIcons.teamCrest,
         NotificationKind.teamUpdated ||
         NotificationKind.changeRequested ||
         NotificationKind.changeApproved ||

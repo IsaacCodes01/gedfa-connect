@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/app_shell.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 void main() {
   test('every role has the icons agreed in R6', () {
@@ -15,15 +16,15 @@ void main() {
     expect(icons(teamDestinations), {
       'Home': Symbols.home_rounded,
       'Squad': Symbols.groups_3_rounded,
-      'Fixtures': Symbols.calendar_month_rounded, // Isaac: keep it
+      'Fixtures': AppIcons.fixtures, // MT-a: Isaac's calendar.png
       'Profiles': Symbols.badge_rounded,
       'More': Symbols.grid_view_rounded,
     });
     expect(icons(adminDestinations), {
       'Home': Symbols.home_rounded,
-      'Teams': Symbols.shield_rounded,
-      'Players': Symbols.directions_run_rounded,
-      'Fixtures': Symbols.calendar_month_rounded,
+      'Teams': AppIcons.teamCrest, // MT-a: football-club.png
+      'Players': AppIcons.players, // MT-a: passing.png
+      'Fixtures': AppIcons.fixtures,
       'More': Symbols.grid_view_rounded,
     });
     expect(icons(refereeDestinations), {

@@ -36,6 +36,7 @@ import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// The "More" tab (SO-c, mockup S4b with profile P1, Isaac 20 Dec 2026):
 /// the profile on a blue banner with three facts, then four big tiles that
@@ -250,7 +251,7 @@ class _TeamTiles extends ConsumerWidget {
       children: [
         TilePair(
           left: ShortcutTile(
-            icon: Icons.shield_rounded,
+            icon: AppIcons.teamCrest,
             color: AppColors.deepBlue,
             title: 'Team profile',
             onTap: () => context.open(Routes.teamClub),

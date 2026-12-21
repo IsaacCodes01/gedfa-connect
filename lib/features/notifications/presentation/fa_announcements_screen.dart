@@ -19,6 +19,7 @@ import 'package:gedfa_connect/features/settings/domain/more_facts.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// The teams an announcement is for (empty for referees-only).
 List<Team> teamsFor(Audience to, List<Team> teams) => switch (to) {
@@ -38,7 +39,7 @@ int audienceSize(Audience to, List<Team> teams, int referees) =>
 (IconData, Color) audienceLook(Audience to) => switch (to) {
   Audience.everyone => (Icons.campaign_rounded, AppColors.deepBlue),
   Audience.teams => (Icons.groups_rounded, AppColors.greenInk),
-  Audience.division => (Icons.shield_rounded, AppColors.tileTeal),
+  Audience.division => (AppIcons.teamCrest, AppColors.tileTeal),
   Audience.juvenile => (Icons.child_care_rounded, AppColors.tileViolet),
   Audience.referees => (Icons.sports_rounded, AppColors.tileOrange),
 };

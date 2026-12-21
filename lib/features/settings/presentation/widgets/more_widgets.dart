@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/pitch_lines_painter.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 // SO-c (mockup S4b, profile P1, Isaac 20 Dec 2026): the More screen's
 // building blocks. The screen itself (`more_screen.dart`) puts them
@@ -442,7 +443,7 @@ class ColourSquare extends StatelessWidget {
               ]
             : null,
       ),
-      child: Icon(icon, color: Colors.white, size: size * 0.53),
+      child: AppIcon(icon, color: Colors.white, size: size * 0.53),
     );
   }
 }
@@ -538,7 +539,7 @@ class _ShortcutTileState extends State<ShortcutTile> {
                     Positioned(
                       right: -12,
                       bottom: -14,
-                      child: Icon(
+                      child: AppIcon(
                         widget.icon,
                         size: 72,
                         color: _tint(widget.color, 0.07),

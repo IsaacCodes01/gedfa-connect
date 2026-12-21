@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/teams/data/team_request_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/competition_picker.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
@@ -192,7 +193,7 @@ class _IntroCard extends ConsumerWidget {
               color: scheme.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.shield_outlined, size: 30, color: scheme.primary),
+            child: TeamCrestIcon(size: 30, color: scheme.primary),
           ),
         ),
         const SizedBox(height: 12),

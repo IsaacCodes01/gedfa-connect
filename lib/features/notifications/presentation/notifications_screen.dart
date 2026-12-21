@@ -15,6 +15,7 @@ import 'package:gedfa_connect/features/notifications/data/notifications_reposito
 import 'package:gedfa_connect/features/notifications/domain/announcement.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/notifications/presentation/widgets/note_look.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 enum _Tab { all, fromFa }
 
@@ -309,7 +310,7 @@ class _ItemCard extends StatelessWidget {
               CircleAvatar(
                 radius: 19,
                 backgroundColor: bg,
-                child: Icon(icon, size: 20, color: ink),
+                child: AppIcon(icon, size: 20, color: ink),
               ),
               const SizedBox(width: 12),
               Expanded(

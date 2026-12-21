@@ -27,6 +27,7 @@ import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 
 /// Youngest allowed age for the Division side.
@@ -412,8 +413,7 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
                   ?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(width: 8),
           Chip(
-            avatar: Icon(Icons.shield_outlined,
-                size: 16, color: scheme.primary),
+            avatar: TeamCrestIcon(size: 16, color: scheme.primary),
             label: Text(
               _isJuvenile && _ageGroup != null
                   ? 'Juvenile ${_ageGroup!.label}'

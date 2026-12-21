@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// The dashboard's white (dark: navy) card: soft border, round corners
 /// and a light shadow (2.12).
@@ -90,7 +91,7 @@ class AccentIcon extends StatelessWidget {
         color: tone.background(isDark),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, size: 20, color: tone.foreground(isDark)),
+      child: AppIcon(icon, size: 20, color: tone.foreground(isDark)),
     );
   }
 }

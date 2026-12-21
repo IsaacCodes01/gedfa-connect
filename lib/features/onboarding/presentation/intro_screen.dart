@@ -10,6 +10,7 @@ import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
 import 'package:gedfa_connect/features/onboarding/data/intro_seen.dart';
 import 'package:gedfa_connect/features/onboarding/domain/intro_pages.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// R-b: the three intro screens, shown once per phone before Log in.
 /// Skip (screens 1–2) and Get started (screen 3) both remember it and go to
@@ -381,7 +382,7 @@ class _IconBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(icon, size: 30, color: AppColors.deepBlue),
+      child: AppIcon(icon, size: 30, color: AppColors.deepBlue),
     );
   }
 }

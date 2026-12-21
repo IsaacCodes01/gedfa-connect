@@ -10,6 +10,7 @@ import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/kit_preview.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// The team's Home (TDa, mockup td-team-dashboard TD1–TD3): its cards.
 
@@ -45,7 +46,7 @@ class MatchSwitch extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       child: Row(
         children: [
-          half(Competition.division, Icons.shield_rounded, divisionNote),
+          half(Competition.division, AppIcons.teamCrest, divisionNote),
           const SizedBox(width: 6),
           half(Competition.juvenile, Icons.child_care_rounded, juvenileNote),
         ],
@@ -89,7 +90,7 @@ class _SwitchHalf extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             child: Row(
               children: [
-                Icon(icon, size: 22, color: ink),
+                AppIcon(icon, size: 22, color: ink),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(

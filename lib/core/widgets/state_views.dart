@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 // LoadingView, LoadingLine and the shimmer live in loading.dart (M1)
 export 'package:gedfa_connect/core/widgets/loading.dart';
@@ -26,7 +27,7 @@ class EmptyView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: AppColors.muted),
+            AppIcon(icon, size: 48, color: AppColors.muted),
             const SizedBox(height: 12),
             Text(title, style: textTheme.titleLarge),
             const SizedBox(height: 4),

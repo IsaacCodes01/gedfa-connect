@@ -22,6 +22,7 @@ import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// Team: More › Team profile (2.10a, board P1; restyled in MS-b, mockup
 /// S6: the crest on the blue banner, cards with solid coloured icons and
@@ -59,7 +60,7 @@ class TeamProfileScreen extends ConsumerWidget {
         ),
         data: (team) => team == null
             ? const EmptyView(
-                icon: Icons.shield_outlined,
+                icon: AppIcons.teamCrest,
                 title: 'No team yet',
                 message: 'Your team appears here once the FA approves it.',
               )
@@ -183,7 +184,7 @@ class _Body extends StatelessWidget {
                     ),
                     children: [
                       ValueRow(
-                        icon: Icons.shield_rounded,
+                        icon: AppIcons.teamCrest,
                         color: AppColors.deepBlue,
                         label: 'Club name',
                         value: team.teamName,

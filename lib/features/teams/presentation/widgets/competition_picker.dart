@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 IconData _iconFor(Competition competition) => switch (competition) {
-      Competition.division => Icons.shield_outlined,
+      Competition.division => AppIcons.teamCrest,
       Competition.juvenile => Icons.groups_outlined,
     };
 
@@ -149,7 +150,7 @@ class _CompetitionCard extends StatelessWidget {
                     color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(_iconFor(competition), color: scheme.primary),
+                  child: AppIcon(_iconFor(competition), color: scheme.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -276,7 +277,7 @@ class CompetitionChips extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_iconFor(competition), size: 15, color: scheme.primary),
+                  AppIcon(_iconFor(competition), size: 15, color: scheme.primary),
                   const SizedBox(width: 6),
                   Text(_text(competition), style: style),
                 ],

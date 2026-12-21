@@ -5,6 +5,7 @@ import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// League at a glance (2.12b): teams, players approved, fees collected
 /// (every FA official sees it) and squads ready. 2 by 2 on phones, 4 in a
@@ -23,7 +24,7 @@ class GlanceTiles extends StatelessWidget {
 
     final tiles = [
       GlanceTile(
-        icon: Icons.shield_rounded,
+        icon: AppIcons.teamCrest,
         tone: AccentTone.blue,
         value: s.teams,
         label: 'Teams',

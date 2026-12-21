@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// The colour of a note's round icon: good news, bad news, from the FA,
 /// from a team, from a person (referee, official).
@@ -50,7 +51,7 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.appointmentRemoved => Icons.person_remove_rounded,
   NotificationKind.cantMakeIt => Icons.do_not_disturb_on_rounded,
   NotificationKind.playerMismatch => Icons.face_retouching_off_rounded,
-  NotificationKind.teamRequest => Icons.shield_rounded,
+  NotificationKind.teamRequest => AppIcons.teamCrest,
   NotificationKind.playersSubmitted => Icons.person_add_alt_1_rounded,
   NotificationKind.playersResubmitted => Icons.restart_alt_rounded,
   NotificationKind.juvenileSubmitted => Icons.escalator_warning_rounded,
@@ -85,7 +86,7 @@ const announcementIcon = Icons.campaign_rounded;
       isDark ? AppColors.darkLink : AppColors.deepBlue,
     ),
     NoteLook.team => (
-      Icons.shield_outlined,
+      AppIcons.teamCrest,
       isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
       isDark ? AppColors.darkPendingText : AppColors.pendingText,
     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 /// One of the little white cards floating on the pitch (a picture only, not
 /// real data). [top] / [bottom] are fractions of the picture's height;
@@ -52,7 +53,7 @@ class IntroPage {
 /// Isaac's words, as approved in the mockup (12 Nov 2026).
 const introPages = [
   IntroPage(
-    icon: Icons.shield_rounded,
+    icon: AppIcons.teamCrest,
     kicker: 'Your club',
     title: 'Register your team and players in one place',
     photo: 'assets/images/winners.jpg',
