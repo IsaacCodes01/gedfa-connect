@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +8,8 @@ import 'package:gedfa_connect/app/startup_screen.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/auth/presentation/widgets/auth_widgets.dart';
 
-/// R-a2: the start-up grows from the splash, breathes, glides into Log in.
+/// R-a2 / SO-b: the start-up keeps the splash's logo size, rises, breathes,
+/// glides into Log in.
 void main() {
   const logoLabel = 'GEDFA, Gomoa East District Football Association';
 
@@ -33,7 +36,7 @@ void main() {
 
   double logoCenterY(Positioned box) => box.top! + box.width! * 237 / 728 / 2;
 
-  testWidgets('starts at the splash size in the middle, then grows', (
+  testWidgets('starts at the splash size in the middle, rises, never grows', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -45,10 +48,53 @@ void main() {
     expect(box.width, splashLogoWidth);
     expect(logoCenterY(box), closeTo(740 / 2, 0.5));
 
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(logoBox(tester).width, splashLogoWidth); // halfway: same size
+
+    await tester.pump(const Duration(milliseconds: 500));
     box = logoBox(tester);
-    expect(box.width, 280);
+    expect(box.width, splashLogoWidth);
     expect(logoCenterY(box), closeTo(740 * 0.40, 0.5));
+  });
+
+  testWidgets('the breath swells only the logo (SO-b light breathing)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(const StartupView()));
+    // Each animation's clock starts on the frame after it is switched on
+    await tester.pump(const Duration(milliseconds: 100)); // the rise starts
+    await tester.pump(const Duration(milliseconds: 800)); // in place
+    await tester.pump(); // the breath starts
+    await tester.pump(const Duration(milliseconds: 1100)); // nearly full
+
+    final swell = tester.widget<ScaleTransition>(
+      find
+          .ancestor(
+            of: find.bySemanticsLabel(logoLabel),
+            matching: find.byType(ScaleTransition),
+          )
+          .first,
+    );
+    expect(swell.scale.value, greaterThan(1.04));
+    // Its box is not touched: the screen isn't rebuilt for the breath
+    expect(logoBox(tester).width, splashLogoWidth);
+    // The glow is the ready-made picture, faded in
+    final glow = find.image(
+      const AssetImage('assets/images/gedfa_logo_glow.png'),
+    );
+    expect(glow, findsOneWidget);
+    final fade = tester.widget<FadeTransition>(
+      find.ancestor(of: glow, matching: find.byType(FadeTransition)).first,
+    );
+    expect(fade.opacity.value, greaterThan(0.4));
+  });
+
+  test('the glow picture is in the app', () {
+    expect(File('assets/images/gedfa_logo_glow.png').existsSync(), isTrue);
   });
 
   testWidgets('glides into the exact spot of Log in\'s logo', (tester) async {
@@ -102,7 +148,7 @@ void main() {
     );
   });
 
-  testWidgets('less motion: big at once, the glide ends at once', (
+  testWidgets('less motion: in place at once, the glide ends at once', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -115,7 +161,8 @@ void main() {
       reduceMotion: true,
     );
     await tester.pumpWidget(view(false));
-    expect(logoBox(tester).width, 280);
+    expect(logoBox(tester).width, splashLogoWidth);
+    expect(logoCenterY(logoBox(tester)), closeTo(740 * 0.40, 0.5));
 
     await tester.pumpWidget(view(true));
     await tester.pump();
@@ -123,13 +170,15 @@ void main() {
     expect(logoBox(tester).width, AuthScaffold.loginLogoWidth);
   });
 
-  testWidgets('shown again later (after Log in): big at once', (tester) async {
+  testWidgets('shown again later (after Log in): in place at once', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(app(const StartupView(entrance: false)));
-    expect(logoBox(tester).width, 280);
+    expect(logoBox(tester).width, splashLogoWidth);
   });
 
   group('S3 no internet', () {

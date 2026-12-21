@@ -31,6 +31,8 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 ## 1. Start-up, loading and sending (M1, M2, new)
 
 - [ ] Open the app: ✅ blue start-up screen, Ghana stripe on top, GEDFA logo gently "breathing", gold bar sliding, a greeting ("Good morning / afternoon / evening!") then friendly lines every 2 s ("Warming up…", "Pumping the balls…", … "Almost kick-off…"), "Season 2026/27" at the bottom
+- [ ] **SO-b:** tap the app icon: ✅ the logo appears in the middle and **never gets bigger**; it only moves up a little as the greeting appears; one logo all the way (Android 12+: Android's round icon first, then the logo already at its size)
+- [ ] Breathing on an older phone: ✅ smooth, no stutter; the gold glow comes and goes
 - [ ] Same in dark mode (darker blue)
 - [ ] **Offline, signed in (SO-a):** open the app once online (so the phone remembers you), close it, turn on airplane mode (web: DevTools › Network › Offline), open it: ✅ the start-up screen, then your Home with the dark "You're offline" banner; what you saw last time shows (web too)
 - [ ] **Offline, never signed in on this phone / browser** (or clear the site data, then log in, then go offline before Home loads): ✅ the lines run, then after 8 s "No internet connection", a wifi-off icon in gold, "Turn on your mobile data or Wi-Fi, then try again." and **Try again**

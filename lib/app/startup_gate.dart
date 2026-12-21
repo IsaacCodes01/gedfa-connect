@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The start-up screen shows for at least this long (Isaac, 12 Nov 2026):
-/// the logo grows, then breathes. Longer only while the account loads.
+/// the logo rises, then breathes. Longer only while the account loads.
 const startupMinimum = Duration(milliseconds: 2500);
 
 /// R-a2: the door of the start-up screen. Closed (false) when the app opens;

@@ -1,6 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, lerpDouble;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,9 +53,10 @@ enum StartupTrouble {
       online ? connectionDropped : noInternet;
 }
 
-/// L1 (M1) and R-a2: what a user sees when the app opens. The logo grows
-/// from where the phone's splash left it, breathes, and the app moves on
-/// once at least [startupMinimum] has passed and the next screen is ready
+/// L1 (M1) and R-a2: what a user sees when the app opens. The logo rises a
+/// little (SO-b: it keeps the splash's size) from where the phone's splash
+/// left it, breathes, and the app moves on once at least [startupMinimum]
+/// has passed and the next screen is ready
 /// (fonts and pictures loaded; the account loaded). Then the logo glides
 /// into Log in (RU1), or the next screen fades in (the intro, your Home).
 class StartupScreen extends ConsumerStatefulWidget {
@@ -68,7 +68,7 @@ class StartupScreen extends ConsumerStatefulWidget {
 
 class _StartupScreenState extends ConsumerState<StartupScreen> {
   /// False when the start-up screen shows again later (after Log in, while
-  /// your role loads): then the logo is big at once and there is no gate.
+  /// your role loads): then the logo is in place at once and there is no gate.
   late final bool _opening = !ref.read(startupGateProvider);
 
   bool _started = false;
@@ -141,6 +141,7 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
           const AssetImage('assets/images/gedfa_logo.png'),
           context,
         ),
+        precacheImage(const AssetImage(_glowAsset), context),
         precacheImage(const AssetImage('assets/images/google_g.png'), context),
         GoogleFonts.pendingFonts(),
       ]).timeout(const Duration(seconds: 6));
@@ -227,14 +228,22 @@ String greetingFor(int hour) {
 }
 
 /// How wide the phone's own splash draws the logo (R-a: `splash.png`, 728 px
-/// at 4×), so the start-up screen starts from exactly there.
+/// at 4×). SO-b (Isaac, 20 Dec 2026): the start-up screen keeps exactly this
+/// size, so you see one logo from the tap to the greeting; it only moves up.
 const splashLogoWidth = 182.0;
+
+/// SO-b: the gold glow, blurred once on the computer (not by the phone on
+/// every frame): the logo's shape in Ghana gold, blur 12 at this size, with
+/// [_glowPad] px of room on each side of the 728 px logo.
+const _glowAsset = 'assets/images/gedfa_logo_glow.png';
+const _glowPad = 144.0;
+const _glowPictureWidth = 1016.0;
 
 /// The logo's height for a width (the picture is 728 × 237).
 double _logoHeight(double width) => width * 237 / 728;
 
-/// The start-up look on its own (L1, L1b slow, L1c failed; R-a2 grow,
-/// breathe, glide), so tests can build it without Firebase.
+/// The start-up look on its own (L1; R-a2 breathe, glide; S3 trouble; SO-b
+/// rise without growing), so tests can build it without Firebase.
 class StartupView extends StatefulWidget {
   const StartupView({
     super.key,
@@ -254,7 +263,8 @@ class StartupView extends StatefulWidget {
   /// Goes up with each Try again: the friendly lines start over.
   final int attempt;
 
-  /// Grow from the splash's small logo (the app opening). False: big at once.
+  /// Rise from where the phone's splash left the logo (the app opening).
+  /// False: already in place.
   final bool entrance;
 
   /// Becomes true when the app goes on to Log in: the logo glides up into
@@ -270,8 +280,14 @@ class _StartupViewState extends State<StartupView>
     with TickerProviderStateMixin {
   // All made in initState, not lazily: a lazy one first made in dispose()
   // (the failed screen never breathes) crashes.
-  late final AnimationController _grow;
+  late final AnimationController _rise;
   late final AnimationController _breathe;
+
+  /// The breath, eased (0 → 1 → 0). Drives only the logo's own layer.
+  late final Animation<double> _breath = CurvedAnimation(
+    parent: _breathe,
+    curve: Curves.easeInOut,
+  );
   late final AnimationController _glide;
 
   List<String> _lines = [greetingFor(DateTime.now().hour), ...startupLines];
@@ -282,7 +298,7 @@ class _StartupViewState extends State<StartupView>
   @override
   void initState() {
     super.initState();
-    _grow =
+    _rise =
         AnimationController(
           vsync: this,
           duration: const Duration(milliseconds: 800),
@@ -314,11 +330,11 @@ class _StartupViewState extends State<StartupView>
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (_reduceMotion) {
-      _grow.value = 1;
-      _breathe.stop();
-    } else if (_grow.value == 0 && !_grow.isAnimating) {
-      _grow.forward();
-    } else if (_grow.isCompleted) {
+      _rise.value = 1;
+      _breathe.value = 0;
+    } else if (_rise.value == 0 && !_rise.isAnimating) {
+      _rise.forward();
+    } else if (_rise.isCompleted) {
       _startBreathing();
     }
   }
@@ -327,7 +343,7 @@ class _StartupViewState extends State<StartupView>
   void didUpdateWidget(StartupView old) {
     super.didUpdateWidget(old);
     if (widget.glideToLogin && !old.glideToLogin) _startGlide();
-    if (widget.trouble != null) _breathe.stop();
+    if (widget.trouble != null) _restBreath();
     if (widget.trouble == null && old.trouble != null) _startBreathing();
     if (widget.attempt != old.attempt) {
       // Try again: the lines start over (no greeting this time)
@@ -344,8 +360,17 @@ class _StartupViewState extends State<StartupView>
     if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
   }
 
+  /// Stop breathing, settling gently to the logo's normal size.
+  void _restBreath() {
+    if (_reduceMotion) {
+      _breathe.value = 0;
+    } else {
+      _breathe.animateTo(0, duration: const Duration(milliseconds: 250));
+    }
+  }
+
   Future<void> _startGlide() async {
-    _breathe.stop();
+    _restBreath();
     if (_reduceMotion) {
       _glide.value = 1;
     } else {
@@ -357,7 +382,7 @@ class _StartupViewState extends State<StartupView>
   @override
   void dispose() {
     _timer?.cancel();
-    _grow.dispose();
+    _rise.dispose();
     _breathe.dispose();
     _glide.dispose();
     super.dispose();
@@ -374,33 +399,33 @@ class _StartupViewState extends State<StartupView>
       backgroundColor: AppColors.heroDark,
       body: LayoutBuilder(
         builder: (context, box) => AnimatedBuilder(
-          animation: Listenable.merge([_grow, _breathe, _glide]),
+          // The breath is not here: it moves only the logo's own layer
+          // (SO-b), so the rest of the screen isn't redrawn 60 times a second
+          animation: Listenable.merge([_rise, _glide]),
           builder: (context, _) {
             final w = box.maxWidth;
             final h = box.maxHeight;
-            final grow = Curves.easeOutCubic.transform(_grow.value);
+            final rise = Curves.easeOutCubic.transform(_rise.value);
             final glide = Curves.easeInOutCubic.transform(_glide.value);
-            final breath = Curves.easeInOut.transform(_breathe.value);
 
-            // The logo: splash size in the middle → big, a little higher →
-            // Log in's header (RU1).
-            final restWidth = math.min(280.0, w - 60);
+            // The logo: the splash's size in the middle → the same size a
+            // little higher (SO-b) → Log in's header (RU1).
+            const restWidth = splashLogoWidth;
             final logoWidth = lerpDouble(
-              lerpDouble(splashLogoWidth, restWidth, grow),
+              restWidth,
               AuthScaffold.loginLogoWidth,
               glide,
             )!;
             final logoCenter = lerpDouble(
-              lerpDouble(h / 2, h * 0.40, grow),
+              lerpDouble(h / 2, h * 0.40, rise),
               AuthScaffold.heroCenterY(top, AuthScaffold.loginHeroHeight),
               glide,
             )!;
-            final breathing = breath * (1 - glide);
 
             // The stripe: slides down at the top, then settles under Log
             // in's header.
             final headerBottom = top + AuthScaffold.loginHeroHeight;
-            final stripeTop = lerpDouble(-6 * (1 - grow), headerBottom, glide)!;
+            final stripeTop = lerpDouble(-6 * (1 - rise), headerBottom, glide)!;
             final stripeHeight = lerpDouble(
               6,
               AuthScaffold.stripeHeight,
@@ -409,7 +434,7 @@ class _StartupViewState extends State<StartupView>
 
             final wordsShown =
                 Curves.easeOut.transform(
-                  ((_grow.value - 0.4) / 0.6).clamp(0, 1),
+                  ((_rise.value - 0.4) / 0.6).clamp(0, 1),
                 ) *
                 (1 - glide);
             final wordsTop = h * 0.40 + _logoHeight(restWidth) / 2 + 26;
@@ -419,7 +444,7 @@ class _StartupViewState extends State<StartupView>
                 // The blue gradient fades in over the splash's navy
                 Positioned.fill(
                   child: Opacity(
-                    opacity: grow * (1 - glide),
+                    opacity: rise * (1 - glide),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -466,9 +491,8 @@ class _StartupViewState extends State<StartupView>
                   left: (w - logoWidth) / 2,
                   top: logoCenter - _logoHeight(logoWidth) / 2,
                   width: logoWidth,
-                  child: Transform.scale(
-                    scale: 1 + 0.05 * breathing,
-                    child: _Logo(width: logoWidth, glow: breathing),
+                  child: RepaintBoundary(
+                    child: _BreathingLogo(width: logoWidth, breath: _breath),
                   ),
                 ),
                 Positioned(
@@ -478,7 +502,7 @@ class _StartupViewState extends State<StartupView>
                   child: Opacity(
                     opacity: wordsShown,
                     child: Transform.translate(
-                      offset: Offset(0, 10 * (1 - grow)),
+                      offset: Offset(0, 10 * (1 - rise)),
                       child: _Words(
                         trouble: widget.trouble,
                         line: _lines[_line],
@@ -493,7 +517,7 @@ class _StartupViewState extends State<StartupView>
                   left: 0,
                   right: 0,
                   child: Opacity(
-                    opacity: grow * (1 - glide),
+                    opacity: rise * (1 - glide),
                     child: Text(
                       'Season ${Season.label(Season.current)}',
                       textAlign: TextAlign.center,
@@ -513,54 +537,57 @@ class _StartupViewState extends State<StartupView>
   }
 }
 
-/// The logo, with a soft gold glow behind it that comes and goes with the
-/// breath ([glow] 0–1).
-class _Logo extends StatelessWidget {
-  const _Logo({required this.width, required this.glow});
+/// The logo with its soft gold glow (SO-b). The breath swells the logo 5 %
+/// and fades the ready-made glow picture in and out: both are done by the
+/// graphics chip on the logo's own layer (`ScaleTransition`,
+/// `FadeTransition`), with no rebuild and no blur on the phone.
+class _BreathingLogo extends StatelessWidget {
+  const _BreathingLogo({required this.width, required this.breath});
 
   final double width;
-  final double glow;
+
+  /// 0 (at rest) → 1 (full breath).
+  final Animation<double> breath;
 
   static const _asset = 'assets/images/gedfa_logo.png';
 
   @override
   Widget build(BuildContext context) {
-    final logo = Image.asset(
-      _asset,
-      width: width,
-      fit: BoxFit.contain,
-      semanticLabel: 'GEDFA, Gomoa East District Football Association',
-      errorBuilder: (_, _, _) => const Text(
-        'GEDFA',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-    if (glow <= 0.01) return logo;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: Opacity(
-            opacity: 0.45 * glow,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+    final scale = width / 728; // the logo picture is 728 px wide
+    return ScaleTransition(
+      scale: breath.drive(Tween(begin: 1, end: 1.05)),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -_glowPad * scale,
+            top: -_glowPad * scale,
+            width: _glowPictureWidth * scale,
+            child: FadeTransition(
+              opacity: breath.drive(Tween(begin: 0, end: 0.45)),
               child: Image.asset(
-                _asset,
-                width: width,
+                _glowAsset,
                 fit: BoxFit.contain,
-                color: AppColors.ghanaGold,
-                colorBlendMode: BlendMode.srcIn,
                 excludeFromSemantics: true,
               ),
             ),
           ),
-        ),
-        logo,
-      ],
+          Image.asset(
+            _asset,
+            width: width,
+            fit: BoxFit.contain,
+            semanticLabel: 'GEDFA, Gomoa East District Football Association',
+            errorBuilder: (_, _, _) => const Text(
+              'GEDFA',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
