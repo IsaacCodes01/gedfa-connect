@@ -6,6 +6,30 @@ import 'package:gedfa_connect/app/theme.dart';
 // type, and the list filters as you type. ✕ (or the magnifier again)
 // closes it and clears the words. FA Teams first; Players, Squad and
 // Profiles use the same pieces.
+//
+// MT-k (Isaac, 21 Dec 2026): like a search engine, the names that match
+// float under the box on a white card as you type ([SearchSuggestion]);
+// tap one to open it. "Show all N in the list" (or the keyboard's search
+// key) folds the card away to show the filtered page underneath.
+
+/// One name on the floating card under the search box: a picture, the
+/// name, a small line, and what a tap opens. [group] ("Teams", "Players")
+/// puts a small heading over the first name of each group.
+class SearchSuggestion {
+  const SearchSuggestion({
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.leading,
+    this.group,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final String? group;
+  final VoidCallback onTap;
+}
 
 /// The magnifier in the app bar. While the box is [open] it shows "search
 /// off" on a soft round background.
@@ -40,11 +64,20 @@ class FloatingSearchBox extends StatefulWidget {
     required this.hint,
     required this.onChanged,
     required this.onClose,
+    this.suggestions = const [],
+    this.maxPanelHeight = 360,
   });
 
   final String hint;
   final ValueChanged<String> onChanged;
   final VoidCallback onClose;
+
+  /// The names that match the words so far (the page works them out).
+  final List<SearchSuggestion> suggestions;
+  final double maxPanelHeight;
+
+  /// At most this many names on the card; the rest are in the list.
+  static const shown = 6;
 
   @override
   State<FloatingSearchBox> createState() => _FloatingSearchBoxState();
@@ -52,11 +85,25 @@ class FloatingSearchBox extends StatefulWidget {
 
 class _FloatingSearchBoxState extends State<FloatingSearchBox> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  /// The card is folded away (search key, Show all, a tap outside or on
+  /// a name); typing or tapping the box brings it back.
+  bool _folded = false;
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _fold() {
+    if (!_folded) setState(() => _folded = true);
+  }
+
+  void _unfold() {
+    if (_folded) setState(() => _folded = false);
   }
 
   @override
@@ -86,9 +133,15 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
               child: TextField(
                 key: const ValueKey('floatingSearchField'),
                 controller: _controller,
+                focusNode: _focus,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                onChanged: widget.onChanged,
+                onChanged: (value) {
+                  _unfold();
+                  widget.onChanged(value);
+                },
+                onTap: _unfold,
+                onSubmitted: (_) => _fold(),
                 style: const TextStyle(fontSize: 13.5),
                 decoration: InputDecoration(
                   hintText: widget.hint,
@@ -141,7 +194,38 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
       ),
       child: box,
     );
-    if (calm) return shadowed;
+    final query = _controller.text;
+    final showPanel =
+        !_folded && query.trim().isNotEmpty && widget.suggestions.isNotEmpty;
+    final withPanel = TapRegion(
+      onTapOutside: (_) => _fold(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          shadowed,
+          if (showPanel) ...[
+            const SizedBox(height: 8),
+            _SuggestionPanel(
+              query: query,
+              suggestions: widget.suggestions,
+              maxHeight: widget.maxPanelHeight,
+              calm: calm,
+              onPick: (s) {
+                _focus.unfocus();
+                _fold();
+                s.onTap();
+              },
+              onShowAll: () {
+                _focus.unfocus();
+                _fold();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+    if (calm) return withPanel;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
@@ -153,7 +237,213 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
           child: Transform.scale(scale: 0.97 + 0.03 * t, child: child),
         ),
       ),
+      child: withPanel,
+    );
+  }
+}
+
+/// The white card of names under the search box.
+class _SuggestionPanel extends StatelessWidget {
+  const _SuggestionPanel({
+    required this.query,
+    required this.suggestions,
+    required this.maxHeight,
+    required this.calm,
+    required this.onPick,
+    required this.onShowAll,
+  });
+
+  final String query;
+  final List<SearchSuggestion> suggestions;
+  final double maxHeight;
+  final bool calm;
+  final ValueChanged<SearchSuggestion> onPick;
+  final VoidCallback onShowAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final line = dark ? AppColors.darkCardBorder : AppColors.cardBorder;
+    final total = suggestions.length;
+    final first = suggestions.take(FloatingSearchBox.shown).toList();
+
+    final rows = <Widget>[];
+    String? group;
+    for (var i = 0; i < first.length; i++) {
+      final s = first[i];
+      if (s.group != null && s.group != group) {
+        group = s.group;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, i == 0 ? 10 : 8, 16, 2),
+            child: Text(
+              s.group!.toUpperCase(),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      } else if (i > 0) {
+        rows.add(Divider(height: 1, thickness: 1, indent: 62, color: line));
+      }
+      rows.add(_SuggestionRow(suggestion: s, query: query, onTap: onPick));
+    }
+
+    final card = Material(
+      key: const ValueKey('searchSuggestions'),
+      color: scheme.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: line),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                children: rows,
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: line),
+            InkWell(
+              onTap: onShowAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.view_agenda_outlined,
+                      size: 17,
+                      color: dark ? AppColors.darkLink : AppColors.deepBlue,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        total > FloatingSearchBox.shown
+                            ? 'Show all $total in the list'
+                            : total == 1
+                            ? 'Show it in the list'
+                            : 'Show all $total in the list',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: dark ? AppColors.darkLink : AppColors.deepBlue,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final shadowed = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.softShadow,
+            blurRadius: 30,
+            offset: Offset(0, 14),
+            spreadRadius: -4,
+          ),
+        ],
+      ),
+      child: card,
+    );
+    if (calm) return shadowed;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, -8 * (1 - t)),
+          child: child,
+        ),
+      ),
       child: shadowed,
+    );
+  }
+}
+
+/// One name on the card: picture, the name and small line with the typed
+/// words marked, and a › . Tap to open it.
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.suggestion,
+    required this.query,
+    required this.onTap,
+  });
+
+  final SearchSuggestion suggestion;
+  final String query;
+  final ValueChanged<SearchSuggestion> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = suggestion;
+    return InkWell(
+      onTap: () => onTap(s),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
+        child: Row(
+          children: [
+            SizedBox(width: 36, height: 36, child: Center(child: s.leading)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HighlightText(
+                    s.title,
+                    query: query,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  if (s.subtitle != null && s.subtitle!.isNotEmpty)
+                    HighlightText(
+                      s.subtitle!,
+                      query: query,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -169,9 +459,13 @@ class FloatingSearchLayout extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.maxWidth = 720,
+    this.suggestions = const [],
   });
 
   final bool open;
+
+  /// The names matching the words so far, shown on the floating card.
+  final List<SearchSuggestion> suggestions;
   final String hint;
   final ValueChanged<String> onChanged;
   final VoidCallback onClose;
@@ -183,6 +477,12 @@ class FloatingSearchLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _stack(context, constraints.maxHeight),
+    );
+  }
+
+  Widget _stack(BuildContext context, double height) {
     return Stack(
       children: [
         Positioned.fill(
@@ -207,6 +507,12 @@ class FloatingSearchLayout extends StatelessWidget {
                   hint: hint,
                   onChanged: onChanged,
                   onClose: onClose,
+                  suggestions: suggestions,
+                  // Under the box, leaving a little page below the card
+                  maxPanelHeight: (height - 10 - 48 - 8 - 16).clamp(
+                    120.0,
+                    420.0,
+                  ),
                 ),
               ),
             ),

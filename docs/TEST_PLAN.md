@@ -357,6 +357,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Choose a matchday: only its cards (no swipe pair); Postponed and cancelled show the same cards; Results as in MT-g
 - [ ] Light and dark, a small phone and a laptop
 
+**MT-k Player profiles (MT7) and the floating search card**
+- [ ] Profiles: "Player profiles", the club · Division, 🔍 and the bell (no 🔍 with no players: "No players yet")
+- [ ] The green-into-navy card: "6 can play of 12", the gold C and VC with the captain's and vice-captain's names (set on a profile), boxes available · injured (red when any) · unavailable
+- [ ] Tap a box: only those players, a white ring on it, "Showing injured players · Show everyone"; available says "the ones you can pick for a team sheet"; tap again for everyone
+- [ ] All · GK · DEF · MID · FWD pills with counts; one position shows rows by detailed position (LB, RCB …)
+- [ ] Cards: AVAILABLE (green), INJURED (red), UNAVAILABLE (grey) for approved players; AWAITING FA / CORRECT IT for the others; "RCB · 24 yrs", "1.82 m · Right"; a tap opens the profile, Back returns here
+- [ ] 🔍 on Profiles: type "yaw": a white card floats under the box with the two names (photo, name with "Yaw" marked, ID · #number · position); tap one: its profile opens
+- [ ] "Show all 2 in the list" (or the keyboard's search / Enter key, or a tap on the page) folds the card; typing again or tapping the box brings it back
+- [ ] The same card on Squad (opens the player), FA Teams (the team request), FA Players (players first, then teams; Juvenile: children, then teams), FA Fixtures (matches, "Matchday 4 · Sat 9 Jan · 3:00 PM"; on Results it opens the result)
+- [ ] More than 6 matches: 6 on the card, "Show all N in the list"; ✕ closes the search and the card
+- [ ] Light and dark, a small phone and a laptop
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

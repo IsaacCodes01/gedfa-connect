@@ -23,6 +23,7 @@ import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/division_juveniles_card.dart';
+import 'package:gedfa_connect/features/players/presentation/widgets/player_suggestion.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/position_rows.dart';
 import 'package:gedfa_connect/features/screening/presentation/widgets/screening_card.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
@@ -49,6 +50,14 @@ enum SquadFilter {
     pending => juvenile ? 'screening' : 'pending',
     rejected => juvenile ? 'not passed' : 'rejected',
     suspended => 'suspended',
+  };
+
+  /// Is [p] in this box? [bans] = the team's suspended players by ID.
+  bool keeps(Player p, Map<String, Object?> bans) => switch (this) {
+    approved => p.status == ApprovalStatus.approved,
+    pending => p.status == ApprovalStatus.pending,
+    rejected => p.status == ApprovalStatus.rejected,
+    suspended => bans.containsKey(p.id),
   };
 }
 
@@ -142,6 +151,27 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
             ?.where((p) => p.category == competition)
             .length ??
         0;
+    // MT-k: the players that match float under the search box
+    final bans = ref.watch(myBansProvider);
+    final found = !_searching || _search.trim().isEmpty
+        ? const <SearchSuggestion>[]
+        : [
+            for (final p
+                in (ref.watch(teamPlayersProvider).value ?? const <Player>[])
+                    .where(
+                      (p) =>
+                          p.category == competition &&
+                          (isDivision || p.ageGroup == _ageGroup) &&
+                          (_filter?.keeps(p, bans) ?? true) &&
+                          p.matches(_search),
+                    )
+                    .toList()
+                  ..sort((a, b) => a.fullName.compareTo(b.fullName)))
+              playerSuggestion(
+                p,
+                onTap: () => context.open(Routes.player(p.id)),
+              ),
+          ];
     final addLabel = isDivision
         ? 'Add player'
         : 'Add ${_ageGroup.label} player';
@@ -224,6 +254,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
         hint: 'Name, player ID or #number',
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
+        suggestions: found,
         child: _SquadBody(
           team: team,
           competition: competition,
@@ -417,13 +448,7 @@ class _SquadBody extends ConsumerWidget {
             .where((p) => p.status == ApprovalStatus.rejected && !p.notEligible)
             .length;
 
-        bool inFilter(Player p) => switch (filter) {
-          null => true,
-          SquadFilter.approved => p.status == ApprovalStatus.approved,
-          SquadFilter.pending => p.status == ApprovalStatus.pending,
-          SquadFilter.rejected => p.status == ApprovalStatus.rejected,
-          SquadFilter.suspended => bans.containsKey(p.id),
-        };
+        bool inFilter(Player p) => filter?.keeps(p, bans) ?? true;
         final shown = squad
             .where(inFilter)
             .where((p) => p.matches(search))

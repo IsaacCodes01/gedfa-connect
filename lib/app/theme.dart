@@ -233,6 +233,15 @@ class AppColors {
     resultsGreenDeep,
     Color(0xFF0B5A33),
   ];
+
+  /// Player profiles' card (MT-k, MT7): Ghana green into navy, so Profiles
+  /// looks apart from the Squad.
+  static const profilesGradient = [resultsGreenDeep, heroDark, deepBlue];
+  static const darkProfilesGradient = [
+    Color(0xFF03200F),
+    Color(0xFF081A30),
+    darkHeroBlue,
+  ];
   static const darkResultStrip = Color(0xFF1B3354);
 
   // MT-i (mockup MT5): the Squad's summary boxes (green, the one chosen),

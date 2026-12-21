@@ -276,6 +276,17 @@ void main() {
       find.textContaining('2 players match "yaw"', findRichText: true),
       findsOneWidget,
     );
+    // MT-k: the two float under the box on a white card
+    final card = find.byKey(const ValueKey('searchSuggestions'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('Yaw Asare')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Show all 2 in the list')),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), '#10');
     await tester.pumpAndSettle();
     expect(

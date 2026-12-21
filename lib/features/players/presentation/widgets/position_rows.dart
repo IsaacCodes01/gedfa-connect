@@ -409,9 +409,10 @@ class PlayerGridCard extends ConsumerWidget {
   }
 
   /// The strip's words for the registration status. The team reads what
-  /// it must do ("Awaiting FA", "Correct it"); the FA its own words.
+  /// it must do ("Awaiting FA", "Correct it", on Squad and Profiles, MT7);
+  /// the FA its own words.
   String _registrationWords() {
-    final squad = cardLine == CardLine.squad;
+    final squad = cardLine != CardLine.fa;
     return switch (player.status) {
       ApprovalStatus.approved => 'Approved',
       ApprovalStatus.pending =>

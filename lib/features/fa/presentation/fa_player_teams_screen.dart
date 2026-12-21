@@ -15,6 +15,7 @@ import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
+import 'package:gedfa_connect/features/players/presentation/widgets/player_suggestion.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
@@ -25,6 +26,7 @@ import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/team_suggestion.dart';
 
 /// FA, Players tab: every team with how many players it has, how many are
 /// approved and how many are waiting. Teams with players to review come
@@ -62,6 +64,10 @@ class FaPlayerTeamsScreen extends ConsumerStatefulWidget {
 
 class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
   bool _searching = false;
+
+  /// MT-k: what the search finds, for the card under the box. Filled while
+  /// the page builds its lists (a new list each build).
+  var _found = <SearchSuggestion>[];
   String _search = '';
 
   void _toggleSearch() => setState(() {
@@ -71,6 +77,7 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _found = [];
     final teamsAsync = ref.watch(allTeamsProvider);
     final playersAsync = ref.watch(allPlayersProvider);
 
@@ -150,6 +157,7 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
             : 'Team, player name, ID or #number',
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
+        suggestions: _found,
         child: body,
       ),
     );
@@ -229,6 +237,27 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
     final matchingChildren = !searching
         ? const <Player>[]
         : players.where((p) => p.matches(_search)).take(20).toList();
+    if (searching) {
+      _found.addAll([
+        for (final child in matchingChildren)
+          playerSuggestion(
+            child,
+            team: child.teamName,
+            group: 'Children',
+            onTap: () =>
+                context.pushKeepingHome(Routes.adminJuvenileChild(child.id)),
+          ),
+        for (final team in shownTeams)
+          teamSuggestion(
+            name: team.sideName(Competition.juvenile),
+            color: team.logoColor,
+            url: team.logoUrl,
+            subtitle: team.town,
+            group: 'Teams',
+            onTap: () => context.open(Routes.adminTeamJuvenile(team.id)),
+          ),
+      ]);
+    }
 
     return _page([
       viewSwitch,
@@ -352,6 +381,26 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
     final matchingPlayers = !searching
         ? const <Player>[]
         : players.where((p) => p.matches(_search)).take(20).toList();
+    if (searching) {
+      _found.addAll([
+        for (final player in matchingPlayers)
+          playerSuggestion(
+            player,
+            team: player.teamName,
+            group: 'Players',
+            onTap: () => context.pushKeepingHome(Routes.adminPlayer(player.id)),
+          ),
+        for (final team in shownTeams)
+          teamSuggestion(
+            name: team.name,
+            color: team.logoColor,
+            url: team.logoUrl,
+            subtitle: [team.shortName, team.town].join(' · '),
+            group: 'Teams',
+            onTap: () => context.open(Routes.adminTeamPlayers(team.id)),
+          ),
+      ]);
+    }
 
     return _page([
       viewSwitch,

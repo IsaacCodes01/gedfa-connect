@@ -25,6 +25,7 @@ import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/team_suggestion.dart';
 
 /// FA home, Teams tab (2.10b; new look MT-b, mockup MT2):
 /// - a navy summary card: teams in the league, and glass boxes for new
@@ -59,6 +60,10 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
   bool _searching = false;
   String _search = '';
 
+  /// MT-k: the teams the search finds, for the card under the box. Filled
+  /// while the page builds its list (a new list each build).
+  var _found = <SearchSuggestion>[];
+
   @override
   void didUpdateWidget(FaRequestsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -75,6 +80,7 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _found = [];
     final requestsAsync = ref.watch(allTeamRequestsProvider);
 
     return Scaffold(
@@ -95,6 +101,7 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
           _changes = false;
         }),
         onClose: _toggleSearch,
+        suggestions: _found,
         child: requestsAsync.when(
           data: _body,
           loading: () => const SkeletonList(message: 'Getting the requests…'),
@@ -232,6 +239,23 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
       ApprovalStatus.approved => 'These clubs are now teams in the league.',
     };
     final searching = _search.trim().isNotEmpty;
+    if (searching) {
+      _found.addAll([
+        for (final request in shown)
+          teamSuggestion(
+            name:
+                teams[teamNameKey(request.teamName)]?.name ?? request.teamName,
+            color:
+                teams[teamNameKey(request.teamName)]?.logoColor ??
+                request.logoColor,
+            url:
+                teams[teamNameKey(request.teamName)]?.logoUrl ??
+                request.logoUrl,
+            subtitle: [request.shortName, request.town].join(' · '),
+            onTap: () => context.open(Routes.adminRequest(request.uid)),
+          ),
+      ]);
+    }
 
     return [
       FilterPills<ApprovalStatus>(

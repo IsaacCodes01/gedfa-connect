@@ -19,6 +19,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
@@ -57,6 +58,10 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
   bool _searching = false;
   String _search = '';
 
+  /// MT-k: the matches the search finds, for the card under the box.
+  /// Filled while the page builds its list (a new list each build).
+  var _found = <SearchSuggestion>[];
+
   /// The list on show (MT-f); it opens on Coming up every time.
   FixtureList _list = FixtureList.coming;
 
@@ -81,6 +86,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _found = [];
     final fixturesAsync = ref.watch(seasonFixturesProvider);
     final officialsAsync = ref.watch(seasonOfficialsProvider);
     final juvenile = _category == Competition.juvenile;
@@ -157,6 +163,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
         hint: "Find a team's matches",
         onChanged: (value) => setState(() => _search = value),
         onClose: _toggleSearch,
+        suggestions: _found,
         child: fixturesAsync.when(
           loading: () => const SkeletonList(message: 'Loading fixtures…'),
           error: (error, _) => ErrorView(
@@ -253,6 +260,28 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
         ], now).length,
     };
     final picked = _list.pick(inRound, now);
+    if (query.isNotEmpty) {
+      _found.addAll([
+        for (final f in picked)
+          SearchSuggestion(
+            title: '${f.home.name} v ${f.away.name}',
+            subtitle: [
+              'Matchday ${f.round}',
+              if (f.kickoffAt case final k?) ...[
+                formatShortDate(k),
+                formatTime(k),
+              ] else
+                f.isCancelled ? 'Cancelled' : 'Postponed',
+            ].join(' · '),
+            leading: FixtureCrest(side: f.home, size: 32),
+            onTap: () => context.push(
+              _list == FixtureList.results
+                  ? Routes.adminMatchResult(f.id)
+                  : Routes.adminMatch(f.id),
+            ),
+          ),
+      ]);
+    }
 
     final dropdowns = FixtureListDropdowns(
       list: _list,
