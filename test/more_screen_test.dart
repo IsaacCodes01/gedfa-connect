@@ -268,7 +268,9 @@ void main() {
       expect(find.text('600 of 1,000 paid'), findsOneWidget);
       expect(find.text('60%'), findsOneWidget);
       expect(find.text('Data saver off'), findsOneWidget);
-      expect(find.text('Coming soon'), findsOneWidget);
+      // MS-d: Help & contact is a real page now
+      expect(find.text('Coming soon'), findsNothing);
+      expect(find.text("Guides, the FA's phone and email"), findsOneWidget);
       expect(find.text('Royal Unique Football Club of Apam'), findsOneWidget);
     });
 
@@ -301,7 +303,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Powered by IQOLabs'), 300);
       expect(find.text('League rules'), findsOneWidget);
       expect(find.text('Version 1.0.0 (12)'), findsOneWidget);
-      expect(find.text('Coming soon'), findsNWidgets(2)); // Help, rules
+      expect(find.text('Coming soon'), findsOneWidget); // League rules
       expect(find.byType(MoreRow), findsNothing);
     });
   });

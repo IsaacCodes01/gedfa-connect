@@ -250,6 +250,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] More › Juvenile screening: ✅ violet card "N players from N teams" with U13 / U15 / U17; each day has the calendar block, venue, time and what to bring, age pills, "N waiting", ⋯ › Cancel this day; "Opens … at …" until the start, then **Start screening**; the form is one card with the age pills and **Save and announce** inside it
 - [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 
+## 20. Help & contact (MS-d)
+
+- [ ] As the **chairman**: More › League settings › Help & contact: ✅ gold "Only the chairman can change these"; every row says "Not added yet"; Edit the phone (try "call me": refused), WhatsApp, email, office, directions; Office hours: tap days and pick times ("Closing must be after opening"); Save changes; Recent changes lists them
+- [ ] As **another FA official**: ✅ the same rows with a lock, no Edit
+- [ ] More › Help & contact (team, referee and FA): ✅ navy card with the logo, "Open now" (green dot) in office hours, "Closed now" outside them; nothing added: "Office hours not added yet"
+- [ ] Call opens the phone's dialler with the number; WhatsApp opens a chat with the FA; Email opens the mail app; Map opens Google Maps; when not added: "The FA hasn't added … yet"
+- [ ] Guides for you: the team, the referee and the FA each see their own; tap one to open it, tap again to close
+- [ ] Report: an email to the FA with "Gedfa Connect 1.0.0 (…)" and your role already written
+- [ ] Dark mode and a laptop: ✅ readable, nothing cut off
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

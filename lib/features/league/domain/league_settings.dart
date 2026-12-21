@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
 
 /// `settings/league`: the FA's switches and numbers (2.13d).
 /// Missing values use the defaults below, so the app works before the FA
@@ -14,6 +16,14 @@ class LeagueSettings {
     this.season = Season.defaultSeason,
     this.fee = Season.defaultFee,
     this.momoNumber = Season.defaultMomoNumber,
+    this.contactPhone = '',
+    this.contactWhatsApp = '',
+    this.contactEmail = '',
+    this.officePlace = '',
+    this.officeDirections = '',
+    this.officeDays = const [],
+    this.officeOpens = 8 * 60,
+    this.officeCloses = 17 * 60,
   });
 
   /// New clubs can send a registration.
@@ -44,8 +54,42 @@ class LeagueSettings {
   /// Chairman only.
   final String momoNumber;
 
+  // MS-d Help & contact (Isaac, 21 Dec 2026: the chairman fills them in;
+  // GEDFA gives the real ones later). '' = not added yet.
+
+  /// The FA office's phone ("024 123 4567").
+  final String contactPhone;
+  final String contactWhatsApp;
+  final String contactEmail;
+
+  /// "FA office, Apam"
+  final String officePlace;
+
+  /// "Near the district assembly"
+  final String officeDirections;
+
+  /// Days the office is open, 1 = Monday … 7 = Sunday; empty = hours not
+  /// added yet.
+  final List<int> officeDays;
+
+  /// Opening and closing time, in minutes after midnight (480 = 8 am).
+  final int officeOpens;
+  final int officeCloses;
+
   /// The fields only the chairman may change.
-  static const chairmanOnly = {'season', 'fee', 'momoNumber'};
+  static const chairmanOnly = {
+    'season',
+    'fee',
+    'momoNumber',
+    'contactPhone',
+    'contactWhatsApp',
+    'contactEmail',
+    'officePlace',
+    'officeDirections',
+    'officeDays',
+    'officeOpens',
+    'officeCloses',
+  };
 
   /// Readable names, for the history and the bell.
   static const labels = {
@@ -58,28 +102,50 @@ class LeagueSettings {
     'season': 'Season',
     'fee': 'Affiliation fee',
     'momoNumber': 'MoMo number',
+    'contactPhone': 'Office phone',
+    'contactWhatsApp': 'WhatsApp',
+    'contactEmail': 'Email',
+    'officePlace': 'Office',
+    'officeDirections': 'Directions',
+    'officeDays': 'Office days',
+    'officeOpens': 'Opens',
+    'officeCloses': 'Closes',
   };
 
   Map<String, Object> toMap() => {
-        'teamRegistrationOpen': teamRegistrationOpen,
-        'playerRegistrationOpen': playerRegistrationOpen,
-        'maxSquadSize': maxSquadSize,
-        'matchdaySquad': matchdaySquad,
-        'matchdaySubs': matchdaySubs,
-        'minPlayers': minPlayers,
-        'season': season,
-        'fee': fee,
-        'momoNumber': momoNumber,
-      };
+    'teamRegistrationOpen': teamRegistrationOpen,
+    'playerRegistrationOpen': playerRegistrationOpen,
+    'maxSquadSize': maxSquadSize,
+    'matchdaySquad': matchdaySquad,
+    'matchdaySubs': matchdaySubs,
+    'minPlayers': minPlayers,
+    'season': season,
+    'fee': fee,
+    'momoNumber': momoNumber,
+    'contactPhone': contactPhone,
+    'contactWhatsApp': contactWhatsApp,
+    'contactEmail': contactEmail,
+    'officePlace': officePlace,
+    'officeDirections': officeDirections,
+    'officeDays': officeDays,
+    'officeOpens': officeOpens,
+    'officeCloses': officeCloses,
+  };
 
   /// The fields that differ from [before], as `{field: (from, to)}`.
   Map<String, ({Object from, Object to})> changesFrom(LeagueSettings before) {
     final old = before.toMap();
     return {
       for (final e in toMap().entries)
-        if (old[e.key] != e.value) e.key: (from: old[e.key]!, to: e.value),
+        if (!_same(old[e.key], e.value))
+          e.key: (from: old[e.key]!, to: e.value),
     };
   }
+
+  // Two lists with the same days are the same (== compares lists by who
+  // they are, not by what is in them).
+  static bool _same(Object? a, Object? b) =>
+      a is List && b is List ? listEquals(a, b) : a == b;
 
   LeagueSettings copyWith({
     bool? teamRegistrationOpen,
@@ -91,19 +157,34 @@ class LeagueSettings {
     String? season,
     int? fee,
     String? momoNumber,
-  }) =>
-      LeagueSettings(
-        teamRegistrationOpen: teamRegistrationOpen ?? this.teamRegistrationOpen,
-        playerRegistrationOpen:
-            playerRegistrationOpen ?? this.playerRegistrationOpen,
-        maxSquadSize: maxSquadSize ?? this.maxSquadSize,
-        matchdaySquad: matchdaySquad ?? this.matchdaySquad,
-        matchdaySubs: matchdaySubs ?? this.matchdaySubs,
-        minPlayers: minPlayers ?? this.minPlayers,
-        season: season ?? this.season,
-        fee: fee ?? this.fee,
-        momoNumber: momoNumber ?? this.momoNumber,
-      );
+    String? contactPhone,
+    String? contactWhatsApp,
+    String? contactEmail,
+    String? officePlace,
+    String? officeDirections,
+    List<int>? officeDays,
+    int? officeOpens,
+    int? officeCloses,
+  }) => LeagueSettings(
+    teamRegistrationOpen: teamRegistrationOpen ?? this.teamRegistrationOpen,
+    playerRegistrationOpen:
+        playerRegistrationOpen ?? this.playerRegistrationOpen,
+    maxSquadSize: maxSquadSize ?? this.maxSquadSize,
+    matchdaySquad: matchdaySquad ?? this.matchdaySquad,
+    matchdaySubs: matchdaySubs ?? this.matchdaySubs,
+    minPlayers: minPlayers ?? this.minPlayers,
+    season: season ?? this.season,
+    fee: fee ?? this.fee,
+    momoNumber: momoNumber ?? this.momoNumber,
+    contactPhone: contactPhone ?? this.contactPhone,
+    contactWhatsApp: contactWhatsApp ?? this.contactWhatsApp,
+    contactEmail: contactEmail ?? this.contactEmail,
+    officePlace: officePlace ?? this.officePlace,
+    officeDirections: officeDirections ?? this.officeDirections,
+    officeDays: officeDays ?? this.officeDays,
+    officeOpens: officeOpens ?? this.officeOpens,
+    officeCloses: officeCloses ?? this.officeCloses,
+  );
 
   factory LeagueSettings.fromMap(Map<String, dynamic>? data) {
     const d = LeagueSettings();
@@ -121,14 +202,32 @@ class LeagueSettings {
       season: data?['season'] as String? ?? d.season,
       fee: number('fee', d.fee),
       momoNumber: data?['momoNumber'] as String? ?? d.momoNumber,
+      contactPhone: data?['contactPhone'] as String? ?? '',
+      contactWhatsApp: data?['contactWhatsApp'] as String? ?? '',
+      contactEmail: data?['contactEmail'] as String? ?? '',
+      officePlace: data?['officePlace'] as String? ?? '',
+      officeDirections: data?['officeDirections'] as String? ?? '',
+      officeDays: [
+        for (final day in data?['officeDays'] as List<dynamic>? ?? const [])
+          if (day is num) day.toInt(),
+      ]..sort(),
+      officeOpens: number('officeOpens', d.officeOpens),
+      officeCloses: number('officeCloses', d.officeCloses),
     );
   }
 }
 
 /// "Open" / "Closed", "30", "GH₵ 1,000": a value as people read it.
 String settingText(String field, Object value) => switch (value) {
-      bool open => open ? 'open' : 'closed',
-      int n when field == 'fee' => cedis(n),
-      String s when field == 'season' => Season.label(s),
-      _ => value.toString(),
-    };
+  bool open => open ? 'open' : 'closed',
+  List<dynamic> days =>
+    days.isEmpty
+        ? 'not set'
+        : daysText([for (final d in days) (d as num).toInt()]),
+  int minutes when field == 'officeOpens' || field == 'officeCloses' =>
+    clockText(minutes),
+  String s when s.isEmpty => 'not set',
+  int n when field == 'fee' => cedis(n),
+  String s when field == 'season' => Season.label(s),
+  _ => value.toString(),
+};

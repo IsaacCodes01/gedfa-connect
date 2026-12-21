@@ -1115,6 +1115,35 @@ describe('League settings', () => {
     await assertFails(saveLeague(dbAs('admin1'), { playerRegistrationOpen: true }, 'admin1'));
   });
 
+  // MS-d Help & contact
+  const contacts = {
+    contactPhone: '024 123 4567', contactWhatsApp: '+233 24 123 4567',
+    contactEmail: 'office@gedfa.org', officePlace: 'FA office, Apam',
+    officeDirections: 'Near the district assembly',
+    officeDays: [1, 2, 3, 4, 5], officeOpens: 480, officeCloses: 1020,
+  };
+
+  it('the chairman fills in the contact details, and can clear them', async () => {
+    await assertSucceeds(saveLeague(dbAs('chair'), contacts, 'chair'));
+    await assertSucceeds(saveLeague(dbAs('chair'),
+      { contactPhone: '', contactEmail: '', officeDays: [] }, 'chair'));
+  });
+
+  it('other FA officials and teams cannot change the contact details', async () => {
+    await assertFails(saveLeague(dbAs('fa1'), { contactPhone: '024 123 4567' }, 'fa1'));
+    await assertFails(saveLeague(dbAs('fa1'), { officeDays: [1, 2] }, 'fa1'));
+    await assertFails(saveLeague(dbAs('admin1'), { contactEmail: 'x@y.com' }, 'admin1'));
+  });
+
+  it('contact details must look right', async () => {
+    await assertFails(saveLeague(dbAs('chair'), { contactPhone: 'call me' }, 'chair'));
+    await assertFails(saveLeague(dbAs('chair'), { contactWhatsApp: '123' }, 'chair'));
+    await assertFails(saveLeague(dbAs('chair'), { contactEmail: 'not-an-email' }, 'chair'));
+    await assertFails(saveLeague(dbAs('chair'), { officeDays: [0, 8] }, 'chair'));
+    await assertFails(saveLeague(dbAs('chair'), { officeOpens: 1500 }, 'chair'));
+    await assertFails(saveLeague(dbAs('chair'), { officePlace: 'x'.repeat(81) }, 'chair'));
+  });
+
   it('the history: the FA writes its own lines, nobody edits them', async () => {
     const entry = (by) => ({ by, byName: 'Kofi', at: serverTimestamp(), changes: { fee: { from: 1000, to: 1200 } } });
     await assertSucceeds(setDoc(doc(dbAs('fa1'), `${D}/settingsLog/h1`), entry('fa1')));

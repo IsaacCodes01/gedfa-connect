@@ -585,12 +585,36 @@ service cloud.firestore {
         return !(field in data) || data[field] is bool;
       }
 
+      // MS-d Help & contact: the FA's contact details ('' = not added yet)
+      function isValidContacts(data) {
+        return (!('contactPhone' in data)
+              || (data.contactPhone is string
+                && data.contactPhone.matches('^([+]?[0-9 ]{9,16})?$')))
+          && (!('contactWhatsApp' in data)
+              || (data.contactWhatsApp is string
+                && data.contactWhatsApp.matches('^([+]?[0-9 ]{9,16})?$')))
+          && (!('contactEmail' in data)
+              || (isText(data.contactEmail, 0, 100)
+                && data.contactEmail.matches('^([^@ ]+@[^@ ]+[.][^@ ]+)?$')))
+          && (!('officePlace' in data) || isText(data.officePlace, 0, 80))
+          && (!('officeDirections' in data)
+              || isText(data.officeDirections, 0, 120))
+          && (!('officeDays' in data)
+              || (data.officeDays is list && data.officeDays.size() <= 7
+                && data.officeDays.toSet().hasOnly([1, 2, 3, 4, 5, 6, 7])))
+          && isOptionalInt(data, 'officeOpens', 0, 1439)
+          && isOptionalInt(data, 'officeCloses', 0, 1439);
+      }
+
       function isValidLeagueSettings(data) {
         return data.keys().hasOnly([
             'teamRegistrationOpen', 'playerRegistrationOpen',
             'maxSquadSize', 'matchdaySquad', 'matchdaySubs', 'minPlayers',
-            'season', 'fee', 'momoNumber', 'updatedBy', 'updatedAt'
+            'season', 'fee', 'momoNumber', 'updatedBy', 'updatedAt',
+            'contactPhone', 'contactWhatsApp', 'contactEmail', 'officePlace',
+            'officeDirections', 'officeDays', 'officeOpens', 'officeCloses'
           ])
+          && isValidContacts(data)
           && isOptionalBool(data, 'teamRegistrationOpen')
           && isOptionalBool(data, 'playerRegistrationOpen')
           && isOptionalInt(data, 'maxSquadSize', 11, 40)
@@ -604,9 +628,12 @@ service cloud.firestore {
           && data.updatedAt == request.time;
       }
 
-      // Season, fee and MoMo number: the chairman only
+      // Season, fee, MoMo number and the contact details (MS-d): the
+      // chairman only
       function touchesChairmanFields() {
-        let fields = ['season', 'fee', 'momoNumber'];
+        let fields = ['season', 'fee', 'momoNumber', 'contactPhone',
+          'contactWhatsApp', 'contactEmail', 'officePlace', 'officeDirections',
+          'officeDays', 'officeOpens', 'officeCloses'];
         return resource == null
           ? request.resource.data.keys().hasAny(fields)
           : request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);

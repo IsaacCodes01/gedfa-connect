@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.59, matches the rules after step 3.6c (M1, M2, Refresh (light), SO-a to SO-c, MS-a to MS-c changed no Firestore data, 21 Dec 2026)
+**Status:** v2.60, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026)
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -565,6 +565,13 @@ A single document, edited in FA › More › League settings. Missing fields use
 | `season`                 | string  | `2026-27`      | **chairman**      | A new season starts a new fee for every team |
 | `fee`                    | number  | 1000           | **chairman**      | GH₵ per team per season; the rules cap payments at it |
 | `momoNumber`             | string  | `0244-***-***` | **chairman**      | Shown on the Payment step |
+| `contactPhone`           | string  | `''`           | **chairman**      | MS-d Help & contact: the FA office's phone; `''` = "Not added yet". Rules: empty or `+`, digits and spaces, 9–16 |
+| `contactWhatsApp`        | string  | `''`           | **chairman**      | Same check; Help opens `wa.me/233…` |
+| `contactEmail`           | string  | `''`           | **chairman**      | Empty or an email (≤ 100); Email and Report a problem (with the app version) |
+| `officePlace`            | string  | `''`           | **chairman**      | ≤ 80, "FA office, Apam"; Help's Map pill searches it on Google Maps |
+| `officeDirections`       | string  | `''`           | **chairman**      | ≤ 120, "Near the district assembly" |
+| `officeDays`             | list    | `[]`           | **chairman**      | 1 = Monday … 7 = Sunday; empty = hours not added yet |
+| `officeOpens`, `officeCloses` | number | 480, 1020 (0–1439) | **chairman** | Minutes after midnight (8 am, 5 pm); Help shows "Open now" / "Closed now" by the phone's time |
 | `updatedBy`, `updatedAt` |         |                |                   | |
 
 - Readable by any signed-in user. Registration is switched **by hand** (no closing date). Tie-breakers: as the Premier League (Phase 4).
@@ -1019,6 +1026,7 @@ Still open:
 | 17 Oct 2026 | v1.2: competitions.`categories` (`division`, `juvenile`; one or both) on `teamRequests` and `teams`; one registration per club. Players gain `category`; juvenile age group derived from date of birth. Juvenile questions added for GEDFA.                                                                          |
 | 18 Oct 2026 | v1.3: players gain`playerCode` (player ID `GE26-0042`, set at FA approval, never changes) and `searchKeys` (name search). New `settings/playerCounter`. Photo change also needs re-approval. Squad size 30 per competition; jersey 1–99 confirmed.                                                                      |
 | 18 Oct 2026 | Positions: 23 (added CB, LFB, RFB, LM, RM, LWF, RWF); position → group table updated to match `position.dart` and the rules. |
+| 21 Dec 2026 | v2.60 (MS-d Help & contact): `settings/league` gains `contactPhone`, `contactWhatsApp`, `contactEmail`, `officePlace`, `officeDirections`, `officeDays`, `officeOpens`, `officeCloses`, all **chairman only** (rules `isValidContacts`, `touchesChairmanFields`), shown on everyone's Help & contact page; GEDFA gives the real details later. 466 rules tests. |
 | 21 Dec 2026 | v2.59 (MS-c the FA's More pages): no data or rules change. Isaac's decision for MS-d: the FA's contact details (phone, WhatsApp, email, office, hours) will be fields on `settings/league`, changed by the chairman; GEDFA gives the real ones later. |
 | 21 Dec 2026 | v2.58 (MS-b Team profile, Season fee; PB1 on About): no data or rules change. Copy puts the MoMo number from League settings on the phone's clipboard. |
 | 21 Dec 2026 | v2.57 (MS-a My profile, Settings, About, Coming soon; referee More tiles): no data or rules change. The version shown is now "1.0.0 (build)" from pubspec. |

@@ -277,7 +277,8 @@ void main() {
         expect(find.text('31'), findsOneWidget);
         expect(find.text('Save changes'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Edit').first, 200);
-        expect(find.text('Only the chairman can change these'), findsOneWidget);
+        // Season and fee, and Help & contact (MS-d)
+        expect(find.text('Only the chairman can change these'), findsWidgets);
         await tester.scrollUntilVisible(
           find.text('Matchday squad: 16 → 18'),
           200,
@@ -312,7 +313,7 @@ void main() {
     await _pump(tester, const LeagueSettingsScreen(), chairman: false);
     await tester.scrollUntilVisible(find.text('MoMo number'), 200);
     expect(find.text('Edit'), findsNothing);
-    expect(find.byIcon(Icons.lock_outline_rounded), findsNWidgets(3));
+    expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
   });
 
   testWidgets('nothing yet: empty Announcements and Screening', (tester) async {

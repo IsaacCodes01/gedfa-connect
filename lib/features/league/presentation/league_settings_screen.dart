@@ -7,6 +7,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
+import 'package:gedfa_connect/core/utils/phone.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
@@ -16,6 +17,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
+import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 
@@ -75,6 +77,135 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
       ),
     );
     if (value != null && mounted) setState(() => apply(value));
+  }
+
+  /// MS-d: a phone or WhatsApp number may be empty (not added yet) or a
+  /// Ghana number. Must match the rules.
+  static String? _checkPhone(String v) {
+    final s = v.trim();
+    if (s.isEmpty) return null;
+    return RegExp(r'^\+?[0-9 ]{9,16}$').hasMatch(s) &&
+            normalizeGhanaPhone(s) != null
+        ? null
+        : 'Write a Ghana number, like 024 123 4567';
+  }
+
+  static String? _checkEmail(String v) {
+    final s = v.trim();
+    if (s.isEmpty) return null;
+    return s.length <= 100 && RegExp(r'^[^@ ]+@[^@ ]+\.[^@ ]+$').hasMatch(s)
+        ? null
+        : 'Write an email like office@gedfa.org';
+  }
+
+  /// The office days and hours (chairman only).
+  Future<void> _editHours(LeagueSettings s) async {
+    final picked = await showDialog<(List<int>, int, int)>(
+      context: context,
+      builder: (_) => _HoursDialog(
+        days: s.officeDays,
+        opens: s.officeOpens,
+        closes: s.officeCloses,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(
+      () => _draft = s.copyWith(
+        officeDays: picked.$1,
+        officeOpens: picked.$2,
+        officeCloses: picked.$3,
+      ),
+    );
+  }
+
+  /// "Help & contact": what everyone sees on the Help page (MS-d).
+  Widget _contactCard(LeagueSettings s, bool isChairman) {
+    _ValueRow text({
+      required IconData icon,
+      required Color color,
+      required String label,
+      required String value,
+      required String? Function(String) validate,
+      required LeagueSettings Function(String) apply,
+      TextInputType keyboard = TextInputType.text,
+      String? hint,
+    }) => _ValueRow(
+      icon: icon,
+      color: color,
+      label: label,
+      value: value,
+      canEdit: isChairman,
+      onEdit: () => _editText(
+        title: label,
+        initial: value,
+        validate: validate,
+        keyboard: keyboard,
+        hint: hint,
+        apply: (v) => _draft = apply(v.trim()),
+      ),
+    );
+
+    return SoftCard(
+      header: const _ChairmanBand(),
+      children: [
+        text(
+          icon: Icons.call_rounded,
+          color: AppColors.greenInk,
+          label: 'Office phone',
+          value: s.contactPhone,
+          keyboard: TextInputType.phone,
+          hint: 'e.g. 024 123 4567 (empty: not added)',
+          validate: _checkPhone,
+          apply: (v) => s.copyWith(contactPhone: v),
+        ),
+        text(
+          icon: Icons.chat_rounded,
+          color: AppColors.approvedLine,
+          label: 'WhatsApp',
+          value: s.contactWhatsApp,
+          keyboard: TextInputType.phone,
+          hint: 'e.g. 024 123 4567 (empty: not added)',
+          validate: _checkPhone,
+          apply: (v) => s.copyWith(contactWhatsApp: v),
+        ),
+        text(
+          icon: Icons.mail_rounded,
+          color: AppColors.deepBlue,
+          label: 'Email',
+          value: s.contactEmail,
+          keyboard: TextInputType.emailAddress,
+          hint: 'e.g. office@gedfa.org (empty: not added)',
+          validate: _checkEmail,
+          apply: (v) => s.copyWith(contactEmail: v),
+        ),
+        text(
+          icon: Icons.location_on_rounded,
+          color: AppColors.tileOrange,
+          label: 'Office',
+          value: s.officePlace,
+          hint: 'e.g. FA office, Apam',
+          validate: (v) => v.trim().length > 80 ? 'At most 80 letters' : null,
+          apply: (v) => s.copyWith(officePlace: v),
+        ),
+        text(
+          icon: Icons.directions_rounded,
+          color: AppColors.tileSlate,
+          label: 'Directions',
+          value: s.officeDirections,
+          hint: 'e.g. Near the district assembly',
+          validate: (v) => v.trim().length > 120 ? 'At most 120 letters' : null,
+          apply: (v) => s.copyWith(officeDirections: v),
+        ),
+        _ValueRow(
+          icon: Icons.schedule_rounded,
+          color: AppColors.goldInk,
+          label: 'Office hours',
+          value: hoursText(s.officeDays, s.officeOpens, s.officeCloses) ?? '',
+          canEdit: isChairman,
+          onEdit: () => _editHours(s),
+        ),
+      ],
+    );
   }
 
   @override
@@ -263,6 +394,15 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                 'team. Change it only when the new season '
                                 'begins.',
                           ),
+                        const SizedBox(height: 18),
+                        const SectionTitle('Help & contact'),
+                        _contactCard(s, isChairman),
+                        const HintLine(
+                          icon: Icons.help_rounded,
+                          text:
+                              "Shown on everyone's Help & contact page. "
+                              'Empty ones say "Not added yet".',
+                        ),
                         const SizedBox(height: 18),
                         const SectionTitle('League table'),
                         const SoftCard(
@@ -534,11 +674,18 @@ class _ValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final empty = value.isEmpty;
     return ValueRow(
       icon: icon,
       color: color,
       label: label,
-      value: value,
+      value: empty ? 'Not added yet' : value,
+      valueStyle: empty
+          ? TextStyle(
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )
+          : null,
       trailing: canEdit
           ? PillButton(label: 'Edit', onPressed: onEdit)
           : Icon(
@@ -729,6 +876,185 @@ class _TextDialogState extends State<_TextDialog> {
             if (!_formKey.currentState!.validate()) return;
             Navigator.of(context).pop(_controller.text);
           },
+          style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
+          child: const Text('OK'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Office days (Mon … Sun pills) and opening and closing times. Pops
+/// (days, opens, closes), or null for Cancel.
+class _HoursDialog extends StatefulWidget {
+  const _HoursDialog({
+    required this.days,
+    required this.opens,
+    required this.closes,
+  });
+
+  final List<int> days;
+  final int opens;
+  final int closes;
+
+  @override
+  State<_HoursDialog> createState() => _HoursDialogState();
+}
+
+class _HoursDialogState extends State<_HoursDialog> {
+  late final _days = {...widget.days};
+  late int _opens = widget.opens;
+  late int _closes = widget.closes;
+
+  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _names = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  Future<void> _pick(bool opening) async {
+    final now = opening ? _opens : _closes;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: now ~/ 60, minute: now % 60),
+      helpText: opening ? 'Opens at' : 'Closes at',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      final minutes = picked.hour * 60 + picked.minute;
+      if (opening) {
+        _opens = minutes;
+      } else {
+        _closes = minutes;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final wrongTimes = _days.isNotEmpty && _closes <= _opens;
+
+    Widget time(String label, int minutes, bool opening) => Expanded(
+      child: OutlinedButton(
+        onPressed: () => _pick(opening),
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 11)),
+            Text(
+              clockText(minutes),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return AlertDialog(
+      title: const Text('Office hours'),
+      content: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Open on',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  Expanded(
+                    child: Center(
+                      child: Semantics(
+                        label: _names[d - 1],
+                        selected: _days.contains(d),
+                        button: true,
+                        excludeSemantics: true,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => setState(
+                            () => _days.contains(d)
+                                ? _days.remove(d)
+                                : _days.add(d),
+                          ),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _days.contains(d)
+                                  ? (dark
+                                        ? AppColors.ghanaGold
+                                        : AppColors.navy)
+                                  : null,
+                              border: Border.all(
+                                color: _days.contains(d)
+                                    ? Colors.transparent
+                                    : scheme.outline,
+                              ),
+                            ),
+                            child: Text(
+                              _letters[d - 1],
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: _days.contains(d)
+                                    ? (dark ? AppColors.navy : Colors.white)
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                time('Opens', _opens, true),
+                const SizedBox(width: 10),
+                time('Closes', _closes, false),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              wrongTimes
+                  ? 'Closing must be after opening.'
+                  : _days.isEmpty
+                  ? 'No days: the Help page says the hours are not added yet.'
+                  : hoursText(_days.toList(), _opens, _closes)!,
+              style: TextStyle(
+                fontSize: 12,
+                color: wrongTimes ? scheme.error : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: wrongTimes
+              ? null
+              : () => Navigator.of(
+                  context,
+                ).pop((_days.toList()..sort(), _opens, _closes)),
           style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
           child: const Text('OK'),
         ),

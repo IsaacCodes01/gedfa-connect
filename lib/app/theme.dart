@@ -153,6 +153,20 @@ class AppColors {
   static const darkTealBg = Color(0xFF123A45);
   static const darkTealInk = Color(0xFF7FD3E6);
 
+  // MS-d Help & contact: the soft tinted Call / WhatsApp / Email cards
+  static const callTint = Color(0xFFE3F4EA);
+  static const callLine = Color(0xFFBFE3CD);
+  static const chatTint = Color(0xFFDDF7E4);
+  static const chatLine = Color(0xFFB5EBC4);
+  static const mailTint = Color(0xFFFDECEE);
+  static const mailLine = Color(0xFFF5C6CC);
+  static const darkCallTint = Color(0xFF15372A);
+  static const darkCallLine = Color(0xFF235C44);
+  static const darkChatTint = Color(0xFF143A26);
+  static const darkChatLine = Color(0xFF1F6B40);
+  static const darkMailTint = Color(0xFF3A1A20);
+  static const darkMailLine = Color(0xFF6B2A35);
+
   // Headers: Match details (coming up / played or off) and a cup's page
   static const matchHeroBlue = [
     Color(0xFF2E7BD6),

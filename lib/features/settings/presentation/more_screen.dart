@@ -310,7 +310,7 @@ class _TeamTiles extends ConsumerWidget {
             color: AppColors.tileOrange,
             title: 'Help & contact',
             onTap: () => _openHelp(context),
-            child: const _SoonLine("Guides, the FA's phone and email"),
+            child: const Text("Guides, the FA's phone and email"),
           ),
         ),
       ],
@@ -420,7 +420,7 @@ class _RefereeTiles extends ConsumerWidget {
             color: AppColors.tileOrange,
             title: 'Help & contact',
             onTap: () => _openHelp(context),
-            child: const _SoonLine("Guides, the FA's phone and email"),
+            child: const Text("Guides, the FA's phone and email"),
           ),
         ),
         const SizedBox(height: 12),
@@ -705,13 +705,9 @@ class _RowView extends ConsumerWidget {
   }
 }
 
-void _openHelp(BuildContext context) => openComingSoon(
-  context,
-  title: 'Help & contact the FA',
-  icon: Icons.help_rounded,
-  color: AppColors.tileOrange,
-  message: "Guides and the FA's contact details are coming soon.",
-);
+/// MS-d: the Help & contact page (it was "Coming soon").
+void _openHelp(BuildContext context) =>
+    context.open(MorePaths.of(context).help);
 
 void _openRules(BuildContext context) => openComingSoon(
   context,
