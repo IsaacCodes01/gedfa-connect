@@ -241,6 +241,15 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] No payments yet: ✅ "0%" and the "No payments yet" card
 - [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 
+## 19. The FA's More pages (MS-c)
+
+- [ ] More › Announcements: ✅ navy card "N sent · last …" with pinned / important / % seen; each announcement has a coloured square for who it went to (Everyone blue, Referees orange…), "To … · 2 days ago", red Important and blue Pinned pills, "Seen by X of Y" with a green bar; important ones have a soft red edge; the blue **New announcement** button floats at the bottom
+- [ ] More › Season fees: ✅ navy card with the gold ring (% collected), "GH₵ … of …", gold "N payments to confirm" (only when some wait), paid / owing / left; pills All · Owing · Paid with counts filter the list; each team has a thin green bar and a green Paid or gold "N to confirm"; tapping opens the team's fee as before
+- [ ] More › People and roles: ✅ the card says "**N officials**" (FA admins + referees) with FA admins / referees / invited; pills filter; the hint changes; Chairman gold, FA official blue, Referee teal, Waiting gold, Expired red; Invite someone floats at the bottom
+- [ ] More › League settings: ✅ green "Open" / grey "Closed" under each switch; − / + buttons change the numbers and "Save changes" lights up; gold "Only the chairman can change these" band; the chairman sees **Edit** pills, others a lock; Recent changes as a timeline
+- [ ] More › Juvenile screening: ✅ violet card "N players from N teams" with U13 / U15 / U17; each day has the calendar block, venue, time and what to bring, age pills, "N waiting", ⋯ › Cancel this day; "Opens … at …" until the start, then **Start screening**; the form is one card with the age pills and **Save and announce** inside it
+- [ ] Dark mode and a laptop: ✅ readable, nothing cut off
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

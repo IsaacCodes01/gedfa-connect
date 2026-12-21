@@ -7,14 +7,14 @@ import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
-import 'package:gedfa_connect/core/widgets/count_tabs.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
-import 'package:gedfa_connect/features/payments/presentation/widgets/fee_progress.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 
 enum _Filter { all, owing, paid }
@@ -44,7 +44,8 @@ class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
     return Scaffold(
       appBar: GedfaAppBar(
         title: 'Season fees',
-        subtitle: '${Season.label(Season.current)} · '
+        subtitle:
+            '${Season.label(Season.current)} · '
             '${cedis(Season.fee)} per team',
         leading: widget.fromHome ? const BackToHomeButton() : null,
       ),
@@ -52,25 +53,26 @@ class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
         loading: () => const SkeletonList(message: 'Getting the fees…'),
         error: (error, _) => ErrorView(message: appErrorMessage(error)),
         data: (teams) {
-          final rows = [
-            for (final team in teams)
-              _Row(
-                team: team,
-                summary: FeeSummary(
-                  confirmed: totals[team.requestUid] ?? 0,
-                  fee: Season.fee,
-                ),
-                toConfirm: waiting
-                    .where((p) => p.requestUid == team.requestUid)
-                    .length,
-              ),
-          ]..sort((a, b) {
-              // To confirm first, then who owes the most, then A to Z
-              final c = b.toConfirm.compareTo(a.toConfirm);
-              if (c != 0) return c;
-              final d = b.summary.left.compareTo(a.summary.left);
-              return d != 0 ? d : a.team.name.compareTo(b.team.name);
-            });
+          final rows =
+              [
+                for (final team in teams)
+                  _Row(
+                    team: team,
+                    summary: FeeSummary(
+                      confirmed: totals[team.requestUid] ?? 0,
+                      fee: Season.fee,
+                    ),
+                    toConfirm: waiting
+                        .where((p) => p.requestUid == team.requestUid)
+                        .length,
+                  ),
+              ]..sort((a, b) {
+                // To confirm first, then who owes the most, then A to Z
+                final c = b.toConfirm.compareTo(a.toConfirm);
+                if (c != 0) return c;
+                final d = b.summary.left.compareTo(a.summary.left);
+                return d != 0 ? d : a.team.name.compareTo(b.team.name);
+              });
           final owing = rows.where((r) => !r.summary.isPaid).toList();
           final paid = rows.where((r) => r.summary.isPaid).toList();
           final shown = switch (_filter) {
@@ -78,8 +80,10 @@ class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
             _Filter.owing => owing,
             _Filter.paid => paid,
           };
-          final collected =
-              rows.fold<int>(0, (sum, r) => sum + r.summary.confirmed);
+          final collected = rows.fold<int>(
+            0,
+            (sum, r) => sum + r.summary.confirmed,
+          );
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -88,48 +92,44 @@ class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Totals(
-                      collected: collected,
-                      expected: rows.length * Season.fee,
-                      toConfirm: waiting.length,
+                    EnterUp(
+                      index: 0,
+                      child: _Totals(
+                        collected: collected,
+                        expected: rows.length * Season.fee,
+                        toConfirm: waiting.length,
+                        paid: paid.length,
+                        owing: owing.length,
+                      ),
                     ),
                     const SizedBox(height: 14),
-                    CountTabs<_Filter>(
-                      tabs: [
-                        CountTab(
-                          value: _Filter.all,
-                          label: 'All',
-                          count: rows.length,
-                        ),
-                        CountTab(
-                          value: _Filter.owing,
-                          label: 'Owing',
-                          count: owing.length,
-                          highlight: true,
-                        ),
-                        CountTab(
-                          value: _Filter.paid,
-                          label: 'Paid',
-                          count: paid.length,
-                        ),
+                    FilterPills<_Filter>(
+                      pills: [
+                        FilterPill(_Filter.all, 'All', rows.length),
+                        FilterPill(_Filter.owing, 'Owing', owing.length),
+                        FilterPill(_Filter.paid, 'Paid', paid.length),
                       ],
                       selected: _filter,
                       onChanged: (value) => setState(() => _filter = value),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     if (shown.isEmpty)
                       const EmptyView(
                         icon: Icons.payments_outlined,
                         title: 'No teams here',
-                        message: 'Approved teams appear here with their '
+                        message:
+                            'Approved teams appear here with their '
                             'season fee.',
                       )
                     else
-                      for (final row in shown)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _TeamFeeTile(row: row),
+                      EnterUp(
+                        index: 1,
+                        child: SoftCard(
+                          children: [
+                            for (final row in shown) _TeamFeeTile(row: row),
+                          ],
                         ),
+                      ),
                   ],
                 ),
               ),
@@ -153,85 +153,56 @@ class _Row {
   final int toConfirm;
 }
 
-/// "GH₵ 6,500 collected of 9,000 · 3 payments to confirm"
+/// The navy card: a ring with how much is collected, "GH₵ 3,000 of
+/// 5,000", a gold "2 payments to confirm" and paid / owing / left.
 class _Totals extends StatelessWidget {
   const _Totals({
     required this.collected,
     required this.expected,
     required this.toConfirm,
+    required this.paid,
+    required this.owing,
   });
 
   final int collected;
   final int expected;
   final int toConfirm;
+  final int paid;
+  final int owing;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outline),
+    final summary = FeeSummary(
+      confirmed: collected,
+      fee: expected == 0 ? 1 : expected,
+    );
+    return SummaryCard(
+      ring: SummaryRing(
+        progress: expected == 0 ? 0 : summary.progress,
+        word: 'collected',
+        semanticsLabel: 'Season fees collected',
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Collected (confirmed)',
-            style: textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text.rich(
-            TextSpan(
-              text: cedis(collected),
-              children: [
-                TextSpan(
-                  text: ' of ${cedis(expected).substring(4)}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            style: textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800, fontSize: 24),
-          ),
-          const SizedBox(height: 10),
-          FeeBar(
-            summary: FeeSummary(
-              confirmed: collected,
-              fee: expected == 0 ? 1 : expected,
-            ),
-          ),
-          if (toConfirm > 0) ...[
-            const SizedBox(height: 10),
-            Text(
+      label: '${Season.label(Season.current)} · confirmed',
+      big: cedis(collected),
+      small: 'of ${cedis(expected).substring(4)}',
+      pill: toConfirm == 0
+          ? null
+          : GoldPill(
               toConfirm == 1
                   ? '1 payment to confirm'
                   : '$toConfirm payments to confirm',
-              style: textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.error,
-              ),
             ),
-          ],
-        ],
-      ),
+      facts: [
+        ('$paid', 'paid'),
+        ('$owing', 'owing'),
+        (cedis((expected - collected).clamp(0, expected)), 'left'),
+      ],
     );
   }
 }
 
-/// One team: logo, name, "GH₵ 600 of 1,000", bar, and a gold
-/// "2 to confirm" or a green "Paid".
+/// One team: crest, name, a thin green bar, "GH₵ 600 paid · GH₵ 400 left"
+/// and a green "Paid" or a gold "1 to confirm" (otherwise a >).
 class _TeamFeeTile extends StatelessWidget {
   const _TeamFeeTile({required this.row});
 
@@ -239,100 +210,63 @@ class _TeamFeeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final greens = feeGreens(context);
     final team = row.team;
     final summary = row.summary;
-    final (String? chip, Color? bg, Color? ink) = row.toConfirm > 0
-        ? (
-            '${row.toConfirm} to confirm',
-            isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
-            isDark ? AppColors.darkPendingText : AppColors.pendingText,
-          )
-        : summary.isPaid
-            ? ('Paid', greens.bg, greens.ink)
-            : (null, null, null);
 
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: () => context.open(Routes.adminTeamFee(team.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              TeamLogo(
-                label: initialsFor(team.name),
-                color: team.logoColor,
-                url: team.logoUrl,
-                size: 44,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            team.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        if (chip != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: bg,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              chip.toUpperCase(),
-                              style: TextStyle(
-                                color: ink,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                      ],
+    return InkWell(
+      onTap: () => context.open(Routes.adminTeamFee(team.id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            TeamLogo(
+              label: initialsFor(team.name),
+              color: team.logoColor,
+              url: team.logoUrl,
+              size: 34,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    team.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 6),
-                    FeeBar(summary: summary, height: 6),
-                    const SizedBox(height: 4),
-                    Text(
-                      summary.isPaid
-                          ? '${cedis(summary.confirmed)} · fully paid'
-                          : '${cedis(summary.confirmed)} paid · '
+                  ),
+                  const SizedBox(height: 5),
+                  ThinBar(
+                    progress: summary.progress,
+                    color: AppColors.greenInk,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    summary.isPaid
+                        ? '${cedis(summary.confirmed)} · fully paid'
+                        : '${cedis(summary.confirmed)} paid · '
                               '${cedis(summary.left)} left',
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            if (row.toConfirm > 0)
+              TonePill('${row.toConfirm} to confirm', PillTone.gold)
+            else if (summary.isPaid)
+              const TonePill('Paid', PillTone.green)
+            else
+              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );

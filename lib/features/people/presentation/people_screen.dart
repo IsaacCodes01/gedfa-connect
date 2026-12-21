@@ -5,7 +5,6 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
-import 'package:gedfa_connect/core/widgets/count_tabs.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
@@ -13,8 +12,9 @@ import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/people/data/people_repository.dart';
 import 'package:gedfa_connect/features/people/domain/invite.dart';
 import 'package:gedfa_connect/features/people/domain/member.dart';
-import 'package:gedfa_connect/features/settings/presentation/more_screen.dart'
-    show PersonAvatar;
+import 'package:gedfa_connect/core/utils/initials.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 
 enum _Tab { fa, referees, invited }
 
@@ -49,63 +49,66 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         title: 'People and roles',
         subtitle: 'Gomoa East District FA',
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PageFab(
+        icon: Icons.person_add_alt_1_rounded,
+        label: 'Invite someone',
         onPressed: () => context.open(Routes.adminInvite),
-        icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Invite someone'),
       ),
       body: body,
     );
   }
 
   Widget _body(List<Member> members, List<Invite> invites) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final myUid = ref.watch(authStateProvider).value?.uid;
 
     final fa = members.where((m) => m.role == UserRole.faAdmin).toList();
     final referees = members.where((m) => m.role == UserRole.referee).toList();
 
     final hint = switch (_tab) {
-      _Tab.fa => 'FA admins approve teams and players. Only the chairman can '
-          'invite or remove FA officials.',
-      _Tab.referees => 'Referees will see their assigned matches and send '
-          'match reports (Phase 4).',
-      _Tab.invited => 'Invitations wait until the person signs up with that '
-          'email and accepts. Tap one to share it again or cancel it.',
+      _Tab.fa =>
+        'FA admins approve teams and players. Only the chairman can '
+            'invite or remove FA officials.',
+      _Tab.referees =>
+        'Referees will see their assigned matches and send '
+            'match reports (Phase 4).',
+      _Tab.invited =>
+        'Invitations wait until the person signs up with that '
+            'email and accepts. Tap one to share it again or cancel it.',
     };
 
     final rows = switch (_tab) {
       _Tab.fa => [
-          for (final m in fa)
-            _PersonRow(
-              name: m.name.isEmpty ? m.email : m.name,
-              isYou: m.uid == myUid,
-              subtitle: m.email,
-              chip: _RoleChip.forMember(m),
-              onTap: () => context.open(Routes.adminMember(m.uid)),
-            ),
-        ],
+        for (final m in fa)
+          _PersonRow(
+            name: m.name.isEmpty ? m.email : m.name,
+            isYou: m.uid == myUid,
+            subtitle: m.email,
+            chip: _roleChip(m),
+            onTap: () => context.open(Routes.adminMember(m.uid)),
+          ),
+      ],
       _Tab.referees => [
-          for (final m in referees)
-            _PersonRow(
-              name: m.name,
-              isYou: m.uid == myUid,
-              subtitle: m.email,
-              chip: _RoleChip.forMember(m),
-              onTap: () => context.open(Routes.adminMember(m.uid)),
-            ),
-        ],
+        for (final m in referees)
+          _PersonRow(
+            name: m.name,
+            isYou: m.uid == myUid,
+            subtitle: m.email,
+            chip: _roleChip(m),
+            onTap: () => context.open(Routes.adminMember(m.uid)),
+          ),
+      ],
       _Tab.invited => [
-          for (final i in invites)
-            _PersonRow(
-              name: i.name,
-              isYou: false,
-              subtitle: '${roleLabelFor(i.role)} · ${_inviteState(i)}',
-              chip: i.isExpired ? _RoleChip.expired() : _RoleChip.waiting(),
-              onTap: () => context.open(Routes.adminInviteReady(i.email)),
-            ),
-        ],
+        for (final i in invites)
+          _PersonRow(
+            name: i.name,
+            isYou: false,
+            subtitle: '${roleLabelFor(i.role)} · ${_inviteState(i)}',
+            chip: i.isExpired
+                ? const TonePill('Expired', PillTone.red)
+                : const TonePill('Waiting', PillTone.gold),
+            onTap: () => context.open(Routes.adminInviteReady(i.email)),
+          ),
+      ],
     };
 
     return ListView(
@@ -116,37 +119,38 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CountTabs<_Tab>(
-                tabs: [
-                  CountTab(value: _Tab.fa, label: 'FA admins', count: fa.length),
-                  CountTab(
-                    value: _Tab.referees,
-                    label: 'Referees',
-                    count: referees.length,
-                  ),
-                  CountTab(
-                    value: _Tab.invited,
-                    label: 'Invited',
-                    count: invites.length,
-                    highlight: true,
-                  ),
+              // "15 officials" (Isaac, 21 Dec 2026: officials, not
+              // "people on the app")
+              EnterUp(
+                index: 0,
+                child: SummaryCard(
+                  label: 'Gomoa East District FA',
+                  big: '${fa.length + referees.length}',
+                  small: fa.length + referees.length == 1
+                      ? 'official'
+                      : 'officials',
+                  facts: [
+                    ('${fa.length}', 'FA admins'),
+                    ('${referees.length}', 'referees'),
+                    ('${invites.length}', 'invited'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilterPills<_Tab>(
+                pills: [
+                  FilterPill(_Tab.fa, 'FA admins', fa.length),
+                  FilterPill(_Tab.referees, 'Referees', referees.length),
+                  FilterPill(_Tab.invited, 'Invited', invites.length),
                 ],
                 selected: _tab,
                 onChanged: (tab) => setState(() => _tab = tab),
               ),
+              HintLine(icon: Icons.info_outline_rounded, text: hint),
               const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  hint,
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(height: 8),
               if (rows.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 40),
+                  padding: const EdgeInsets.only(top: 24),
                   child: EmptyView(
                     icon: Icons.people_outline_rounded,
                     title: switch (_tab) {
@@ -158,7 +162,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   ),
                 )
               else
-                for (final row in rows) ...[row, const SizedBox(height: 8)],
+                EnterUp(index: 1, child: SoftCard(children: rows)),
             ],
           ),
         ),
@@ -173,6 +177,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 }
 
+/// One person: a gradient circle with initials, the name ("(you)"), the
+/// email and a role pill.
 class _PersonRow extends StatelessWidget {
   const _PersonRow({
     required this.name,
@@ -185,126 +191,99 @@ class _PersonRow extends StatelessWidget {
   final String name;
   final bool isYou;
   final String subtitle;
-  final _RoleChip chip;
+  final TonePill chip;
   final VoidCallback onTap;
 
+  static const _gradients = [
+    [AppColors.deepBlue, AppColors.navy],
+    [AppColors.tileTeal, AppColors.navy],
+    [AppColors.tileViolet, AppColors.navy],
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final colours = _gradients[name.hashCode.abs() % _gradients.length];
 
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              PersonAvatar(name: name, size: 42),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: name,
-                        children: [
-                          if (isYou)
-                            TextSpan(
-                              text: ' (you)',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colours,
                 ),
               ),
-              const SizedBox(width: 8),
-              chip,
-            ],
-          ),
+              child: Text(
+                initialsFor(name),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: name,
+                      children: [
+                        if (isYou)
+                          TextSpan(
+                            text: ' (you)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            chip,
+          ],
         ),
       ),
     );
   }
 }
 
-/// Small coloured label: Chairman (gold), FA official (blue),
-/// Referee (green), Waiting (yellow), Expired (red).
-class _RoleChip extends StatelessWidget {
-  const _RoleChip(this.label, this.kind);
-
-  factory _RoleChip.forMember(Member m) => _RoleChip(
-        m.roleLabel,
-        m.isChairman
-            ? _ChipKind.gold
-            : (m.role == UserRole.referee ? _ChipKind.green : _ChipKind.blue),
-      );
-  factory _RoleChip.waiting() => const _RoleChip('Waiting', _ChipKind.yellow);
-  factory _RoleChip.expired() => const _RoleChip('Expired', _ChipKind.red);
-
-  final String label;
-  final _ChipKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, ink) = switch (kind) {
-      _ChipKind.gold => (AppColors.ghanaGold, AppColors.onGold),
-      _ChipKind.blue => isDark
-          ? (AppColors.darkInfoBg, AppColors.darkInfoText)
-          : (AppColors.infoBg, AppColors.infoText),
-      _ChipKind.green => isDark
-          ? (AppColors.darkApprovedBg, AppColors.darkApprovedText)
-          : (AppColors.approvedBg, AppColors.approvedText),
-      _ChipKind.yellow => isDark
-          ? (AppColors.darkPendingBg, AppColors.darkPendingText)
-          : (AppColors.pendingBg, AppColors.pendingText),
-      _ChipKind.red => isDark
-          ? (AppColors.darkRejectedBg, AppColors.darkRejectedText)
-          : (AppColors.rejectedBg, AppColors.rejectedText),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          color: ink,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
-        ),
-      ),
-    );
-  }
-}
-
-enum _ChipKind { gold, blue, green, yellow, red }
+/// The role pill: Chairman (gold), FA official (blue), Referee (teal);
+/// invitations: Waiting (gold), Expired (red).
+TonePill _roleChip(Member m) => TonePill(
+  m.roleLabel,
+  m.isChairman
+      ? PillTone.gold
+      : (m.role == UserRole.referee ? PillTone.teal : PillTone.blue),
+);

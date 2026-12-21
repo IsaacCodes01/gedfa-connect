@@ -142,6 +142,17 @@ class AppColors {
   // MS-b: the MoMo badge on Season fee (MTN's yellow)
   static const momoYellow = Color(0xFFFFCB05);
 
+  // MS-c: the Juvenile screening summary card (violet) and the teal
+  // "Referee" tag on People and roles
+  static const violetDeep = Color(0xFF2A1A6B);
+  static const darkVioletDeep = Color(0xFF1A1045);
+  static const darkVioletMid = Color(0xFF4A2FA8);
+  static const violetGradient = [violetDeep, violetInk, tileViolet];
+  static const darkVioletGradient = [darkVioletDeep, violetDeep, darkVioletMid];
+  static const tealBg = Color(0xFFDCEFF3);
+  static const darkTealBg = Color(0xFF123A45);
+  static const darkTealInk = Color(0xFF7FD3E6);
+
   // Headers: Match details (coming up / played or off) and a cup's page
   static const matchHeroBlue = [
     Color(0xFF2E7BD6),

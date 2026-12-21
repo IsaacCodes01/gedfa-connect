@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -15,6 +16,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 
 /// Board L1: FA › More › League settings. Registration switches (any FA
@@ -103,41 +105,45 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SectionTitle('Registration'),
-                        TileGroup(
+                        SoftCard(
                           children: [
                             _Switch(
+                              icon: Icons.how_to_reg_rounded,
+                              color: AppColors.greenInk,
                               title: 'New teams can register',
                               on: s.teamRegistrationOpen,
-                              onText: 'Open: clubs can send a registration',
-                              offText:
-                                  'Closed: "Register your team" is hidden',
-                              onChanged: (v) => change(
-                                s.copyWith(teamRegistrationOpen: v),
-                              ),
+                              onText: 'Clubs can send a registration',
+                              offText: '"Register your team" is hidden',
+                              onChanged: (v) =>
+                                  change(s.copyWith(teamRegistrationOpen: v)),
                             ),
                             _Switch(
+                              icon: Icons.person_add_rounded,
+                              color: AppColors.deepBlue,
                               title: 'Teams can add players',
                               on: s.playerRegistrationOpen,
-                              onText: 'Open: teams can add new players',
-                              offText: 'Closed: "Add player" is hidden',
-                              onChanged: (v) => change(
-                                s.copyWith(playerRegistrationOpen: v),
-                              ),
+                              onText: 'Teams can add new players',
+                              offText: '"Add player" is hidden',
+                              onChanged: (v) =>
+                                  change(s.copyWith(playerRegistrationOpen: v)),
                             ),
                           ],
                         ),
-                        const _Hint(
-                          'When closed, the buttons are hidden and the '
-                          'security rules refuse new registrations. Players '
-                          'already sent can still be reviewed and corrected. '
-                          'Every official sees a note in the bell when '
-                          'registration opens or closes.',
+                        const HintLine(
+                          icon: Icons.notifications_rounded,
+                          text:
+                              'When closed, the buttons are hidden and the '
+                              'security rules refuse new registrations. '
+                              'Players already sent can still be reviewed. '
+                              'Every official sees a note in the bell.',
                         ),
                         const SizedBox(height: 18),
                         const SectionTitle('Squad numbers'),
-                        TileGroup(
+                        SoftCard(
                           children: [
                             _Stepper(
+                              icon: Icons.groups_rounded,
+                              color: AppColors.tileTeal,
                               title: 'Squad size',
                               subtitle: 'Most players per competition',
                               value: s.maxSquadSize,
@@ -147,6 +153,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                   change(s.copyWith(maxSquadSize: v)),
                             ),
                             _Stepper(
+                              icon: Icons.sports_soccer_rounded,
+                              color: AppColors.deepBlue,
                               title: 'Matchday squad',
                               subtitle: 'Starting 11 + substitutes',
                               value: s.matchdaySquad,
@@ -156,6 +164,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                   change(s.copyWith(matchdaySquad: v)),
                             ),
                             _Stepper(
+                              icon: Icons.swap_horiz_rounded,
+                              color: AppColors.tileOrange,
                               title: 'Substitutes allowed',
                               subtitle: 'Changes during a match',
                               value: s.matchdaySubs,
@@ -165,8 +175,10 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                   change(s.copyWith(matchdaySubs: v)),
                             ),
                             _Stepper(
+                              icon: Icons.rule_rounded,
+                              color: AppColors.tileSlate,
                               title: 'Fewest players to start',
-                              subtitle: 'The team sheet stays red until then',
+                              subtitle: 'The sheet stays red until then',
                               value: s.minPlayers,
                               min: 7,
                               max: 11,
@@ -177,9 +189,12 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                         ),
                         const SizedBox(height: 18),
                         const SectionTitle('Season and fee'),
-                        TileGroup(
+                        SoftCard(
+                          header: const _ChairmanBand(),
                           children: [
                             _ValueRow(
+                              icon: Icons.calendar_month_rounded,
+                              color: AppColors.goldInk,
                               label: 'Season',
                               value: Season.label(s.season),
                               canEdit: isChairman,
@@ -187,8 +202,10 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                 title: 'Season',
                                 initial: Season.label(s.season),
                                 hint: 'e.g. 2027/28',
-                                validate: (v) => RegExp(r'^20\d{2}/\d{2}$')
-                                        .hasMatch(v.trim())
+                                validate: (v) =>
+                                    RegExp(
+                                      r'^20\d{2}/\d{2}$',
+                                    ).hasMatch(v.trim())
                                     ? null
                                     : 'Write it like 2027/28',
                                 apply: (v) => _draft = s.copyWith(
@@ -197,6 +214,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                               ),
                             ),
                             _ValueRow(
+                              icon: Icons.payments_rounded,
+                              color: AppColors.greenInk,
                               label: 'Affiliation fee',
                               value: cedis(s.fee),
                               canEdit: isChairman,
@@ -210,11 +229,14 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                       ? 'Enter an amount in cedis'
                                       : null;
                                 },
-                                apply: (v) => _draft =
-                                    s.copyWith(fee: int.parse(v.trim())),
+                                apply: (v) => _draft = s.copyWith(
+                                  fee: int.parse(v.trim()),
+                                ),
                               ),
                             ),
                             _ValueRow(
+                              icon: Icons.smartphone_rounded,
+                              color: AppColors.tileOrange,
                               label: 'MoMo number',
                               value: s.momoNumber,
                               canEdit: isChairman,
@@ -225,37 +247,33 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                 hint: 'e.g. 024 123 4567',
                                 validate: (v) =>
                                     v.trim().length < 4 || v.trim().length > 20
-                                        ? 'Enter the MoMo number'
-                                        : null,
+                                    ? 'Enter the MoMo number'
+                                    : null,
                                 apply: (v) =>
                                     _draft = s.copyWith(momoNumber: v.trim()),
                               ),
                             ),
                           ],
                         ),
-                        if (!isChairman)
-                          const _Hint(
-                            'Only the chairman can change the season, the '
-                            'fee and the MoMo number.',
-                          )
-                        else
-                          const _Hint(
-                            'A new season starts a new fee for every team. '
-                            'Change it only when the new season begins.',
+                        if (isChairman)
+                          const HintLine(
+                            icon: Icons.info_outline_rounded,
+                            text:
+                                'A new season starts a new fee for every '
+                                'team. Change it only when the new season '
+                                'begins.',
                           ),
                         const SizedBox(height: 18),
                         const SectionTitle('League table'),
-                        const TileGroup(
+                        const SoftCard(
                           children: [
-                            ListTile(
-                              title: Text(
-                                'Tie-breakers: as the Premier League',
-                                style: TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                'Points, then goal difference, goals scored, '
-                                'head-to-head. Used in Phase 4.',
-                              ),
+                            ValueRow(
+                              icon: Icons.leaderboard_rounded,
+                              color: AppColors.tileViolet,
+                              title: 'Tie-breakers: as the Premier League',
+                              subtitle:
+                                  'Points, then goal difference, goals '
+                                  'scored, head-to-head',
                             ),
                           ],
                         ),
@@ -265,14 +283,15 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                         if (kDebugMode) ...[
                           const SizedBox(height: 18),
                           const SectionTitle('Team sheets (debug only)'),
-                          const TileGroup(children: [_SquadListsTile()]),
-                          const _Hint(
-                            'Each team has a list of its approved players for '
-                            'every competition and age group. Team sheets are '
-                            'checked against it. Approvals keep it up to date; '
-                            'Repair adds players approved before the lists '
-                            'existed. It is safe to run again. Hidden in the '
-                            'release app.',
+                          const SoftCard(children: [_SquadListsTile()]),
+                          const HintLine(
+                            icon: Icons.bug_report_outlined,
+                            text:
+                                'Each team has a list of its approved '
+                                'players for every competition and age group. '
+                                'Repair adds players approved before the lists '
+                                'existed. Safe to run again. Hidden in the '
+                                'release app.',
                           ),
                         ],
                         const SizedBox(height: 18),
@@ -288,8 +307,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                 right: 0,
                 bottom: 0,
                 child: _SaveBar(
-                  dirty: _draft != null &&
-                      _draft!.changesFrom(saved).isNotEmpty,
+                  dirty:
+                      _draft != null && _draft!.changesFrom(saved).isNotEmpty,
                   busy: _busy,
                   onSave: () => _save(saved),
                 ),
@@ -327,7 +346,7 @@ class _SquadListsTileState extends ConsumerState<_SquadListsTile> {
         fixed == 0
             ? 'Squad lists and player photos are up to date.'
             : 'Squad lists and photos repaired: $fixed '
-                '${fixed == 1 ? 'player' : 'players'} fixed.',
+                  '${fixed == 1 ? 'player' : 'players'} fixed.',
       );
     } catch (error) {
       if (mounted) AppToast.error(context, appErrorMessage(error));
@@ -338,26 +357,21 @@ class _SquadListsTileState extends ConsumerState<_SquadListsTile> {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      title: const Text(
-        'Squad lists',
-        style: TextStyle(fontWeight: FontWeight.w600),
-      ),
-      subtitle: const Text(
-        'Approved players, for team sheets and the face check',
-      ),
-      trailing: _busy
-          ? const SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
-          : TextButton(onPressed: _repair, child: const Text('Repair')),
+    return ValueRow(
+      icon: Icons.build_rounded,
+      color: AppColors.tileSlate,
+      title: 'Squad lists',
+      subtitle: 'Approved players, for team sheets and the face check',
+      trailing: PillButton(label: 'Repair', busy: _busy, onPressed: _repair),
     );
   }
 }
 
+/// "New teams can register  ● Open  [switch]"
 class _Switch extends StatelessWidget {
   const _Switch({
+    required this.icon,
+    required this.color,
     required this.title,
     required this.on,
     required this.onText,
@@ -365,6 +379,8 @@ class _Switch extends StatelessWidget {
     required this.onChanged,
   });
 
+  final IconData icon;
+  final Color color;
   final String title;
   final bool on;
   final String onText;
@@ -373,18 +389,39 @@ class _Switch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
-      value: on,
-      onChanged: onChanged,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(on ? onText : offText),
+    return MergeSemantics(
+      child: ValueRow(
+        icon: icon,
+        color: color,
+        title: title,
+        below: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            on
+                ? const TonePill('Open', PillTone.green, dot: true)
+                : const TonePill('Closed', PillTone.grey),
+            const SizedBox(height: 2),
+            Text(
+              on ? onText : offText,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        trailing: Switch(value: on, onChanged: onChanged),
+        onTap: () => onChanged(!on),
+      ),
     );
   }
 }
 
-/// "Squad size   [−] 30 [+]"
+/// "Squad size   (−) 30 (+)"
 class _Stepper extends StatelessWidget {
   const _Stepper({
+    required this.icon,
+    required this.color,
     required this.title,
     required this.subtitle,
     required this.value,
@@ -393,6 +430,8 @@ class _Stepper extends StatelessWidget {
     required this.onChanged,
   });
 
+  final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
   final int value;
@@ -402,49 +441,37 @@ class _Stepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    Widget button(IconData icon, String tip, int? next) => IconButton.outlined(
-          tooltip: tip,
-          onPressed: next == null ? null : () => onChanged(next),
-          icon: Icon(icon),
-          style: IconButton.styleFrom(
-            side: BorderSide(color: scheme.outline, width: 1.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+    Widget button(IconData icon, String tip, int? next) => IconButton(
+      tooltip: tip,
+      onPressed: next == null ? null : () => onChanged(next),
+      icon: Icon(icon, size: 18),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(30, 30),
+        minimumSize: const Size(30, 30),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        backgroundColor: dark ? AppColors.darkNavPill : AppColors.navPill,
+        foregroundColor: dark ? AppColors.darkLink : AppColors.deepBlue,
+      ),
+    );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-      child: Row(
+    return ValueRow(
+      icon: icon,
+      color: color,
+      title: title,
+      subtitle: subtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
-                ),
-                Text(
-                  subtitle,
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
           button(Icons.remove_rounded, 'Fewer', value > min ? value - 1 : null),
           SizedBox(
-            width: 40,
+            width: 30,
             child: Text(
               '$value',
               textAlign: TextAlign.center,
-              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
           ),
           button(Icons.add_rounded, 'More', value < max ? value + 1 : null),
@@ -454,15 +481,52 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-/// "Affiliation fee   GH₵ 1,000  ✎" (a lock when not the chairman).
+/// "Only the chairman can change these" across the top of Season and fee.
+class _ChairmanBand extends StatelessWidget {
+  const _ChairmanBand();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? AppColors.darkPendingText : AppColors.pendingText;
+    return ColoredBox(
+      color: dark ? AppColors.darkPendingBg : AppColors.goldBg,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          children: [
+            Icon(Icons.lock_rounded, size: 16, color: ink),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Only the chairman can change these',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Affiliation fee / GH₵ 1,000   [Edit]" (a lock when not the chairman).
 class _ValueRow extends StatelessWidget {
   const _ValueRow({
+    required this.icon,
+    required this.color,
     required this.label,
     required this.value,
     required this.canEdit,
     required this.onEdit,
   });
 
+  final IconData icon;
+  final Color color;
   final String label;
   final String value;
   final bool canEdit;
@@ -470,57 +534,29 @@ class _ValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      onTap: canEdit ? onEdit : null,
-      title: Text(label, style: TextStyle(color: scheme.onSurfaceVariant)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-          const SizedBox(width: 8),
-          Icon(
-            canEdit ? Icons.edit_outlined : Icons.lock_outline_rounded,
-            size: 18,
-            color: canEdit ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              height: 1.45,
+    return ValueRow(
+      icon: icon,
+      color: color,
+      label: label,
+      value: value,
+      trailing: canEdit
+          ? PillButton(label: 'Edit', onPressed: onEdit)
+          : Icon(
+              Icons.lock_outline_rounded,
+              size: 18,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-      ),
     );
   }
 }
 
-/// The last changes: who, when, what. So nobody can quietly open
-/// registration for a friend.
+/// The last changes as a small timeline: what, then who and when. So
+/// nobody can quietly open registration for a friend.
 class _History extends ConsumerWidget {
   const _History();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final history = ref.watch(settingsHistoryProvider).value ?? const [];
 
@@ -529,33 +565,60 @@ class _History extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Text(
           'No changes yet.',
-          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
       );
     }
-    return TileGroup(
+    return SoftCard(
       children: [
-        for (final entry in history)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  [
-                    entry.byName,
-                    if (entry.at case final at?) formatDateTime(at),
-                  ].join(' · '),
-                  style: textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+          child: Column(
+            children: [
+              for (final entry in history)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(top: 5),
+                        decoration: const BoxDecoration(
+                          color: AppColors.deepBlue,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final line in entry.changes)
+                              Text(
+                                line,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            Text(
+                              [
+                                entry.byName,
+                                if (entry.at case final at?) formatDateTime(at),
+                              ].join(' · '),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                for (final line in entry.changes)
-                  Text(line, style: textTheme.bodyMedium),
-              ],
-            ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -583,13 +646,17 @@ class _SaveBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: FilledButton(
                 onPressed: dirty && !busy ? onSave : null,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  shape: const StadiumBorder(),
+                ),
                 child: busy
                     ? const SizedBox(
                         width: 22,
