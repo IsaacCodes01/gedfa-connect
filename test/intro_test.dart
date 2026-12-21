@@ -61,6 +61,14 @@ void main() {
     }
   });
 
+  test('S9 P1: each screen has its photo, and it is in the app', () {
+    expect(introPages.map((p) => p.photo), [
+      'assets/images/winners.jpg',
+      'assets/images/referees.jpg',
+      'assets/images/presenting.jpg',
+    ]);
+  });
+
   Widget app(VoidCallback onDone, {bool dark = false}) => MaterialApp(
     theme: dark ? AppTheme.dark() : AppTheme.light(),
     home: IntroView(onDone: onDone),
@@ -101,6 +109,29 @@ void main() {
 
     await tester.tap(find.text('Skip'));
     expect(done, 1);
+  });
+
+  testWidgets('S9 P1: the photo fills the top, the icon sits on it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(() {}));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < introPages.length; i++) {
+      final photo = find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is ResizeImage &&
+            ((w.image as ResizeImage).imageProvider as AssetImage).assetName ==
+                introPages[i].photo,
+      );
+      expect(photo, findsOneWidget);
+      expect(tester.widget<Image>(photo).fit, BoxFit.cover);
+      expect(find.byIcon(introPages[i].icon), findsWidgets);
+      if (i < introPages.length - 1) {
+        await tester.tap(find.byTooltip('Next'));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   // Small phone, normal phone, laptop; light and dark: nothing overflows.

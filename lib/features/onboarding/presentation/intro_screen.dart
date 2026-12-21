@@ -188,10 +188,7 @@ class _IntroPageView extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(top: topPadding),
-              child: _Picture(page: page, active: active),
-            ),
+            child: _Picture(page: page, active: active, topPadding: topPadding),
           ),
           Container(
             width: double.infinity,
@@ -247,14 +244,24 @@ class _IntroPageView extends StatelessWidget {
   }
 }
 
-/// The top half: a faint pitch, the big white circle with the page's icon
-/// and three little cards. They float in (scale + fade) when the page
-/// becomes the current one; not when the phone asks for less motion.
+/// The top half (S9 P1, Isaac 21 Dec 2026): the page's photo edge to
+/// edge, fading into navy at the top (Skip stays readable) and at the
+/// bottom, a small white circle with the page's icon, and three little
+/// cards. The photo zooms out gently and the cards float in (scale + fade)
+/// when the page becomes the current one; not when the phone asks for
+/// less motion.
 class _Picture extends StatelessWidget {
-  const _Picture({required this.page, required this.active});
+  const _Picture({
+    required this.page,
+    required this.active,
+    required this.topPadding,
+  });
 
   final IntroPage page;
   final bool active;
+
+  /// The phone's status bar: the photo goes under it, the cards don't.
+  final double topPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -276,70 +283,105 @@ class _Picture extends StatelessWidget {
       ),
     );
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        final h = box.maxHeight;
-        // Small phones: the circle shrinks so it never covers the cards.
-        final orb = math.min(150.0, h * 0.5);
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(26, 40, 26, 10),
-                child: CustomPaint(painter: _PitchPainter()),
-              ),
+    final photo = Image.asset(
+      page.photo,
+      fit: BoxFit.cover,
+      alignment: page.focus,
+      excludeFromSemantics: true,
+      cacheWidth: 1080,
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRect(
+          child: reduceMotion
+              ? photo
+              : active
+              // A slow zoom out each time the page opens
+              ? TweenAnimationBuilder<double>(
+                  key: ValueKey(page.photo),
+                  tween: Tween(begin: 1.08, end: 1),
+                  duration: const Duration(seconds: 6),
+                  curve: Curves.easeOut,
+                  builder: (_, scale, child) =>
+                      Transform.scale(scale: scale, child: child),
+                  child: photo,
+                )
+              : Transform.scale(scale: 1.08, child: photo),
+        ),
+        // Navy at the top and the bottom, the photo clear in the middle
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, 0.28, 0.62, 1],
+              colors: [
+                AppColors.navy.withValues(alpha: 0.75),
+                AppColors.navy.withValues(alpha: 0),
+                AppColors.navy.withValues(alpha: 0),
+                AppColors.navy.withValues(alpha: 0.85),
+              ],
             ),
-            Center(
-              child: floatIn(_Orb(icon: page.icon, size: orb)),
-            ),
-            for (final (i, chip) in page.chips.indexed)
-              Positioned(
-                top: chip.top == null ? null : chip.top! * h,
-                bottom: chip.bottom == null ? null : chip.bottom! * h,
-                left: chip.left,
-                right: chip.right,
-                child: floatIn(_FloatingChip(chip: chip), delay: 80 * (i + 1)),
-              ),
-          ],
-        );
-      },
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final h = box.maxHeight;
+              return Stack(
+                children: [
+                  Positioned(
+                    left: 22,
+                    bottom: 18,
+                    child: floatIn(_IconBadge(icon: page.icon)),
+                  ),
+                  for (final (i, chip) in page.chips.indexed)
+                    Positioned(
+                      top: chip.top == null ? null : chip.top! * h,
+                      bottom: chip.bottom == null ? null : chip.bottom! * h,
+                      left: chip.left,
+                      right: chip.right,
+                      child: floatIn(
+                        _FloatingChip(chip: chip),
+                        delay: 80 * (i + 1),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _Orb extends StatelessWidget {
-  const _Orb({required this.icon, required this.size});
+/// The small white circle with the page's icon on the photo's edge.
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({required this.icon});
 
   final IconData icon;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final core = size * 0.75;
     return Container(
-      width: size,
-      height: size,
+      width: 54,
+      height: 54,
       decoration: const BoxDecoration(
-        color: Colors.white10,
+        color: Colors.white,
         shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.deepShadow,
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
-      alignment: Alignment.center,
-      child: Container(
-        width: core,
-        height: core,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.deepShadow,
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Icon(icon, size: core / 2, color: AppColors.deepBlue),
-      ),
+      child: Icon(icon, size: 30, color: AppColors.deepBlue),
     );
   }
 }
@@ -385,28 +427,6 @@ class _FloatingChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Faint pitch lines behind the circle: the outline, the halfway line and
-/// the centre circle.
-class _PitchPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = Colors.white10
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(26)),
-      line,
-    );
-    final mid = size.height / 2;
-    canvas.drawLine(Offset(0, mid), Offset(size.width, mid), line);
-    canvas.drawCircle(Offset(size.width / 2, mid), 45, line);
-  }
-
-  @override
-  bool shouldRepaint(_PitchPainter oldDelegate) => false;
 }
 
 class _SkipButton extends StatelessWidget {

@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/dashboard/data/dashboard_providers.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/onboarding/data/intro_seen.dart';
+import 'package:gedfa_connect/features/onboarding/domain/intro_pages.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -143,6 +144,10 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
         ),
         precacheImage(const AssetImage(_glowAsset), context),
         precacheImage(const AssetImage('assets/images/google_g.png'), context),
+        // S9: the intro's photos, so they never pop in late
+        if (!ref.read(introSeenProvider))
+          for (final page in introPages)
+            precacheImage(AssetImage(page.photo), context),
         GoogleFonts.pendingFonts(),
       ]).timeout(const Duration(seconds: 6));
     } catch (_) {

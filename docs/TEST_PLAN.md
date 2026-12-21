@@ -260,6 +260,13 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Report: an email to the FA with "Gedfa Connect 1.0.0 (…)" and your role already written
 - [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 
+## 21. Intro photos (S9, P1)
+
+- [ ] On a phone that hasn't seen the intro (or clear the site data on the web): the intro opens with **winners** on Your club, **referees** on Match day, **presenting** on Stay in the game; each photo fills the top, edge to edge, under the status bar
+- [ ] ✅ Skip is easy to read on the dark top; the photo fades into navy above the white card; the white circle with the page's icon sits at the bottom left; the three little cards float in, none covers the circle
+- [ ] ✅ Each page's photo zooms out slowly when you reach it; with Remove animations (Android accessibility) on, it stays still
+- [ ] ✅ The photos are there straight away (no blank top that fills in late); small phone (320 wide) and laptop card look right, light and dark
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

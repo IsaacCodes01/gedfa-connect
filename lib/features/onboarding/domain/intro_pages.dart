@@ -32,9 +32,17 @@ class IntroPage {
     required this.title,
     required this.text,
     required this.chips,
+    required this.photo,
+    this.focus = Alignment.center,
   });
 
   final IconData icon;
+
+  /// S9 P1 (Isaac, 21 Dec 2026): the photo that fills the top half.
+  final String photo;
+
+  /// The part of the photo kept in view when it is cropped (faces, trophy).
+  final Alignment focus;
   final String kicker;
   final String title;
   final String text;
@@ -47,6 +55,8 @@ const introPages = [
     icon: Icons.shield_rounded,
     kicker: 'Your club',
     title: 'Register your team and players in one place',
+    photo: 'assets/images/winners.jpg',
+    focus: Alignment(0, -0.2),
     text:
         'Send your team, players and officials to GEDFA from your phone. '
         'See what is approved, what is waiting, and your fee.',
@@ -78,6 +88,8 @@ const introPages = [
     icon: Icons.stadium_rounded,
     kicker: 'Match day',
     title: 'Fixtures, team sheets and officials, sorted',
+    photo: 'assets/images/referees.jpg',
+    focus: Alignment(0, -0.3),
     text:
         'See your matches, pick your 18 before the lock, and print the '
         'official sheet. Referees see their appointments and check the '
@@ -110,6 +122,8 @@ const introPages = [
     icon: Icons.notifications_active_rounded,
     kicker: 'Stay in the game',
     title: 'Hear from GEDFA the moment it happens',
+    photo: 'assets/images/presenting.jpg',
+    focus: Alignment(-0.2, -0.2),
     text:
         'Approvals, fixtures, appointments, suspensions and news from the '
         'FA, all in your bell. Gomoa East football, connected.',
@@ -133,7 +147,7 @@ const introPages = [
         'Cup draw',
         AccentTone.gold,
         bottom: 0.105,
-        left: 34,
+        left: 90, // S9: beside the icon circle, not over it
       ),
     ],
   ),

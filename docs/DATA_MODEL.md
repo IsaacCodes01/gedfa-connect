@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.60, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026)
+**Status:** v2.61, matches the rules after step MS-d (Help & contact fields on `settings/league`, 21 Dec 2026); S9 intro photos changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1026,6 +1026,7 @@ Still open:
 | 17 Oct 2026 | v1.2: competitions.`categories` (`division`, `juvenile`; one or both) on `teamRequests` and `teams`; one registration per club. Players gain `category`; juvenile age group derived from date of birth. Juvenile questions added for GEDFA.                                                                          |
 | 18 Oct 2026 | v1.3: players gain`playerCode` (player ID `GE26-0042`, set at FA approval, never changes) and `searchKeys` (name search). New `settings/playerCounter`. Photo change also needs re-approval. Squad size 30 per competition; jersey 1–99 confirmed.                                                                      |
 | 18 Oct 2026 | Positions: 23 (added CB, LFB, RFB, LM, RM, LWF, RWF); position → group table updated to match `position.dart` and the rules. |
+| 21 Dec 2026 | v2.61 (S9 intro photos, P1): no data or rules change; the photos are app pictures (`assets/images/winners.jpg`, `referees.jpg`, `presenting.jpg`). |
 | 21 Dec 2026 | v2.60 (MS-d Help & contact): `settings/league` gains `contactPhone`, `contactWhatsApp`, `contactEmail`, `officePlace`, `officeDirections`, `officeDays`, `officeOpens`, `officeCloses`, all **chairman only** (rules `isValidContacts`, `touchesChairmanFields`), shown on everyone's Help & contact page; GEDFA gives the real details later. 466 rules tests. |
 | 21 Dec 2026 | v2.59 (MS-c the FA's More pages): no data or rules change. Isaac's decision for MS-d: the FA's contact details (phone, WhatsApp, email, office, hours) will be fields on `settings/league`, changed by the chairman; GEDFA gives the real ones later. |
 | 21 Dec 2026 | v2.58 (MS-b Team profile, Season fee; PB1 on About): no data or rules change. Copy puts the MoMo number from League settings on the phone's clipboard. |
