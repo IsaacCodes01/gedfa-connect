@@ -4,7 +4,6 @@ import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
-import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
@@ -16,13 +15,17 @@ import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/change_status_note.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 
-/// Team: More › Team profile (2.10a, board P1).
+/// Team: More › Team profile (2.10a, board P1; restyled in MS-b, mockup
+/// S6: the crest on the blue banner, cards with solid coloured icons and
+/// one blue pill for Ask and Edit).
 ///
 /// Two cards:
 /// - **Name and logo** (gold "FA approves"): name, short name, logo and
@@ -97,29 +100,10 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldBg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
-    final goldInk = isDark ? AppColors.darkPendingText : AppColors.pendingText;
-    final okBg = isDark ? AppColors.darkApprovedBg : AppColors.approvedBg;
-    final okInk = isDark ? AppColors.darkApprovedText : AppColors.approvedText;
-
-    final competitions = team.categories.length > 1
+    final both = team.categories.length > 1;
+    final competitions = both
         ? 'Division and Juvenile'
         : team.categories.first.label;
-
-    String slotsText(Iterable<KitSlot> slots) =>
-        [for (final s in KitSlot.values) if (slots.contains(s)) _short(s)]
-            .join(', ');
-    final both = team.categories.length > 1;
-    final firstKits = slotsText(team.divisionKits.keys);
-    final juvenileKits = team.juvenileKits.isEmpty
-        ? 'to add'
-        : slotsText(team.juvenileKits.keys);
-    final kitsText = both
-        ? 'Division: $firstKits · Juvenile: $juvenileKits'
-        : '${team.categories.first.label}: $firstKits';
 
     // Pending first, then the FA's latest answers
     final notes = changes.where(showsChangeNote).toList()
@@ -133,169 +117,224 @@ class _Body extends StatelessWidget {
         ? Competition.juvenile
         : Competition.division;
 
-    final chairman = team.officialFor(OfficialRole.chairman) ??
+    final chairman =
+        team.officialFor(OfficialRole.chairman) ??
         team.officialFor(OfficialRole.teamManager);
-    final officialsText = [
-      team.officials.length == 1
-          ? '1 official'
-          : '${team.officials.length} officials',
-      if (chairman != null)
-        '${chairman.name} (${chairman.roleText.toLowerCase()})',
-    ].join(' · ');
+
+    // One colour for every button here: Ask (FA approves) and Edit (saves
+    // straight away) look the same (Isaac, 21 Dec 2026).
+    Widget ask(TeamChangeKind kind, [String label = 'Ask']) =>
+        PillButton(label: label, onPressed: () => _ask(context, kind));
+    Widget edit(TeamSection section) =>
+        PillButton(label: 'Edit', onPressed: () => _edit(context, section));
+
+    var step = 0;
+    Widget enter(Widget child) => EnterUp(index: step++, child: child);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+      padding: const EdgeInsets.only(bottom: 32),
       children: [
-        ResponsiveCenter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: TeamLogo(
-                  label: initialsFor(team.teamName),
-                  color: team.logoColor,
-                  url: team.logoUrl,
-                  size: 84,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                team.teamName,
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                '${team.shortName} · ${team.town} · $competitions',
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 16),
-              for (final change in notes) ...[
-                ChangeStatusNote(change: change),
-                const SizedBox(height: 14),
+        enter(
+          ProfileBanner.compact(
+            name: team.teamName,
+            roleLabel: both
+                ? 'DIVISION · JUVENILE'
+                : team.categories.first.label.toUpperCase(),
+            avatar: TeamLogo(
+              label: team.shortName,
+              color: team.logoColor,
+              url: team.logoUrl,
+              size: ProfileBanner.compactAvatarSize,
+            ),
+            club: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (team.town.isNotEmpty)
+                  ClubChip(
+                    label: team.town,
+                    leading: const Icon(Icons.location_on_outlined, size: 14),
+                  ),
+                if (team.homeGround.isNotEmpty)
+                  ClubChip(
+                    label: team.homeGround,
+                    leading: const Icon(Icons.stadium_outlined, size: 14),
+                  ),
               ],
-              _Card(
-                title: 'Name and logo',
-                tag: 'FA approves',
-                tagBg: goldBg,
-                tagInk: goldInk,
-                rows: [
-                  _Row(
-                    label: 'Club name',
-                    value: team.teamName,
-                    onAsk: () => _ask(context, TeamChangeKind.name),
-                  ),
-                  _Row(
-                    label: 'Short name',
-                    value: team.shortName,
-                    onAsk: () => _ask(context, TeamChangeKind.shortName),
-                  ),
-                  // Clubs in both: how the juvenile sides are called (JS3)
-                  if (both)
-                    _Row(
-                      label: 'Juvenile side name',
-                      value: team.juvenileSide.name,
-                      note: team.hasOwnJuvenileName
-                          ? '${team.juvenileSide.shortName} · U13, U15, U17'
-                          : '"B" · U13, U15, U17',
-                      onAsk: () => _ask(context, TeamChangeKind.juvenileName),
+            ),
+          ),
+        ),
+        ResponsiveCenter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final change in notes) ...[
+                  enter(ChangeStatusNote(change: change)),
+                  const SizedBox(height: 14),
+                ],
+                enter(
+                  SoftCard(
+                    header: const _CardHead(
+                      title: 'Name and logo',
+                      tag: 'FA approves',
+                      good: false,
                     ),
-                  _Row(
-                    label: 'Logo',
-                    value: '',
-                    valueWidget: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TeamLogo(
-                        label: initialsFor(team.teamName),
-                        color: team.logoColor,
-                        url: team.logoUrl,
-                        size: 36,
+                    children: [
+                      ValueRow(
+                        icon: Icons.shield_rounded,
+                        color: AppColors.deepBlue,
+                        label: 'Club name',
+                        value: team.teamName,
+                        trailing: ask(TeamChangeKind.name),
                       ),
-                    ),
-                    onAsk: () => _ask(context, TeamChangeKind.logo),
+                      ValueRow(
+                        icon: Icons.short_text_rounded,
+                        color: AppColors.tileTeal,
+                        label: 'Short name',
+                        value: team.shortName,
+                        trailing: ask(TeamChangeKind.shortName),
+                      ),
+                      // Clubs in both: how the juvenile sides are called
+                      if (both)
+                        ValueRow(
+                          icon: Icons.child_care_rounded,
+                          color: AppColors.tileViolet,
+                          label: 'Juvenile side name',
+                          value: team.juvenileSide.name,
+                          below: _Small(
+                            team.hasOwnJuvenileName
+                                ? '${team.juvenileSide.shortName} · U13, U15, U17'
+                                : '"B" · U13, U15, U17',
+                          ),
+                          trailing: ask(TeamChangeKind.juvenileName),
+                        ),
+                      ValueRow(
+                        icon: Icons.image_rounded,
+                        color: AppColors.tileViolet,
+                        label: 'Logo',
+                        below: TeamLogo(
+                          label: team.shortName,
+                          color: team.logoColor,
+                          url: team.logoUrl,
+                          size: 30,
+                        ),
+                        trailing: ask(TeamChangeKind.logo),
+                      ),
+                      ValueRow(
+                        icon: Icons.emoji_events_rounded,
+                        color: AppColors.goldInk,
+                        label: 'Competitions',
+                        value: competitions,
+                        below: _Small(
+                          both
+                              ? 'Both competitions'
+                              : team.categories.contains(Competition.division)
+                              ? 'Juvenile brings screening and Juvenile kits'
+                              : 'Division brings its own kits and players',
+                        ),
+                        // None for a club already in both
+                        trailing: both
+                            ? null
+                            : ask(
+                                TeamChangeKind.competition,
+                                'Add ${toAdd.label}',
+                              ),
+                      ),
+                    ],
                   ),
-                  _Row(
-                    label: 'Competitions',
-                    value: competitions,
-                    note: both
-                        ? 'Both competitions'
-                        : team.categories.contains(Competition.division)
-                            ? 'Juvenile brings screening and Juvenile kits'
-                            : 'Division brings its own kits and players',
-                    // Hidden for a club already in both
-                    askLabel: 'Add ${toAdd.label}',
-                    onAsk: both
-                        ? null
-                        : () => _ask(context, TeamChangeKind.competition),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _Card(
-                title: 'Club details',
-                tag: 'Saves straight away',
-                tagBg: okBg,
-                tagInk: okInk,
-                rows: [
-                  _Row(
-                    label: 'Town',
-                    value: team.town,
-                    onEdit: () => _edit(context, TeamSection.details),
-                  ),
-                  _Row(
-                    label: 'Home ground',
-                    value: team.homeGround,
-                    note: team.homeGroundDirections,
-                    onEdit: () => _edit(context, TeamSection.details),
-                  ),
-                  _Row(
-                    label: 'Colours',
-                    value: '',
-                    valueWidget: _ColourDots(colours: team.colours),
-                    onEdit: () => _edit(context, TeamSection.colours),
-                  ),
-                  _Row(
-                    label: 'Kits',
-                    value: kitsText,
-                    onEdit: () => _edit(context, TeamSection.kits),
-                  ),
-                  _Row(
-                    label: 'Officials',
-                    value: officialsText,
-                    onEdit: () => _edit(context, TeamSection.officials),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: scheme.primary,
+                const SizedBox(height: 16),
+                enter(
+                  SoftCard(
+                    header: const _CardHead(
+                      title: 'Club details',
+                      tag: 'Saves straight away',
+                      good: true,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
+                    children: [
+                      ValueRow(
+                        icon: Icons.location_city_rounded,
+                        color: AppColors.tileSlate,
+                        label: 'Town',
+                        value: team.town,
+                        trailing: edit(TeamSection.details),
+                      ),
+                      ValueRow(
+                        icon: Icons.stadium_rounded,
+                        color: AppColors.greenInk,
+                        label: 'Home ground',
+                        value: team.homeGround,
+                        below: switch (team.homeGroundDirections?.trim()) {
+                          final d? when d.isNotEmpty => _Small(d),
+                          _ => null,
+                        },
+                        trailing: edit(TeamSection.details),
+                      ),
+                      ValueRow(
+                        icon: Icons.palette_rounded,
+                        color: AppColors.tileOrange,
+                        label: 'Colours',
+                        below: _ColourDots(colours: team.colours),
+                        trailing: edit(TeamSection.colours),
+                      ),
+                      ValueRow(
+                        icon: Icons.checkroom_rounded,
+                        color: AppColors.deepBlue,
+                        label: 'Kits',
+                        below: _KitPills(team: team),
+                        trailing: edit(TeamSection.kits),
+                      ),
+                      ValueRow(
+                        icon: Icons.groups_rounded,
+                        color: AppColors.tileTeal,
+                        label: 'Officials',
+                        below: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (team.officials.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Faces(
+                                  names: [
+                                    for (final o in team.officials.take(3))
+                                      o.name,
+                                  ],
+                                  more: team.officials.length > 3
+                                      ? team.officials.length - 3
+                                      : 0,
+                                ),
+                              ),
+                            _Small(
+                              [
+                                team.officials.length == 1
+                                    ? '1 official'
+                                    : '${team.officials.length} officials',
+                                if (chairman != null)
+                                  '${chairman.name}, '
+                                      '${chairman.roleText.toLowerCase()}',
+                              ].join(' · '),
+                            ),
+                          ],
+                        ),
+                        trailing: edit(TeamSection.officials),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                enter(
+                  const HintLine(
+                    icon: Icons.notifications_rounded,
+                    text:
                         'Changes to town, ground, colours, kits and officials '
-                        'save straight away. The FA sees a note in the bell, '
-                        'so nobody is surprised on match day.',
-                        style: textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
+                        'save straight away. The FA sees a note under the '
+                        'bell, so nobody is surprised on match day.',
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -303,179 +342,100 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// "home", "away", "GK"… for the Kits row
-String _short(KitSlot slot) => switch (slot) {
-      KitSlot.home => 'home',
-      KitSlot.away => 'away',
-      KitSlot.goalkeeper => 'GK',
-      KitSlot.third => 'third',
-      KitSlot.goalkeeper2 => 'GK 2',
-    };
-
-/// A card with a title, a coloured tag and rows.
-class _Card extends StatelessWidget {
-  const _Card({
-    required this.title,
-    required this.tag,
-    required this.tagBg,
-    required this.tagInk,
-    required this.rows,
-  });
+/// A card's title and its tag: gold "FA approves" or green "Saves
+/// straight away".
+class _CardHead extends StatelessWidget {
+  const _CardHead({required this.title, required this.tag, required this.good});
 
   final String title;
   final String tag;
-  final Color tagBg;
-  final Color tagInk;
-  final List<_Row> rows;
+  final bool good;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: tagBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  tag.toUpperCase(),
-                  style: TextStyle(
-                    color: tagInk,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          for (final row in rows) ...[
-            Divider(height: 1, color: scheme.outline),
-            row,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// "Label   Value (note)   ✎ Edit", or "Ask to change ›" for what the FA
-/// approves (2.10b).
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.label,
-    required this.value,
-    this.valueWidget,
-    this.note,
-    this.onEdit,
-    this.onAsk,
-    this.askLabel = 'Ask to change',
-  });
-
-  final String label;
-  final String value;
-  final Widget? valueWidget;
-  final String? note;
-  final VoidCallback? onEdit;
-
-  /// Opens "Ask the FA to change" (2.10b)
-  final VoidCallback? onAsk;
-  final String askLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final note = this.note;
-
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
       child: Row(
         children: [
-          SizedBox(
-            width: 104,
-            child: Text(
-              label,
-              style:
-                  textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                valueWidget ??
-                    Text(
-                      value,
-                      style: textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                if (note != null && note.trim().isNotEmpty)
-                  Text(
-                    note,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-              ],
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(width: 8),
-          if (onEdit != null)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.edit_outlined, size: 16, color: scheme.primary),
-                const SizedBox(width: 4),
-                Text(
-                  'Edit',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            )
-          else if (onAsk != null)
-            Text(
-              '$askLabel ›',
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          if (good)
+            StatusPill.ok(tag, tick: false)
+          else
+            StatusPill.waiting(tag),
         ],
       ),
     );
-
-    final onTap = onEdit ?? onAsk;
-    return onTap == null ? content : InkWell(onTap: onTap, child: content);
   }
 }
 
-/// ● ● Home · ● ● Away
+/// A small grey line under a value.
+class _Small extends StatelessWidget {
+  const _Small(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 11.5,
+        height: 1.35,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// The kits as small pills: "Home", "Away", "GK"; for a club in both
+/// competitions, one line each.
+class _KitPills extends StatelessWidget {
+  const _KitPills({required this.team});
+
+  final TeamDetails team;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget pills(Iterable<KitSlot> slots) => Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final s in KitSlot.values)
+          if (slots.contains(s)) MiniPill(_short(s)),
+      ],
+    );
+    if (team.categories.length < 2) return pills(team.divisionKits.keys);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Small('Division'),
+        pills(team.divisionKits.keys),
+        const SizedBox(height: 4),
+        const _Small('Juvenile'),
+        if (team.juvenileKits.isEmpty)
+          const _Small('To add')
+        else
+          pills(team.juvenileKits.keys),
+      ],
+    );
+  }
+}
+
+/// "Home", "Away", "GK"… for the Kits pills
+String _short(KitSlot slot) => switch (slot) {
+  KitSlot.home => 'Home',
+  KitSlot.away => 'Away',
+  KitSlot.goalkeeper => 'GK',
+  KitSlot.third => 'Third',
+  KitSlot.goalkeeper2 => 'GK 2',
+};
+
+/// The club's colours as two small squares each, "Home" and "Away".
 class _ColourDots extends StatelessWidget {
   const _ColourDots({required this.colours});
 
@@ -484,37 +444,42 @@ class _ColourDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colours = this.colours;
-    final textTheme = Theme.of(context).textTheme;
+    final ink = Theme.of(context).colorScheme.onSurface;
     if (colours == null) {
       return Text(
         'Not set yet',
-        style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink),
       );
     }
+    final line = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkCardBorder
+        : AppColors.cardBorder;
 
-    Widget dot(Color color) => Container(
-          width: 14,
-          height: 14,
-          margin: const EdgeInsets.only(right: 4),
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
-          ),
-        );
+    Widget square(Color color) => Container(
+      width: 14,
+      height: 14,
+      margin: const EdgeInsets.only(right: 3),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: line),
+      ),
+    );
+    final label = TextStyle(fontSize: 11.5, color: ink);
 
-    final label =
-        textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        dot(colours.home.main),
-        dot(colours.home.second),
-        Text(' Home  ·  ', style: label),
-        dot(colours.away.main),
-        dot(colours.away.second),
-        Text(' Away', style: label),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          square(colours.home.main),
+          square(colours.home.second),
+          Text(' Home    ', style: label),
+          square(colours.away.main),
+          square(colours.away.second),
+          Text(' Away', style: label),
+        ],
+      ),
     );
   }
 }

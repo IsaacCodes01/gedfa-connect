@@ -139,6 +139,9 @@ class AppColors {
   static const photoBackB = Color(0xFF5B4636);
   static const photoBackC = Color(0xFF6E5040);
 
+  // MS-b: the MoMo badge on Season fee (MTN's yellow)
+  static const momoYellow = Color(0xFFFFCB05);
+
   // Headers: Match details (coming up / played or off) and a cup's page
   static const matchHeroBlue = [
     Color(0xFF2E7BD6),

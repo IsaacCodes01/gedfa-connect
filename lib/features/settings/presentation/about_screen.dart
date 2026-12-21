@@ -187,7 +187,7 @@ class _AboutHero extends StatelessWidget {
   }
 }
 
-/// "Made in Ghana [flag] for GEDFA" and "Powered by IQOLabs".
+/// "Made in Ghana [flag] for GEDFA" and the PB1 "Powered by IQOLabs".
 class AboutFooter extends StatelessWidget {
   const AboutFooter({super.key});
 
@@ -216,16 +216,78 @@ class AboutFooter extends StatelessWidget {
             Text(' for GEDFA', style: muted),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          poweredBy,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
-          ),
-        ),
+        const SizedBox(height: 12),
+        const PoweredBySignature(),
       ],
+    );
+  }
+}
+
+/// PB1 "Signature" (Isaac, 21 Dec 2026): a small spaced "POWERED BY"
+/// between two fading lines, then "IQO" in ink and "Labs" in gold. The
+/// same design is in assets/branding/powered_by_iqolabs_light.png / _dark.png.
+class PoweredBySignature extends StatelessWidget {
+  const PoweredBySignature({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant;
+
+    Widget fadingLine({required bool toLeft}) => Container(
+      width: 46,
+      height: 1,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: toLeft
+              ? [muted.withValues(alpha: 0), muted.withValues(alpha: 0.5)]
+              : [muted.withValues(alpha: 0.5), muted.withValues(alpha: 0)],
+        ),
+      ),
+    );
+
+    return Semantics(
+      label: poweredBy,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          fadingLine(toLeft: true),
+          const SizedBox(width: 10),
+          Column(
+            children: [
+              Text(
+                'POWERED BY',
+                style: TextStyle(
+                  fontSize: 8.5,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w600,
+                  color: muted,
+                ),
+              ),
+              Text.rich(
+                TextSpan(
+                  text: 'IQO',
+                  style: TextStyle(color: scheme.onSurface),
+                  children: const [
+                    TextSpan(
+                      text: 'Labs',
+                      style: TextStyle(color: AppColors.goldDeep),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 10),
+          fadingLine(toLeft: false),
+        ],
+      ),
     );
   }
 }

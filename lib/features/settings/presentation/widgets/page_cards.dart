@@ -184,18 +184,23 @@ class PillButton extends StatelessWidget {
 
 /// A small coloured status pill: green ("✓ Confirmed") or gold.
 class StatusPill extends StatelessWidget {
-  const StatusPill.ok(this.label, {super.key}) : good = true;
-  const StatusPill.waiting(this.label, {super.key}) : good = false;
+  const StatusPill.ok(this.label, {super.key, this.tick = true}) : good = true;
+  const StatusPill.waiting(this.label, {super.key})
+    : good = false,
+      tick = false;
 
   final String label;
   final bool good;
+
+  /// The ✓ before a green label (none on a card's tag).
+  final bool tick;
 
   @override
   Widget build(BuildContext context) {
     final dark = _isDark(context);
     return MiniPill(
       label,
-      icon: good ? Icons.check_rounded : null,
+      icon: tick ? Icons.check_rounded : null,
       background: good
           ? (dark ? AppColors.darkApprovedBg : AppColors.approvedBg)
           : (dark ? AppColors.darkPendingBg : AppColors.goldBg),

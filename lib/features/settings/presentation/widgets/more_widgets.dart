@@ -26,7 +26,8 @@ class ProfileBanner extends StatelessWidget {
     required this.roleLabel,
     required this.club,
     required this.onTap,
-  }) : compact = false;
+  }) : compact = false,
+       avatar = null;
 
   /// My profile's top (MS-a): a shorter banner, an 80 px avatar with no
   /// pencil, no email (it is in the Sign-in card), and no tap.
@@ -35,6 +36,7 @@ class ProfileBanner extends StatelessWidget {
     required this.name,
     required this.roleLabel,
     required this.club,
+    this.avatar,
   }) : email = '',
        onTap = null,
        compact = true;
@@ -50,6 +52,10 @@ class ProfileBanner extends StatelessWidget {
   final VoidCallback? onTap;
   final bool compact;
 
+  /// In place of the initials (Team profile: the club's crest), inside the
+  /// same white and gold rings.
+  final Widget? avatar;
+
   static const bannerHeight = 104.0;
   static const avatarSize = 86.0;
   static const compactBannerHeight = 84.0;
@@ -60,14 +66,14 @@ class ProfileBanner extends StatelessWidget {
     final page = Theme.of(context).scaffoldBackgroundColor;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final banner = compact ? compactBannerHeight : bannerHeight;
-    final avatar = compact ? compactAvatarSize : avatarSize;
+    final circle = compact ? compactAvatarSize : avatarSize;
     // How far the avatar rises over the banner
     final overlap = compact ? 56.0 : 64.0;
 
     final content = Column(
       children: [
         SizedBox(
-          height: banner + avatar - overlap,
+          height: banner + circle - overlap,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -86,8 +92,9 @@ class ProfileBanner extends StatelessWidget {
                   child: _BigAvatar(
                     name: name,
                     page: page,
-                    size: avatar,
+                    size: circle,
                     pencil: !compact,
+                    child: avatar,
                   ),
                 ),
               ),
@@ -195,12 +202,16 @@ class _BigAvatar extends StatelessWidget {
     required this.page,
     required this.size,
     required this.pencil,
+    this.child,
   });
 
   final String name;
   final Color page;
   final double size;
   final bool pencil;
+
+  /// Drawn in place of the initials (a crest).
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -231,14 +242,16 @@ class _BigAvatar extends StatelessWidget {
                 BoxShadow(color: page, spreadRadius: 4),
               ],
             ),
-            child: Text(
-              initialsFor(name),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: size * 0.33,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child:
+                child ??
+                Text(
+                  initialsFor(name),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: size * 0.33,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
           ),
           // The pencil: tap anywhere on the profile to change it
           if (pencil)

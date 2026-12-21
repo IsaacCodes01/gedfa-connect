@@ -260,12 +260,12 @@ void main() {
       expect(find.text('Version 1.0.0 (12)'), findsOneWidget);
       expect(find.text('Gomoa East, Central Region'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text(poweredBy),
+        find.byType(PoweredBySignature),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Licences'), findsOneWidget);
-      expect(find.text('Powered by IQOLabs'), findsOneWidget);
+      expect(find.text('POWERED BY'), findsOneWidget);
       expect(find.bySemanticsLabel('Ghana flag'), findsOneWidget);
     });
 

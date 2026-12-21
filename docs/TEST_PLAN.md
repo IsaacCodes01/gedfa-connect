@@ -226,9 +226,20 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Settings: ✅ three picture cards; tap Dark → the app turns dark at once and Dark gets the gold edge and tick; System follows the phone
 - [ ] Data saver: ✅ switch on → the preview says "Lists show initials"; off → "Lists show photos"; Squad lists follow
 - [ ] Notifications: ✅ gold band "Phone alerts are coming before the pilot", three greyed switches with their own icons; "Everything always appears under the bell."
-- [ ] More › About Gedfa Connect (referee: the About tile) → About: ✅ logo on navy banner, "Gedfa Connect", "Version 1.0.0 (1)", the Ghana stripe, the sentence, Season, District, Licences (opens the list of packages), "Made in Ghana [flag] for GEDFA", "Powered by IQOLabs"
+- [ ] More › About Gedfa Connect (referee: the About tile) → About: ✅ logo on navy banner, "Gedfa Connect", "Version 1.0.0 (1)", the Ghana stripe, the sentence, Season, District, Licences (opens the list of packages), "Made in Ghana [flag] for GEDFA", then the PB1 signature: small "POWERED BY" between two fading lines, "IQO" dark (white in dark mode) and "Labs" gold
 - [ ] Help / League rules → Coming soon: ✅ big coloured icon floating gently with a dashed ring, the name, gold COMING SOON pill, the words, "We'll tell you", **Back to More** returns to More; with less motion the icon stays still
 - [ ] Dark mode and a laptop: ✅ every page readable, nothing cut off
+
+## 18. Team profile and Season fee (MS-b)
+
+- [ ] More › Team profile tile: ✅ your crest in the gold ring on the blue banner; chips DIVISION (or DIVISION · JUVENILE), town, home ground
+- [ ] Name and logo card (gold "FA approves"): ✅ Club name, Short name, Logo (crest), Competitions; each **Ask** (Competitions: "Add Juvenile") is the same blue pill as Edit and opens the same request page as before
+- [ ] Club details card (green "Saves straight away"): ✅ Town, Home ground (with directions), Colours (squares, Home / Away), Kits (pills), Officials (faces + "N officials · chairman"); each **Edit** opens its page; saving still tells the FA
+- [ ] Ask for a name change: ✅ the gold "waiting" note shows at the top; a suspended team gets the warning instead of the page
+- [ ] More › Season fee tile, part paid: ✅ navy card with the ring and %, "GH₵ … of 1,000", gold "GH₵ … left", MoMo box; **Copy** → "MoMo number copied" and the number pastes in your MoMo app; gold reminder; payments with green / gold / red squares and pills; Add a payment at the bottom
+- [ ] Fully paid: ✅ the card turns green with "✓ Fully paid", no MoMo box, "Fully paid for 2026/27. Thank you!", no Add a payment
+- [ ] No payments yet: ✅ "0%" and the "No payments yet" card
+- [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 
 ## Known and accepted
 
