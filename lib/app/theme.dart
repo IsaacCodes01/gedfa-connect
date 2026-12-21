@@ -133,6 +133,12 @@ class AppColors {
   static const tileSlate = Color(0xFF475569);
   static const tileGrey = Color(0xFF64748B);
 
+  // MS-a: Settings › Data saver's little "photos in lists" preview
+  static const photoSkin = Color(0xFFD9B38C);
+  static const photoBackA = Color(0xFF8A6A3A);
+  static const photoBackB = Color(0xFF5B4636);
+  static const photoBackC = Color(0xFF6E5040);
+
   // Headers: Match details (coming up / played or off) and a cup's page
   static const matchHeroBlue = [
     Color(0xFF2E7BD6),

@@ -14,6 +14,7 @@ class MorePaths {
   String get profile => '$root/profile';
   String get changeEmail => '$root/profile/email';
   String get settings => '$root/settings';
+  String get about => '$root/about';
 
   /// Works out which area we are in from the current address.
   static MorePaths of(BuildContext context) {

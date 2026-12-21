@@ -28,6 +28,7 @@ import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/settings/data/app_version_provider.dart';
 import 'package:gedfa_connect/features/settings/data/data_saver_provider.dart';
 import 'package:gedfa_connect/features/settings/domain/more_facts.dart';
+import 'package:gedfa_connect/features/settings/presentation/about_screen.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
@@ -37,10 +38,12 @@ import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 
 /// The "More" tab (SO-c, mockup S4b with profile P1, Isaac 20 Dec 2026):
-/// the profile on a blue banner with three facts, then (team and FA) four
-/// big tiles that each show something useful, then compact rows, a soft
+/// the profile on a blue banner with three facts, then four big tiles that
+/// each show something useful, then compact rows (team and FA), a soft
 /// Log out, and the logo, version and season. Used by team admins, FA
-/// admins and referees; each sees their own facts, tiles and rows.
+/// admins and referees; each sees their own facts, tiles and rows. The
+/// referee's four (Settings, Help, League rules, About) are tiles too, like
+/// everyone else's (Isaac, 21 Dec 2026).
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
@@ -74,8 +77,8 @@ class MoreScreen extends ConsumerWidget {
       ),
       _ => (
         const _RefereeFacts(),
-        null,
-        const [_Row.settings, _Row.help, _Row.rules, _Row.about],
+        const _RefereeTiles(),
+        const <_Row>[],
         'More',
       ),
     };
@@ -122,24 +125,24 @@ class MoreScreen extends ConsumerWidget {
                 children: [
                   enter(facts),
                   const SizedBox(height: 20),
-                  if (tiles != null) ...[
+                  enter(
+                    SectionTitle(switch (role) {
+                      UserRole.teamAdmin => 'Your team',
+                      UserRole.faAdmin => 'District FA',
+                      _ => 'Your app',
+                    }),
+                  ),
+                  enter(tiles),
+                  const SizedBox(height: 22),
+                  if (rows.isNotEmpty) ...[
+                    enter(SectionTitle(rowsTitle)),
                     enter(
-                      SectionTitle(
-                        role == UserRole.teamAdmin
-                            ? 'Your team'
-                            : 'District FA',
+                      TileGroup(
+                        children: [for (final r in rows) _RowView(row: r)],
                       ),
                     ),
-                    enter(tiles),
                     const SizedBox(height: 22),
                   ],
-                  enter(SectionTitle(rowsTitle)),
-                  enter(
-                    TileGroup(
-                      children: [for (final r in rows) _RowView(row: r)],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
                   enter(const _LogOutButton()),
                   const SizedBox(height: 18),
                   enter(
@@ -242,7 +245,6 @@ class _TeamTiles extends ConsumerWidget {
     final fee = uid == null ? null : ref.watch(feeSummaryProvider(uid)).value;
     final mode = ref.watch(themeModeProvider);
     final saver = ref.watch(dataSaverProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       children: [
@@ -308,20 +310,7 @@ class _TeamTiles extends ConsumerWidget {
             color: AppColors.tileOrange,
             title: 'Help & contact',
             onTap: () => _openHelp(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("Guides, the FA's phone and email"),
-                const SizedBox(height: 5),
-                MiniPill(
-                  'Coming soon',
-                  background: dark ? AppColors.darkPendingBg : AppColors.goldBg,
-                  foreground: dark
-                      ? AppColors.ghanaGold
-                      : AppColors.pendingText,
-                ),
-              ],
-            ),
+            child: const _SoonLine("Guides, the FA's phone and email"),
           ),
         ),
       ],
@@ -396,6 +385,99 @@ class _SettingsPills extends StatelessWidget {
       children: [
         MiniPill(look, icon: icon),
         MiniPill(saver ? 'Data saver on' : 'Data saver off'),
+      ],
+    );
+  }
+}
+
+// ── Referee tiles ────────────────────────────────────────────────────────
+
+/// Settings, Help, League rules and About, as tiles like the other users'
+/// (Isaac, 21 Dec 2026; mockup S4b, referee).
+class _RefereeTiles extends ConsumerWidget {
+  const _RefereeTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final paths = MorePaths.of(context);
+    final mode = ref.watch(themeModeProvider);
+    final saver = ref.watch(dataSaverProvider);
+    final version = ref.watch(appVersionProvider).value;
+    final ink = Theme.of(context).colorScheme.onSurface;
+
+    return Column(
+      children: [
+        TilePair(
+          left: ShortcutTile(
+            icon: Icons.settings_rounded,
+            color: AppColors.tileSlate,
+            title: 'Settings',
+            onTap: () => context.open(paths.settings),
+            child: _SettingsPills(mode: mode, saver: saver),
+          ),
+          right: ShortcutTile(
+            icon: Icons.help_rounded,
+            color: AppColors.tileOrange,
+            title: 'Help & contact',
+            onTap: () => _openHelp(context),
+            child: const _SoonLine("Guides, the FA's phone and email"),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TilePair(
+          left: ShortcutTile(
+            icon: Icons.menu_book_rounded,
+            color: AppColors.goldInk,
+            title: 'League rules',
+            onTap: () => _openRules(context),
+            child: const _SoonLine('Squad size, registration, discipline'),
+          ),
+          right: ShortcutTile(
+            icon: Icons.info_rounded,
+            color: AppColors.tileGrey,
+            title: 'About',
+            onTap: () => context.open(paths.about),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (version != null)
+                  Text(
+                    'Version $version',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                const Text(poweredBy),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A line of what will be there, then a gold "Coming soon" pill.
+class _SoonLine extends StatelessWidget {
+  const _SoonLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text),
+        const SizedBox(height: 5),
+        MiniPill(
+          'Coming soon',
+          background: dark ? AppColors.darkPendingBg : AppColors.goldBg,
+          foreground: dark ? AppColors.ghanaGold : AppColors.pendingText,
+        ),
       ],
     );
   }
@@ -607,14 +689,7 @@ class _RowView extends ConsumerWidget {
         color: AppColors.goldInk,
         title: 'League rules',
         subtitle: 'Squad size, registration, discipline',
-        onTap: () => openComingSoon(
-          context,
-          title: 'League rules',
-          icon: Icons.menu_book_outlined,
-          message:
-              'The GEDFA league rules will be published '
-              'here once the FA confirms them.',
-        ),
+        onTap: () => _openRules(context),
       ),
       _Row.about => MoreRow(
         icon: Icons.info_rounded,
@@ -624,6 +699,7 @@ class _RowView extends ConsumerWidget {
           final v? => 'Version $v · Gomoa East District FA',
           null => 'Gomoa East District FA',
         },
+        onTap: () => context.open(paths.about),
       ),
     };
   }
@@ -632,8 +708,19 @@ class _RowView extends ConsumerWidget {
 void _openHelp(BuildContext context) => openComingSoon(
   context,
   title: 'Help & contact the FA',
-  icon: Icons.help_outline_rounded,
+  icon: Icons.help_rounded,
+  color: AppColors.tileOrange,
   message: "Guides and the FA's contact details are coming soon.",
+);
+
+void _openRules(BuildContext context) => openComingSoon(
+  context,
+  title: 'League rules',
+  icon: Icons.menu_book_rounded,
+  color: AppColors.goldInk,
+  message:
+      'The GEDFA league rules will be published '
+      'here once the FA confirms them.',
 );
 
 // ── Person avatar, log out ───────────────────────────────────────────────

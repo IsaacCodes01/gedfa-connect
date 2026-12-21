@@ -26,7 +26,18 @@ class ProfileBanner extends StatelessWidget {
     required this.roleLabel,
     required this.club,
     required this.onTap,
-  });
+  }) : compact = false;
+
+  /// My profile's top (MS-a): a shorter banner, an 80 px avatar with no
+  /// pencil, no email (it is in the Sign-in card), and no tap.
+  const ProfileBanner.compact({
+    super.key,
+    required this.name,
+    required this.roleLabel,
+    required this.club,
+  }) : email = '',
+       onTap = null,
+       compact = true;
 
   final String name;
   final String email;
@@ -36,81 +47,92 @@ class ProfileBanner extends StatelessWidget {
 
   /// The chip beside the role: the club (crest + name), or the district.
   final Widget club;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool compact;
 
   static const bannerHeight = 104.0;
   static const avatarSize = 86.0;
+  static const compactBannerHeight = 84.0;
+  static const compactAvatarSize = 80.0;
 
   @override
   Widget build(BuildContext context) {
     final page = Theme.of(context).scaffoldBackgroundColor;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final banner = compact ? compactBannerHeight : bannerHeight;
+    final avatar = compact ? compactAvatarSize : avatarSize;
+    // How far the avatar rises over the banner
+    final overlap = compact ? 56.0 : 64.0;
 
+    final content = Column(
+      children: [
+        SizedBox(
+          height: banner + avatar - overlap,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: banner,
+                child: _Banner(page: page),
+              ),
+              Positioned(
+                top: banner - overlap,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: _BigAvatar(
+                    name: name,
+                    page: page,
+                    size: avatar,
+                    pencil: !compact,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          ),
+        ),
+        if (email.isNotEmpty)
+          Text(
+            email,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _RoleChip(label: roleLabel),
+            club,
+          ],
+        ),
+      ],
+    );
+    if (onTap == null) return content;
     return Semantics(
       button: true,
       label: 'My profile',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          children: [
-            SizedBox(
-              height: bannerHeight + avatarSize - 64,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: bannerHeight,
-                    child: _Banner(page: page),
-                  ),
-                  Positioned(
-                    top: bannerHeight - 64,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: _BigAvatar(name: name, page: page),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                name,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (email.isNotEmpty)
-              Text(
-                email,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _RoleChip(label: roleLabel),
-                club,
-              ],
-            ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -168,14 +190,20 @@ class _Banner extends StatelessWidget {
 }
 
 class _BigAvatar extends StatelessWidget {
-  const _BigAvatar({required this.name, required this.page});
+  const _BigAvatar({
+    required this.name,
+    required this.page,
+    required this.size,
+    required this.pencil,
+  });
 
   final String name;
   final Color page;
+  final double size;
+  final bool pencil;
 
   @override
   Widget build(BuildContext context) {
-    const size = ProfileBanner.avatarSize;
     return SizedBox(
       width: size,
       height: size,
@@ -205,32 +233,33 @@ class _BigAvatar extends StatelessWidget {
             ),
             child: Text(
               initialsFor(name),
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 28,
+                fontSize: size * 0.33,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
           // The pencil: tap anywhere on the profile to change it
-          Positioned(
-            right: -2,
-            bottom: 2,
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                color: AppColors.ghanaGold,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: page, spreadRadius: 3)],
-              ),
-              child: const Icon(
-                Icons.edit_rounded,
-                size: 15,
-                color: AppColors.navy,
+          if (pencil)
+            Positioned(
+              right: -2,
+              bottom: 2,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: AppColors.ghanaGold,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: page, spreadRadius: 3)],
+                ),
+                child: const Icon(
+                  Icons.edit_rounded,
+                  size: 15,
+                  color: AppColors.navy,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

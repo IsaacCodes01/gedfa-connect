@@ -81,6 +81,7 @@ import 'package:gedfa_connect/features/screening/presentation/fa_screening_decis
 import 'package:gedfa_connect/features/settings/presentation/change_email_screen.dart';
 import 'package:gedfa_connect/features/settings/presentation/more_screen.dart';
 import 'package:gedfa_connect/features/settings/presentation/my_profile_screen.dart';
+import 'package:gedfa_connect/features/settings/presentation/about_screen.dart';
 import 'package:gedfa_connect/features/settings/presentation/settings_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -869,6 +870,10 @@ List<RouteBase> _moreChildren() => [
       GoRoute(
         path: 'settings',
         builder: (_, _) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: 'about',
+        builder: (_, _) => const AboutScreen(),
       ),
     ];
 

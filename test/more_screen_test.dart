@@ -26,6 +26,7 @@ import 'package:gedfa_connect/features/players/domain/position.dart';
 import 'package:gedfa_connect/features/settings/data/app_version_provider.dart';
 import 'package:gedfa_connect/features/settings/domain/more_facts.dart';
 import 'package:gedfa_connect/features/settings/presentation/more_screen.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -288,13 +289,20 @@ void main() {
       expect(find.text('Gomoa East DFA'), findsOneWidget);
     });
 
-    testWidgets('referee: no tiles, the rows only', (tester) async {
+    testWidgets('referee: four tiles like everyone else, no rows', (
+      tester,
+    ) async {
       await _pump(tester, role: UserRole.referee);
       expect(find.text('coming up'), findsOneWidget);
       expect(find.text('Team profile'), findsNothing);
       expect(find.text('Announcements'), findsNothing);
-      await tester.scrollUntilVisible(find.text('About Gedfa Connect'), 300);
-      expect(find.text('About Gedfa Connect'), findsOneWidget);
+      expect(find.text('YOUR APP'), findsOneWidget);
+      expect(find.byType(ShortcutTile), findsNWidgets(4));
+      await tester.scrollUntilVisible(find.text('Powered by IQOLabs'), 300);
+      expect(find.text('League rules'), findsOneWidget);
+      expect(find.text('Version 1.0.0 (12)'), findsOneWidget);
+      expect(find.text('Coming soon'), findsNWidgets(2)); // Help, rules
+      expect(find.byType(MoreRow), findsNothing);
     });
   });
 

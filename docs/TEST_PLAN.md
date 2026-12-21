@@ -209,12 +209,26 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team admin › More: ✅ blue banner with faint pitch lines and a curved bottom; big avatar (your initials) with white and gold rings and a gold pencil; your name and email; "TEAM ADMIN" gold chip and your club chip with its crest
 - [ ] Under it, three facts: ✅ approved players, Division / Juvenile / Both, the next match's date (– when none)
 - [ ] "Your team" tiles: ✅ Team profile (crest, home and away colours, officials), Season fee (ring with %, "GH₵ … left", "… of … paid"; "Fully paid" when done), Settings (your look and data saver), Help ("Coming soon"); each opens its page; a tile shrinks a little when pressed
-- [ ] Rows: League rules (Coming soon page), About (version); soft red Log out → ✅ still asks "Log out?"; GEDFA logo, version and season at the bottom
+- [ ] Rows: League rules (Coming soon page), About (opens the About page); soft red Log out → ✅ still asks "Log out?"; GEDFA logo, version and season at the bottom
 - [ ] FA admin › More: ✅ "FA ADMIN" and "Gomoa East DFA" chips; teams, players, season; tiles Announcements ("Last sent today / yesterday / 3 days ago", or "None sent yet"), Season fees ("N of M teams fully paid" + bar), People & roles (faces, "N officials · N referees"), League settings ("Registration open / closed"); rows Juvenile screening, Settings, Help, League rules, About
-- [ ] Referee › More: ✅ "REFEREE", appointments coming up and done, season; no tiles; rows Settings, Help, League rules, About
+- [ ] Referee › More: ✅ "REFEREE", appointments coming up and done, season; "Your app" with four tiles: Settings (look, data saver), Help (Coming soon), League rules (Coming soon), About (version, Powered by IQOLabs); no rows list
 - [ ] Opening the tab: ✅ the parts rise in one after another; with less motion (phone setting) they are there at once
 - [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 - [ ] Change the look or data saver in Settings, come back: ✅ the Settings tile shows the new choice
+
+## 17. My profile, Settings, About, Coming soon (MS-a)
+
+- [ ] More › tap your banner → My profile: ✅ short blue banner, avatar with gold ring (no pencil), your name, role chip and club chip (FA / referee: "Gomoa East DFA")
+- [ ] Full name card: ✅ blue icon, "Full name" over your name, pill **Edit** → a field with Cancel / Save; a one-word name says "Enter first name and surname"; Save shows "Saving…", then "Name saved." and the new name in the banner
+- [ ] Sign-in card: ✅ email with a green "✓ Confirmed" (or gold "Not confirmed yet"), **Change** opens Change email; password •••••••• with **Change** → the "We sent a link…" box
+- [ ] Signed in with Google: ✅ no Change buttons; a small card with Google's G "You sign in with Google…"
+- [ ] Account: ✅ soft red box "Delete my account" with the reason (team admin: your club's name in bold; others: contact the GEDFA office); the button is greyed
+- [ ] Settings: ✅ three picture cards; tap Dark → the app turns dark at once and Dark gets the gold edge and tick; System follows the phone
+- [ ] Data saver: ✅ switch on → the preview says "Lists show initials"; off → "Lists show photos"; Squad lists follow
+- [ ] Notifications: ✅ gold band "Phone alerts are coming before the pilot", three greyed switches with their own icons; "Everything always appears under the bell."
+- [ ] More › About Gedfa Connect (referee: the About tile) → About: ✅ logo on navy banner, "Gedfa Connect", "Version 1.0.0 (1)", the Ghana stripe, the sentence, Season, District, Licences (opens the list of packages), "Made in Ghana [flag] for GEDFA", "Powered by IQOLabs"
+- [ ] Help / League rules → Coming soon: ✅ big coloured icon floating gently with a dashed ring, the name, gold COMING SOON pill, the words, "We'll tell you", **Back to More** returns to More; with less motion the icon stays still
+- [ ] Dark mode and a laptop: ✅ every page readable, nothing cut off
 
 ## Known and accepted
 
