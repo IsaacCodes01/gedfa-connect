@@ -281,6 +281,14 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] ✅ No pending requests: the picture (blue disc, crest card, green tick, Ghana dots) and "You're all caught up"; Changes with nothing waiting: the same picture
 - [ ] ✅ Changes: the cards have the same look (square logo, gold edge, "2 changes"); corrections sent back have a gold edge; Done / Ask again still work
 
+**MT-c FA Players (MT3)**
+- [ ] ✅ Pill switch **Division | Juvenile** with counts (gold when something waits); Juvenile's side is violet; the choice is kept when you come back
+- [ ] ✅ Division: navy card "N players to review", glass boxes **approved**, **teams**, **suspended ›** (opens Suspended players)
+- [ ] ✅ "Teams · to review first": square logo, "N players · N approved", a green / gold progress bar, pill **"N to review"** (gold edge) or **"Up to date"**
+- [ ] ✅ Juvenile: violet card "N children waiting", boxes **U13 / U15 / U17** (light gold when children wait) and **suspended ›**; the **Next screening** card with a date block (month, day, weekday), time · ground · age pills; no day set: "No screening day set yet" · **Add a day**; a tap opens Juvenile screening
+- [ ] ✅ Juvenile teams: the club's juvenile name ("Royal Unique FC B"), a **gold ring** round the logo for clubs in both competitions, age pills ("U13 · 1 waiting"), right "N waiting" or "Screened"
+- [ ] ✅ 🔍 in the app bar: search a team, player name, ID ("GE26") or shirt ("#9"); "Players · n" with the matching letters marked, then "Teams · n"; no match: the No match picture
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

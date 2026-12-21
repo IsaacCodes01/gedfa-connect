@@ -484,20 +484,17 @@ class GlassFact extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  word,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: wordInk, fontSize: 10),
-                ),
-              ),
-              if (arrow)
-                Icon(Icons.chevron_right_rounded, size: 13, color: wordInk),
-            ],
+          // Four boxes in a row (Juvenile): the word gets smaller, not cut
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(word, style: TextStyle(color: wordInk, fontSize: 10)),
+                if (arrow)
+                  Icon(Icons.chevron_right_rounded, size: 13, color: wordInk),
+              ],
+            ),
           ),
         ],
       ),
@@ -882,11 +879,21 @@ class TonePill extends StatelessWidget {
 
 /// One side of a [PillSwitch].
 class PillSwitchOption<T> {
-  const PillSwitchOption(this.value, this.label, {this.icon, this.count});
+  const PillSwitchOption(
+    this.value,
+    this.label, {
+    this.icon,
+    this.count,
+    this.color,
+  });
 
   final T value;
   final String label;
   final IconData? icon;
+
+  /// Its colour when chosen in light mode (Juvenile: violet, MT3); navy if
+  /// null. Dark mode always uses gold.
+  final Color? color;
 
   /// A gold bubble after the word (things waiting).
   final int? count;
@@ -929,7 +936,9 @@ class PillSwitch<T> extends StatelessWidget {
                   option: option,
                   on: option.value == selected,
                   onTap: () => onChanged(option.value),
-                  onColour: dark ? AppColors.ghanaGold : AppColors.navy,
+                  onColour: dark
+                      ? AppColors.ghanaGold
+                      : (option.color ?? AppColors.navy),
                   onInk: dark ? AppColors.navy : Colors.white,
                   offInk: scheme.onSurfaceVariant,
                 ),

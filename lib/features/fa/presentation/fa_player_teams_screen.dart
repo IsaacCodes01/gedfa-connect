@@ -3,22 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
+import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
-import 'package:gedfa_connect/core/widgets/count_tabs.dart';
+import 'package:gedfa_connect/core/widgets/empty_art.dart';
+import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
-import 'package:gedfa_connect/core/widgets/status_badge.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 import 'package:gedfa_connect/features/screening/presentation/widgets/next_screening_strip.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
-import 'package:gedfa_connect/features/suspensions/presentation/widgets/ban_widgets.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
@@ -28,13 +30,18 @@ import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart
 /// approved and how many are waiting. Teams with players to review come
 /// first. Tap a team to see its players by position.
 ///
-/// The search also finds single players (by name, player ID or #number)
-/// across all teams.
+/// The search (the magnifier in the app bar) also finds single players by
+/// name, player ID or #number, across all teams.
 ///
-/// 2.14b (board J5): a "Division | Juvenile" switch at the top. Juvenile
-/// shows how many children wait for screening in each age group, and the
-/// teams with their age groups. The switch lives in the address
-/// (`?view=juvenile`), so the bell and the Back button can open either.
+/// 2.14b (board J5): a "Division | Juvenile" switch. Juvenile shows how
+/// many children wait for screening in each age group, and the teams with
+/// their age groups. The switch lives in the address (`?view=juvenile`),
+/// so the bell and the Back button can open either.
+///
+/// MT-c (mockup MT3): the summary card (navy for Division, violet for
+/// Juvenile) with glass boxes, the pill switch, the next screening as a
+/// small card with a calendar block, team cards with a gold edge when
+/// something waits, and the app-bar search of FA Teams.
 class FaPlayerTeamsScreen extends ConsumerStatefulWidget {
   const FaPlayerTeamsScreen({
     super.key,
@@ -54,7 +61,13 @@ class FaPlayerTeamsScreen extends ConsumerStatefulWidget {
 }
 
 class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
+  bool _searching = false;
   String _search = '';
+
+  void _toggleSearch() => setState(() {
+    _searching = !_searching;
+    _search = '';
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -76,32 +89,46 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
     } else {
       final teams = teamsAsync.requireValue;
       final all = playersAsync.requireValue;
-      final division = [for (final p in all) if (!p.isJuvenile) p];
-      final juvenile = [for (final p in all) if (p.isJuvenile) p];
-      body = Column(
-        children: [
-          _ViewSwitch(
-            juvenile: widget.juvenile,
-            toReview: division
+      final division = [
+        for (final p in all)
+          if (!p.isJuvenile) p,
+      ];
+      final juvenile = [
+        for (final p in all)
+          if (p.isJuvenile) p,
+      ];
+      final viewSwitch = PillSwitch<bool>(
+        options: [
+          PillSwitchOption(
+            false,
+            'Division',
+            icon: AppIcons.teamCrest,
+            count: division
                 .where((p) => p.status == ApprovalStatus.pending)
                 .length,
-            waiting: juvenile.where((p) => p.isWaitingForScreening).length,
-            // A new search for each side
-            onChanged: (value) {
-              setState(() => _search = '');
-              // The back arrow to Home stays when switching sides
-              context.goKeepingHome(
-                value ? Routes.adminPlayersJuvenile : Routes.adminPlayers,
-              );
-            },
           ),
-          Expanded(
-            child: widget.juvenile
-                ? _juvenileBody(teams, juvenile)
-                : _body(teams, division),
+          PillSwitchOption(
+            true,
+            'Juvenile',
+            icon: Icons.child_care_rounded,
+            count: juvenile.where((p) => p.isWaitingForScreening).length,
+            color: AppColors.violetInk,
           ),
         ],
+        selected: widget.juvenile,
+        onChanged: (value) {
+          if (value == widget.juvenile) return;
+          // A new search for each side
+          setState(() => _search = '');
+          // The back arrow to Home stays when switching sides
+          context.goKeepingHome(
+            value ? Routes.adminPlayersJuvenile : Routes.adminPlayers,
+          );
+        },
       );
+      body = widget.juvenile
+          ? _juvenileBody(viewSwitch, teams, juvenile)
+          : _body(viewSwitch, teams, division);
     }
 
     return Scaffold(
@@ -109,18 +136,52 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         title: 'Players',
         subtitle: 'Gomoa East District FA',
         leading: widget.fromHome ? const BackToHomeButton() : null,
-        actions: const [NotificationBell()],
+        actions: [
+          SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          const NotificationBell(),
+        ],
       ),
-      body: body,
+      body: FloatingSearchLayout(
+        // A new box (and new words) for each side
+        key: ValueKey(widget.juvenile),
+        open: _searching,
+        hint: widget.juvenile
+            ? 'Search a team, child or ID'
+            : 'Team, player name, ID or #number',
+        onChanged: (value) => setState(() => _search = value),
+        onClose: _toggleSearch,
+        child: body,
+      ),
     );
   }
 
-  /// The Juvenile side (board J5): waiting per age group, then the teams
-  /// with an age-group chip each. The search finds teams and children.
-  Widget _juvenileBody(List<Team> teams, List<Player> players) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
+  /// Suspended players in force, in Division or in Juvenile.
+  int _bansIn(Competition category) => ref
+      .watch(faBansProvider)
+      .values
+      .where((b) => b.suspension.competition.category == category)
+      .length;
 
+  Widget _page(List<Widget> children) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+    children: [
+      ResponsiveCenter(
+        maxWidth: 720,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
+  );
+
+  /// The Juvenile side (board J5): waiting per age group, then the teams
+  /// with an age-group pill each. The search finds teams and children.
+  Widget _juvenileBody(
+    Widget viewSwitch,
+    List<Team> teams,
+    List<Player> players,
+  ) {
     // Per team, per age group: how many children, how many waiting
     final stats = <String, Map<AgeGroup, _GroupCount>>{};
     for (final player in players) {
@@ -135,306 +196,226 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
     int waitingIn(AgeGroup group) => players
         .where((p) => p.ageGroup == group && p.isWaitingForScreening)
         .length;
-    int waitingAt(String teamId) => (stats[teamId]?.values ?? const [])
-        .fold(0, (sum, c) => sum + c.waiting);
+    int waitingAt(String teamId) => (stats[teamId]?.values ?? const []).fold(
+      0,
+      (sum, c) => sum + c.waiting,
+    );
+    final waitingAll = players.where((p) => p.isWaitingForScreening).length;
 
     // Juvenile teams (and any team that still has juvenile players)
-    final query = _search.trim().toLowerCase();
-    final shownTeams = teams
-        .where((team) =>
-            team.categories.contains(Competition.juvenile) ||
-            stats.containsKey(team.id))
-        .where((team) =>
-            query.isEmpty ||
-            team.name.toLowerCase().contains(query) ||
-            team.shortName.toLowerCase().contains(query))
-        .toList()
-      ..sort((a, b) {
-        final byWaiting = waitingAt(b.id).compareTo(waitingAt(a.id));
-        return byWaiting != 0
-            ? byWaiting
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
+    final shownTeams =
+        teams
+            .where(
+              (team) =>
+                  team.categories.contains(Competition.juvenile) ||
+                  stats.containsKey(team.id),
+            )
+            .where(
+              (team) => matchesSearch(_search, [
+                team.name,
+                team.shortName,
+                team.sideName(Competition.juvenile),
+              ]),
+            )
+            .toList()
+          ..sort((a, b) {
+            final byWaiting = waitingAt(b.id).compareTo(waitingAt(a.id));
+            return byWaiting != 0
+                ? byWaiting
+                : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
 
-    final matchingChildren = query.isEmpty
+    final searching = _search.trim().isNotEmpty;
+    final matchingChildren = !searching
         ? const <Player>[]
-        : players.where((p) => p.matches(query)).take(20).toList();
-    final gold = Theme.of(context).brightness == Brightness.dark
-        ? AppColors.darkPendingText
-        : AppColors.goldInk;
+        : players.where((p) => p.matches(_search)).take(20).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        ResponsiveCenter(
-          maxWidth: 720,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  for (final group in AgeGroup.values) ...[
-                    if (group != AgeGroup.values.first)
-                      const SizedBox(width: 10),
-                    _TotalCard(
-                      value: waitingIn(group),
-                      label: '${group.label} waiting',
-                      color: waitingIn(group) > 0 ? gold : scheme.onSurface,
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 10),
-              const _SuspendedTile(),
-              const SizedBox(height: 12),
-              const NextScreeningStrip(),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('juvenile-search'),
-                decoration: const InputDecoration(
-                  hintText: 'Search a team or child',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: (value) => setState(() => _search = value),
-              ),
-              const SizedBox(height: 12),
-
-              if (matchingChildren.isNotEmpty) ...[
-                _SmallHeading('Children · ${matchingChildren.length}'),
-                for (final child in matchingChildren) ...[
-                  _PlayerResult(
-                    player: child,
-                    onTap: () =>
-                        context.pushKeepingHome(Routes.adminJuvenileChild(child.id)),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                const SizedBox(height: 8),
-                _SmallHeading('Teams · ${shownTeams.length}'),
-              ],
-
-              if (shownTeams.isEmpty && matchingChildren.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 40),
-                  child: EmptyView(
-                    icon: Icons.child_care_outlined,
-                    title: query.isEmpty ? 'No juvenile teams yet' : 'No match',
-                    message: query.isEmpty
-                        ? 'Approved clubs in the Juvenile competition will '
-                            'appear here.'
-                        : 'No team or child matches "$_search".',
-                  ),
-                )
-              else ...[
-                for (final team in shownTeams) ...[
-                  _JuvenileTeamCard(
-                    team: team,
-                    groups: stats[team.id] ?? const {},
-                    onTap: () =>
-                        context.open(Routes.adminTeamJuvenile(team.id)),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                  child: Text(
-                    'Tap a team to see its children by age group, with '
-                    'photo, date of birth and parent. Decisions are made on '
-                    'the screening day.',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ],
+    return _page([
+      viewSwitch,
+      const SizedBox(height: 12),
+      SummaryCard(
+        label: 'Juvenile · waiting for screening',
+        big: '$waitingAll ${waitingAll == 1 ? 'child' : 'children'}',
+        small: 'waiting',
+        watermark: Icons.child_care_rounded,
+        colors: AppColors.violetGradient,
+        darkColors: AppColors.darkVioletGradient,
+        glass: [
+          for (final group in AgeGroup.values)
+            GlassFact(
+              number: '${waitingIn(group)}',
+              word: group.label,
+              gold: waitingIn(group) > 0,
+            ),
+          GlassFact(
+            number: '${_bansIn(Competition.juvenile)}',
+            word: 'suspended',
+            arrow: true,
+            onTap: () => context.open(Routes.adminSuspended),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      const NextScreeningStrip(),
+      const SizedBox(height: 14),
+      if (matchingChildren.isNotEmpty) ...[
+        LineTitle('Children · ${matchingChildren.length}'),
+        for (final child in matchingChildren) ...[
+          _PlayerResult(
+            player: child,
+            query: _search,
+            onTap: () =>
+                context.pushKeepingHome(Routes.adminJuvenileChild(child.id)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 6),
+      ],
+      if (shownTeams.isEmpty && matchingChildren.isEmpty)
+        searching
+            ? EmptyArt.noMatch(
+                query: _search,
+                message:
+                    'No team or child matches "${_search.trim()}". Check the '
+                    'spelling, or search by player ID.',
+              )
+            : const EmptyArt(
+                title: 'No juvenile teams yet',
+                message:
+                    'Approved clubs in the Juvenile competition will appear '
+                    'here.',
+                icon: Icons.child_care_rounded,
+                tick: false,
+              )
+      else ...[
+        LineTitle(
+          searching
+              ? 'Teams · ${shownTeams.length}'
+              : 'Juvenile teams · waiting first',
+        ),
+        for (final team in shownTeams) ...[
+          _JuvenileTeamCard(
+            team: team,
+            groups: stats[team.id] ?? const {},
+            query: _search,
+            onTap: () => context.open(Routes.adminTeamJuvenile(team.id)),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+          child: Text(
+            'Tap a team to see its children by age group, with photo, date '
+            'of birth and parent. Decisions are made on the screening day.',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
-    );
+    ]);
   }
 
-  Widget _body(List<Team> teams, List<Player> players) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-
+  Widget _body(Widget viewSwitch, List<Team> teams, List<Player> players) {
     // Count each team's players by status (one pass over all players)
     final stats = <String, _TeamStats>{};
     for (final player in players) {
       stats.putIfAbsent(player.teamId, _TeamStats.new).add(player.status);
     }
 
-    final pendingTotal =
-        players.where((p) => p.status == ApprovalStatus.pending).length;
-    final approvedTotal =
-        players.where((p) => p.status == ApprovalStatus.approved).length;
+    final pendingTotal = players
+        .where((p) => p.status == ApprovalStatus.pending)
+        .length;
+    final approvedTotal = players
+        .where((p) => p.status == ApprovalStatus.approved)
+        .length;
 
     // Filter teams by the search, then: most to review first, then A to Z
-    final query = _search.trim().toLowerCase();
-    final shownTeams = teams
-        .where((team) =>
-            query.isEmpty ||
-            team.name.toLowerCase().contains(query) ||
-            team.shortName.toLowerCase().contains(query))
-        .toList()
-      ..sort((a, b) {
-        final byPending = (stats[b.id]?.pending ?? 0)
-            .compareTo(stats[a.id]?.pending ?? 0);
-        return byPending != 0
-            ? byPending
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
+    final shownTeams =
+        teams
+            .where(
+              (team) => matchesSearch(_search, [team.name, team.shortName]),
+            )
+            .toList()
+          ..sort((a, b) {
+            final byPending = (stats[b.id]?.pending ?? 0).compareTo(
+              stats[a.id]?.pending ?? 0,
+            );
+            return byPending != 0
+                ? byPending
+                : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
 
     // Players matching the search (name, player ID or #10), max 20
-    final matchingPlayers = query.isEmpty
+    final searching = _search.trim().isNotEmpty;
+    final matchingPlayers = !searching
         ? const <Player>[]
-        : players.where((p) => p.matches(query)).take(20).toList();
+        : players.where((p) => p.matches(_search)).take(20).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        ResponsiveCenter(
-          maxWidth: 720,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  _TotalCard(
-                    value: pendingTotal,
-                    label: 'To review',
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.darkPendingText
-                        : AppColors.goldInk,
-                  ),
-                  const SizedBox(width: 10),
-                  _TotalCard(
-                    value: approvedTotal,
-                    label: 'Approved',
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.darkGreen
-                        : AppColors.ghanaGreen,
-                  ),
-                  const SizedBox(width: 10),
-                  _TotalCard(
-                    value: teams.length,
-                    label: 'Teams',
-                    color: scheme.onSurface,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const _SuspendedTile(),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('division-search'),
-                decoration: const InputDecoration(
-                  hintText: 'Team, player name or player ID',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: (value) => setState(() => _search = value),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  'Teams with players awaiting review appear first.',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Single players found by the search
-              if (matchingPlayers.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                _SmallHeading('Players · ${matchingPlayers.length}'),
-                for (final player in matchingPlayers) ...[
-                  _PlayerResult(
-                    player: player,
-                    onTap: () =>
-                        context.pushKeepingHome(Routes.adminPlayer(player.id)),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                const SizedBox(height: 8),
-                _SmallHeading('Teams · ${shownTeams.length}'),
-              ],
-
-              if (shownTeams.isEmpty && matchingPlayers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 40),
-                  child: EmptyView(
-                    icon: Icons.groups_outlined,
-                    title: query.isEmpty ? 'No teams yet' : 'No match',
-                    message: query.isEmpty
-                        ? 'Approved teams and their players will appear here.'
-                        : 'No team or player matches "$_search".',
-                  ),
-                )
-              else
-                for (final team in shownTeams) ...[
-                  _TeamCard(
-                    team: team,
-                    stats: stats[team.id] ?? _TeamStats(),
-                    onTap: () =>
-                        context.open(Routes.adminTeamPlayers(team.id)),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-            ],
+    return _page([
+      viewSwitch,
+      const SizedBox(height: 12),
+      SummaryCard(
+        label: 'Division · ${Season.label(Season.current)}',
+        big: '$pendingTotal ${pendingTotal == 1 ? 'player' : 'players'}',
+        small: 'to review',
+        watermark: AppIcons.players,
+        glass: [
+          GlassFact(number: '$approvedTotal', word: 'approved'),
+          GlassFact(number: '${teams.length}', word: 'teams'),
+          GlassFact(
+            number: '${_bansIn(Competition.division)}',
+            word: 'suspended',
+            arrow: true,
+            onTap: () => context.open(Routes.adminSuspended),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Division · 7 | Juvenile · 62" at the top of the tab (board J5).
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({
-    required this.juvenile,
-    required this.toReview,
-    required this.waiting,
-    required this.onChanged,
-  });
-
-  final bool juvenile;
-
-  /// Division players to review
-  final int toReview;
-
-  /// Juvenile players waiting for screening
-  final int waiting;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: ResponsiveCenter(
-        maxWidth: 720,
-        child: CountTabs<bool>(
-          tabs: [
-            CountTab(
-              value: false,
-              label: 'Division',
-              count: toReview,
-              highlight: true,
-            ),
-            CountTab(
-              value: true,
-              label: 'Juvenile',
-              count: waiting,
-              highlight: true,
-            ),
-          ],
-          selected: juvenile,
-          onChanged: onChanged,
-        ),
+        ],
       ),
-    );
+      const SizedBox(height: 14),
+      // Single players found by the search
+      if (matchingPlayers.isNotEmpty) ...[
+        LineTitle('Players · ${matchingPlayers.length}'),
+        for (final player in matchingPlayers) ...[
+          _PlayerResult(
+            player: player,
+            query: _search,
+            onTap: () => context.pushKeepingHome(Routes.adminPlayer(player.id)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 6),
+      ],
+      if (shownTeams.isEmpty && matchingPlayers.isEmpty)
+        searching
+            ? EmptyArt.noMatch(
+                query: _search,
+                message:
+                    'No team or player matches "${_search.trim()}". Check '
+                    'the spelling, or search by player ID or #number.',
+              )
+            : const EmptyArt(
+                title: 'No teams yet',
+                message: 'Approved teams and their players will appear here.',
+                tick: false,
+              )
+      else ...[
+        LineTitle(
+          searching
+              ? 'Teams · ${shownTeams.length}'
+              : 'Teams · to review first',
+        ),
+        for (final team in shownTeams) ...[
+          _TeamCard(
+            team: team,
+            stats: stats[team.id] ?? _TeamStats(),
+            query: _search,
+            onTap: () => context.open(Routes.adminTeamPlayers(team.id)),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    ]);
   }
 }
 
@@ -444,95 +425,118 @@ class _GroupCount {
   int waiting = 0;
 }
 
-/// A juvenile team: logo, name and one chip per age group:
-/// gold "U13 · 9 waiting", or grey "U17 · 4" when nobody waits.
+/// A juvenile team (MT3): a rounded-square logo (a gold ring for a club's
+/// "B" side), its juvenile name, "29 children", one pill per age group
+/// (gold "U13 · 4 waiting", violet "U15 · 12") and on the right gold
+/// "6 waiting" or green "Screened". Gold edge when children wait.
 class _JuvenileTeamCard extends StatelessWidget {
   const _JuvenileTeamCard({
     required this.team,
     required this.groups,
+    required this.query,
     required this.onTap,
   });
 
   final Team team;
   final Map<AgeGroup, _GroupCount> groups;
+  final String query;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldBg = isDark ? AppColors.darkPendingBg : AppColors.pendingBg;
-    final goldInk = isDark ? AppColors.darkPendingText : AppColors.pendingText;
-    final greyBg = isDark ? AppColors.darkBorder : AppColors.segmentTrack;
+    final total = groups.values.fold(0, (sum, c) => sum + c.total);
+    final waiting = groups.values.fold(0, (sum, c) => sum + c.waiting);
+    // A club in both competitions plays its juvenile matches as "… B"
+    final isBSide =
+        team.categories.contains(Competition.division) &&
+        team.categories.contains(Competition.juvenile);
 
-    final chips = [
+    final pills = [
       for (final group in AgeGroup.values)
         if (groups[group] case final count?)
           count.waiting > 0
-              ? _Pill(
-                  text: '${group.label} · ${count.waiting} waiting',
-                  background: goldBg,
-                  foreground: goldInk,
+              ? TonePill(
+                  '${group.label} · ${count.waiting} waiting',
+                  PillTone.gold,
                 )
-              : _Pill(
-                  text: '${group.label} · ${count.total}',
-                  background: greyBg,
-                  foreground: scheme.onSurfaceVariant,
-                ),
+              : TonePill('${group.label} · ${count.total}', PillTone.violet),
     ];
 
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              TeamLogo(
-                label: initialsFor(team.name),
-                color: team.logoColor,
-                url: team.logoUrl,
-                size: 46,
+    Widget logo(double size) => TeamLogo(
+      label: team.sideShortName(Competition.juvenile),
+      color: team.logoColor,
+      url: team.logoUrl,
+      size: size,
+      square: true,
+    );
+
+    return EdgeCard(
+      edge: waiting > 0 ? CardEdge.waiting : null,
+      onTap: onTap,
+      child: Row(
+        children: [
+          if (isBSide)
+            Container(
+              key: const ValueKey('bSideRing'),
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.ghanaGold, width: 2),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      team.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    if (chips.isEmpty)
-                      Text(
-                        'No juvenile players yet',
-                        style: textTheme.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      )
-                    else
-                      Wrap(spacing: 6, runSpacing: 6, children: chips),
-                  ],
+              child: logo(38),
+            )
+          else
+            logo(46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HighlightText(
+                  team.sideName(Competition.juvenile),
+                  query: query,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
+                Text(
+                  total == 0
+                      ? 'No juvenile players yet'
+                      : '$total ${total == 1 ? 'child' : 'children'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (pills.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Wrap(spacing: 4, runSpacing: 4, children: pills),
+                ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 110),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (waiting > 0)
+                  TonePill('$waiting waiting', PillTone.gold)
+                else if (total > 0)
+                  const TonePill('Screened', PillTone.green),
+                const SizedBox(height: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -558,230 +562,90 @@ class _TeamStats {
   }
 }
 
-/// One of the three numbers at the top (To review / Approved / Teams).
-/// SP2 (3.1e1): "Suspended · 3 now" opens everyone suspended.
-class _SuspendedTile extends ConsumerWidget {
-  const _SuspendedTile();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(faBansProvider).length;
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final (bg, ink) = banColours(context);
-    return Material(
-      color: scheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.open(Routes.adminSuspended),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.block_rounded, color: ink, size: 19),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Suspended players',
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Text(
-                count == 0 ? 'None now' : '$count now',
-                style: textTheme.labelMedium?.copyWith(
-                  color: count == 0 ? scheme.onSurfaceVariant : ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TotalCard extends StatelessWidget {
-  const _TotalCard({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  final int value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: scheme.outline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$value',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-            Text(
-              label,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallHeading extends StatelessWidget {
-  const _SmallHeading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
-            ),
-      ),
-    );
-  }
-}
-
-/// A team: logo, name, "19 players · 14 approved", a coloured progress bar
-/// (green approved, gold pending, red rejected) and "4 to review".
+/// A team (MT3): a rounded-square logo, its name, "19 players · 14
+/// approved", the coloured bar (green approved, gold pending, red
+/// rejected) and on the right gold "4 to review" or green "Up to date".
+/// Gold edge when players wait for review.
 class _TeamCard extends StatelessWidget {
   const _TeamCard({
     required this.team,
     required this.stats,
+    required this.query,
     required this.onTap,
   });
 
   final Team team;
   final _TeamStats stats;
+  final String query;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final summary = stats.total == 0
         ? 'No players yet'
         : '${stats.total} ${stats.total == 1 ? 'player' : 'players'} · '
-            '${stats.approved} approved';
+              '${stats.approved} approved';
 
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              TeamLogo(
-                label: initialsFor(team.name),
-                color: team.logoColor,
-                url: team.logoUrl,
-                size: 46,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      team.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      summary,
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    if (stats.total > 0) ...[
-                      const SizedBox(height: 6),
-                      _ProgressBar(stats: stats),
-                    ],
-                  ],
+    return EdgeCard(
+      edge: stats.pending > 0 ? CardEdge.waiting : null,
+      onTap: onTap,
+      child: Row(
+        children: [
+          TeamLogo(
+            label: initialsFor(team.name),
+            color: team.logoColor,
+            url: team.logoUrl,
+            size: 46,
+            square: true,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HighlightText(
+                  team.name,
+                  query: query,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (stats.pending > 0)
-                    _Pill(
-                      text: '${stats.pending} to review',
-                      background: AppColors.ghanaGold,
-                      foreground: AppColors.onGold,
-                    )
-                  else if (stats.total > 0)
-                    _Pill(
-                      text: 'Up to date',
-                      background: isDark
-                          ? AppColors.darkApprovedBg
-                          : AppColors.approvedBg,
-                      foreground: isDark
-                          ? AppColors.darkApprovedText
-                          : AppColors.approvedText,
-                    ),
-                  const SizedBox(height: 6),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                Text(
+                  summary,
+                  style: TextStyle(
+                    fontSize: 11,
                     color: scheme.onSurfaceVariant,
                   ),
+                ),
+                if (stats.total > 0) ...[
+                  const SizedBox(height: 6),
+                  _ProgressBar(stats: stats),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 110),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (stats.pending > 0)
+                  TonePill('${stats.pending} to review', PillTone.gold)
+                else if (stats.total > 0)
+                  const TonePill('Up to date', PillTone.green),
+                const SizedBox(height: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -800,7 +664,10 @@ class _ProgressBar extends StatelessWidget {
 
     Widget part(int count, Color color) => count == 0
         ? const SizedBox.shrink()
-        : Expanded(flex: count, child: ColoredBox(color: color));
+        : Expanded(
+            flex: count,
+            child: ColoredBox(color: color),
+          );
 
     return ExcludeSemantics(
       child: ClipRRect(
@@ -813,8 +680,10 @@ class _ProgressBar extends StatelessWidget {
             // Without this, an empty ColoredBox is 0 px tall and invisible.
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              part(stats.approved,
-                  isDark ? AppColors.darkGreen : AppColors.ghanaGreen),
+              part(
+                stats.approved,
+                isDark ? AppColors.darkGreen : AppColors.ghanaGreen,
+              ),
               part(stats.pending, AppColors.ghanaGold),
               part(stats.rejected, scheme.error),
             ],
@@ -825,109 +694,59 @@ class _ProgressBar extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.text,
-    required this.background,
-    required this.foreground,
+/// A player found by the search (MT3): photo, name (the matching letters
+/// marked), "Team · ID · #10" (a child: "Team · ID · U13"), ›.
+class _PlayerResult extends StatelessWidget {
+  const _PlayerResult({
+    required this.player,
+    required this.query,
+    required this.onTap,
   });
 
-  final String text;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: foreground,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-/// A player found by the search: photo, name, team · ID, status.
-class _PlayerResult extends StatelessWidget {
-  const _PlayerResult({required this.player, required this.onTap});
-
   final Player player;
+  final String query;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final code = player.playerCode;
-
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              PlayerAvatar(name: player.fullName, url: player.thumbUrl),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      player.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      [
-                        player.teamName,
-                        ?player.ageGroup?.label,
-                        '#${player.jerseyNo}',
-                        ?code,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
+    return EdgeCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          PlayerAvatar(name: player.fullName, url: player.thumbUrl),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HighlightText(
+                  player.fullName,
+                  query: query,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              // Juvenile children waiting: "Screening", not "Pending"
-              if (player.isWaitingForScreening)
-                _Pill(
-                  text: 'Screening',
-                  background: isDark
-                      ? AppColors.darkPendingBg
-                      : AppColors.pendingBg,
-                  foreground: isDark
-                      ? AppColors.darkPendingText
-                      : AppColors.pendingText,
-                )
-              else
-                StatusBadge(status: player.status),
-            ],
+                HighlightText(
+                  [
+                    player.teamName,
+                    ?player.playerCode,
+                    player.ageGroup?.label ?? '#${player.jerseyNo}',
+                  ].join(' · '),
+                  query: query,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+        ],
       ),
     );
   }
