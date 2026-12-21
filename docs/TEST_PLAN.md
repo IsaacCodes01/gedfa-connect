@@ -36,6 +36,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] **Offline, never signed in on this phone / browser** (or clear the site data, then log in, then go offline before Home loads): ✅ the lines run, then after 8 s "No internet connection", a wifi-off icon in gold, "Turn on your mobile data or Wi-Fi, then try again." and **Try again**
 - [ ] Try again while still offline: ✅ the lines start over ("Warming up…", no greeting), the message comes back after 8 s. Turn the internet on, Try again → ✅ your Home
 - [ ] **Connection dropped:** Wi-Fi on but the Firestore emulator stopped (or a Wi-Fi with no internet), on a browser with no saved copy: ✅ after 8 s "Connection dropped", "We can't reach GEDFA's server…" and Try again; start the emulator, Try again → ✅ goes in
+- [ ] Offline on any Home (FA, team, referee): ✅ the line at the bottom says "Showing what you saw last time. It updates when you're back online." (clock icon); back online → ✅ "Live · updates by itself"
 - [ ] Offline and logged out: ✅ the intro (first time) or Log in, with the offline banner
 - [ ] Log out, then log in as someone else on the same phone: ✅ their own Home (the first person's role is never used)
 - [ ] Pages loading: open Match details, a player, League settings: ✅ rolling football with the screen's own words ("Loading the match…")

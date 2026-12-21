@@ -16,6 +16,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
 
 /// RD1 (3.5b): the referee's Home. Next appointment (my place, kick-off,
 /// venue, kits and a referee colour that doesn't clash, the other
@@ -105,6 +106,7 @@ class RefereeHomeScreen extends ConsumerWidget {
         ),
       const DashboardSectionTitle(title: 'From GEDFA'),
       _FromGedfa(),
+      const LiveNote(),
     ];
 
     return Scaffold(

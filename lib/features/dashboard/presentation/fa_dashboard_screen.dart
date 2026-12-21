@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/needs_you_
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/player_charts.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
 
 /// FA: the Home tab, the first screen after signing in (2.12, mockup
 /// 2.12-fa-dashboard).
@@ -94,7 +95,7 @@ class FaDashboardScreen extends ConsumerWidget {
       SeasonStatsCard(wide: wide),
       const DashboardSectionTitle(title: 'Coming later', trailing: 'Phase 4'),
       ComingLater(wide: wide),
-      const _LiveNote(),
+      const LiveNote(),
     ];
 
     final List<Widget> content = wide
@@ -149,35 +150,6 @@ class FaDashboardScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The line at the bottom: the numbers change by themselves.
-class _LiveNote extends StatelessWidget {
-  const _LiveNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.bolt_rounded, size: 15, color: muted),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              'Live · updates by itself',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: muted),
-            ),
-          ),
-        ],
       ),
     );
   }

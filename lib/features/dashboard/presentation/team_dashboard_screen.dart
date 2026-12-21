@@ -42,6 +42,7 @@ import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
 
 /// Team: the Home tab, the first screen after signing in (TDa, mockup
 /// td-team-dashboard TD1–TD3). The blue header, the Division | Juvenile
@@ -82,7 +83,8 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: teamAsync.when(
-          loading: () => const LoadingView(message: "Getting your team's news…"),
+          loading: () =>
+              const LoadingView(message: "Getting your team's news…"),
           error: (error, _) => ErrorView(
             message: appErrorMessage(error),
             onRetry: () => ref.invalidate(myTeamProvider),
@@ -281,7 +283,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
         trailing: 'After match reports',
       ),
       ComingLater(wide: wide, items: teamComingLater),
-      const _LiveNote(),
+      const LiveNote(),
     ];
 
     final List<Widget> content = wide
@@ -638,33 +640,5 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
                 'play · full squad is ${r.full}',
             onTap: () => context.open(Routes.team),
           );
-  }
-}
-
-/// The line at the bottom: the numbers change by themselves.
-class _LiveNote extends StatelessWidget {
-  const _LiveNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.bolt_rounded, size: 15, color: muted),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              'Live · updates by itself',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: muted),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
