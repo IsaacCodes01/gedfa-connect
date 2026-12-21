@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
+import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
@@ -62,46 +63,48 @@ class PlayerSection {
     required this.title,
     required this.accent,
     required this.players,
+    this.code = '',
   });
 
   final String title; // e.g. "Defenders" or "Left-back (LB)"
   final Color accent;
+
+  /// In the coloured square before the title (MT-i): "GK", "DEF", "LB".
+  final String code;
   final List<Player> players;
 
   /// Average age in full years, e.g. 22.
   int get averageAge => players.isEmpty
       ? 0
       : (players.map((p) => p.age).reduce((a, b) => a + b) / players.length)
-          .round();
+            .round();
 }
 
 /// Plural name and accent colour of each position group.
+/// MT-i (mockup MT5): solid squares with white letters, the same in dark
+/// mode.
 (String, Color) groupStyle(PositionGroup group, {required bool isDark}) =>
     switch (group) {
-      PositionGroup.gk => (
-          'Goalkeepers',
-          isDark ? AppColors.darkPendingText : AppColors.goldInk
-        ),
-      PositionGroup.def => (
-          'Defenders',
-          isDark ? AppColors.darkLink : AppColors.deepBlue
-        ),
-      PositionGroup.mid => (
-          'Midfielders',
-          isDark ? AppColors.darkGreen : AppColors.ghanaGreen
-        ),
-      PositionGroup.fwd => (
-          'Forwards',
-          isDark ? AppColors.darkError : AppColors.ghanaRed
-        ),
+      PositionGroup.gk => ('Goalkeepers', AppColors.tileOrange),
+      PositionGroup.def => ('Defenders', AppColors.deepBlue),
+      PositionGroup.mid => ('Midfielders', AppColors.greenInk),
+      PositionGroup.fwd => ('Forwards', AppColors.error),
     };
 
+/// "GK", "DEF", "MID", "FWD" in a section's square.
+String groupCode(PositionGroup group) => switch (group) {
+  PositionGroup.gk => 'GK',
+  PositionGroup.def => 'DEF',
+  PositionGroup.mid => 'MID',
+  PositionGroup.fwd => 'FWD',
+};
+
 /// Sorts players by position group, then jersey number.
-List<Player> sortedBySquadOrder(Iterable<Player> players) => [...players]
-  ..sort((a, b) {
-    final byGroup = a.positionGroup.index.compareTo(b.positionGroup.index);
-    return byGroup != 0 ? byGroup : a.jerseyNo.compareTo(b.jerseyNo);
-  });
+List<Player> sortedBySquadOrder(Iterable<Player> players) =>
+    [...players]..sort((a, b) {
+      final byGroup = a.positionGroup.index.compareTo(b.positionGroup.index);
+      return byGroup != 0 ? byGroup : a.jerseyNo.compareTo(b.jerseyNo);
+    });
 
 /// One section per position group that has players:
 /// Goalkeepers, Defenders, Midfielders, Forwards.
@@ -116,6 +119,7 @@ List<PlayerSection> sectionsByGroup(
         PlayerSection(
           title: groupStyle(group, isDark: isDark).$1,
           accent: groupStyle(group, isDark: isDark).$2,
+          code: groupCode(group),
           players: [
             for (final p in sorted)
               if (p.positionGroup == group) p,
@@ -139,6 +143,7 @@ List<PlayerSection> sectionsByPosition(
         PlayerSection(
           title: '${position.label} (${position.code})',
           accent: accent,
+          code: position.code,
           players: [
             for (final p in sorted)
               if (p.position == position) p,
@@ -159,9 +164,13 @@ class PositionRows extends StatelessWidget {
     this.extras = const {},
     this.selecting = false,
     this.picked = const {},
+    this.query = '',
   });
 
   final List<PlayerSection> sections;
+
+  /// The search words, marked on the names and IDs (MT-i).
+  final String query;
   final CardLine cardLine;
   final ValueChanged<Player> onTap;
 
@@ -189,6 +198,7 @@ class PositionRows extends StatelessWidget {
             extras: extras,
             selecting: selecting,
             picked: picked,
+            query: query,
           ),
       ],
     );
@@ -204,9 +214,11 @@ class _Section extends StatelessWidget {
     required this.extras,
     required this.selecting,
     required this.picked,
+    required this.query,
   });
 
   final PlayerSection section;
+  final String query;
   final CardLine cardLine;
   final ValueChanged<Player> onTap;
   final String Function(PlayerSection section)? headingTrailing;
@@ -227,42 +239,82 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Heading: coloured bar + "Defenders · 5" (+ "Avg age 22")
+          // Heading (MT-i): [DEF] Defenders 4 ——— (+ "Avg age 22")
           Padding(
-            padding: const EdgeInsets.only(left: 2, right: 4, bottom: 10),
+            padding: const EdgeInsets.only(left: 2, right: 2, bottom: 10),
             child: Row(
               children: [
                 Container(
-                  width: 4,
-                  height: 18,
+                  width: 26,
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: section.accent,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Semantics(
-                    header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      '${section.title} · ${players.length}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.darkInfoText
-                            : AppColors.infoText,
+                      section.code,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                 ),
-                if (headingTrailing != null)
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    label: '${section.title}, ${players.length}',
+                    excludeSemantics: true,
+                    child: Text.rich(
+                      TextSpan(
+                        text: section.title,
+                        children: [
+                          TextSpan(
+                            text: '  ${players.length}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    height: 1,
+                    color: isDark
+                        ? AppColors.darkCardBorder
+                        : AppColors.cardBorder,
+                  ),
+                ),
+                if (headingTrailing != null) ...[
+                  const SizedBox(width: 8),
                   Text(
                     headingTrailing!(section),
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
+                ],
               ],
             ),
           ),
@@ -289,8 +341,10 @@ class _Section extends StatelessWidget {
                                         cardLine: cardLine,
                                         extra: extras[players[i + c].id],
                                         selecting: selecting,
-                                        selected:
-                                            picked.contains(players[i + c].id),
+                                        selected: picked.contains(
+                                          players[i + c].id,
+                                        ),
+                                        query: query,
                                         onTap: () => onTap(players[i + c]),
                                       )
                                     : const SizedBox.shrink(),
@@ -312,9 +366,11 @@ class _Section extends StatelessWidget {
 
 // ── One card ─────────────────────────────────────────────────────────────
 
-/// Passport photo with #number and status, then the name and a small line
-/// (see [CardLine]). Pending: gold border. Rejected: red border.
-/// Selected (FA select mode): blue border and a tick.
+/// One player (MT-i, mockup MT5): the photo with the number bubble (and
+/// the gold C / VC), a small status strip under it, then the name and a
+/// small line (see [CardLine]). Rejected: a soft red border. Selected (FA
+/// select mode): a blue border and a tick. Shared by the Squad, Positions,
+/// Profiles and the FA's team page.
 class PlayerGridCard extends ConsumerWidget {
   const PlayerGridCard({
     super.key,
@@ -324,6 +380,7 @@ class PlayerGridCard extends ConsumerWidget {
     this.extra,
     this.selecting = false,
     this.selected = false,
+    this.query = '',
   });
 
   final Player player;
@@ -333,6 +390,9 @@ class PlayerGridCard extends ConsumerWidget {
   final bool selecting;
   final bool selected;
 
+  /// Search words to mark on the name and the player ID.
+  final String query;
+
   /// The small second line under the name.
   String get _line {
     final code = player.playerCode;
@@ -341,54 +401,41 @@ class PlayerGridCard extends ConsumerWidget {
     final approved = player.status == ApprovalStatus.approved;
 
     return switch (cardLine) {
-      CardLine.squad => switch (player.status) {
-          ApprovalStatus.approved => code == null ? pos : '$code · $pos',
-          ApprovalStatus.pending => player.isJuvenile
-              ? '$pos · waiting for screening'
-              : '$pos · awaiting FA',
-          ApprovalStatus.rejected => player.notEligible
-              ? '$pos · not eligible'
-              : '$pos · needs correcting',
-        },
-      CardLine.fa =>
-        approved && code != null ? '$code · $pos' : '$pos · $age',
+      // The strip says the status (MT-i): "GE26-0007 · RCB" or "LB"
+      CardLine.squad => code == null ? pos : '$code · $pos',
+      CardLine.fa => approved && code != null ? '$code · $pos' : '$pos · $age',
       CardLine.positionAndAge => '$pos · $age',
     };
   }
 
-  /// The bottom strip for the registration status.
-  static (String, Color, Color) _registrationStrip(
-    ApprovalStatus status,
-    bool isDark, {
-    bool juvenile = false,
-    bool notEligible = false,
-  }) =>
-      switch (status) {
-        ApprovalStatus.approved => (
-            'Approved',
-            isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
-            isDark ? AppColors.darkApprovedText : AppColors.approvedText,
-          ),
-        ApprovalStatus.pending => (
-            juvenile ? 'Screening' : 'Pending',
-            AppColors.ghanaGold,
-            AppColors.onGold,
-          ),
-        ApprovalStatus.rejected => (
-            // Juvenile (2.14d): final, or sent back to correct
-            !juvenile
-                ? 'Rejected'
-                : notEligible
-                    ? 'Not eligible'
-                    : 'To correct',
-            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
-            isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
-          ),
-      };
+  /// The strip's words for the registration status. The team reads what
+  /// it must do ("Awaiting FA", "Correct it"); the FA its own words.
+  String _registrationWords() {
+    final squad = cardLine == CardLine.squad;
+    return switch (player.status) {
+      ApprovalStatus.approved => 'Approved',
+      ApprovalStatus.pending =>
+        player.isJuvenile
+            ? 'Screening'
+            : squad
+            ? 'Awaiting FA'
+            : 'Pending',
+      // Juvenile (2.14d): final, or sent back to correct
+      ApprovalStatus.rejected =>
+        player.isJuvenile
+            ? (player.notEligible
+                  ? 'Not eligible'
+                  : squad
+                  ? 'Not passed'
+                  : 'To correct')
+            : squad
+            ? 'Correct it'
+            : 'Rejected',
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final status = player.status;
@@ -396,186 +443,190 @@ class PlayerGridCard extends ConsumerWidget {
     final isRejected = status == ApprovalStatus.rejected;
     final faded = selecting && !isPending;
 
-    final banLeft = extra?.banLeft;
-    final borderColor = selected
-        ? scheme.primary
-        : banLeft != null
-        ? scheme.error
-        : isPending
-            ? AppColors.ghanaGold
-            : isRejected
-                ? scheme.error
-                : scheme.outline;
-    final thickBorder = selected || isPending || isRejected || banLeft != null;
+    final green = (
+      isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+      isDark ? AppColors.darkApprovedText : AppColors.approvedText,
+    );
+    final gold = (
+      isDark ? AppColors.darkPendingBg : AppColors.goldBg,
+      isDark ? AppColors.darkPendingText : AppColors.goldInk,
+    );
+    final red = (
+      isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+      isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
+    );
+    const solidRed = (AppColors.ghanaRed, Colors.white);
 
+    final banLeft = extra?.banLeft;
     // Approved players on the Player profiles tab show their availability
-    final availability =
-        status == ApprovalStatus.approved ? extra?.availability : null;
-    final (statusText, statusBg, statusInk) = banLeft != null
-        ? (
-            'Suspended · $banLeft left',
-            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
-            isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
-          )
+    final availability = status == ApprovalStatus.approved
+        ? extra?.availability
+        : null;
+    final (statusText, (statusBg, statusInk)) = banLeft != null
+        ? ('Suspended · $banLeft left', solidRed)
         : switch (availability) {
-      Availability.available => (
-          'Available',
-          isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
-          isDark ? AppColors.darkApprovedText : AppColors.approvedText,
-        ),
-      Availability.injured => (
-          'Injured',
-          isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
-          isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
-        ),
-      Availability.unavailable => (
-          'Unavailable',
-          isDark ? AppColors.darkBorder : AppColors.trackSoft,
-          isDark ? AppColors.darkInfoText : AppColors.muted,
-        ),
-      null => _registrationStrip(
-          status,
-          isDark,
-          juvenile: player.isJuvenile,
-          notEligible: player.notEligible,
-        ),
-    };
+            Availability.available => ('Available', green),
+            Availability.injured => ('Injured', solidRed),
+            Availability.unavailable => (
+              'Unavailable',
+              (
+                isDark ? AppColors.darkTrack : AppColors.track,
+                scheme.onSurfaceVariant,
+              ),
+            ),
+            null => (
+              _registrationWords(),
+              switch (status) {
+                ApprovalStatus.approved => green,
+                ApprovalStatus.pending => gold,
+                ApprovalStatus.rejected => red,
+              },
+            ),
+          };
     final badge = extra?.badge;
     final extraLine = extra?.line;
+
+    final borderColor = selected
+        ? scheme.primary
+        : isRejected
+        ? (isDark ? AppColors.darkDangerLine : AppColors.dangerLine)
+        : (isDark ? AppColors.darkCardBorder : AppColors.cardBorder);
 
     // The full 300×400 photo: the 96×128 thumbnail looks blurry this big.
     // Data saver: a silhouette instead of downloading photos.
     final photo = ref.watch(dataSaverProvider) ? null : player.photoUrl;
-    final silhouette = ColoredBox(
-      color: isDark ? AppColors.darkInfoBg : AppColors.navPill,
-      child: Center(
-        child: Icon(
-          Icons.person,
-          size: 48,
-          color: isDark ? AppColors.darkInfoLine : AppColors.infoLine,
+    final tones = AppColors.photoTones;
+    final silhouette = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tones[player.jerseyNo % tones.length], AppColors.heroDark],
         ),
       ),
+      child: const Align(
+        alignment: Alignment.bottomCenter,
+        child: Icon(Icons.person_rounded, size: 70, color: Colors.white70),
+      ),
     );
+    final small = TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant);
 
     return Semantics(
       button: true,
       selected: selecting ? selected : null,
-      label: '${player.fullName}, number ${player.jerseyNo}, '
+      label:
+          '${player.fullName}, number ${player.jerseyNo}, '
           '${player.position.label}, $statusText',
       excludeSemantics: true,
       child: Opacity(
         opacity: faded ? 0.45 : 1,
-        child: Material(
-          color: scheme.surface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: borderColor, width: thickBorder ? 2 : 1),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: isDark ? null : cardShadow,
           ),
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Photo (3:4) with the number and status on top
-                AspectRatio(
-                  aspectRatio: 3 / 4,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      photo == null || photo.isEmpty
-                          ? silhouette
-                          : Image.network(
-                              photo,
-                              fit: BoxFit.cover,
-                              // Sharper shrinking than the default (medium)
-                              filterQuality: FilterQuality.high,
-                              errorBuilder: (_, _, _) => silhouette,
-                            ),
-                      Positioned(
-                        left: 6,
-                        top: 6,
-                        child: _NumberChip(number: player.jerseyNo),
-                      ),
-                      if (selecting && isPending)
-                        Positioned(
-                          right: 6,
-                          top: 6,
-                          child: _TickBox(selected: selected),
-                        ),
-                      if (badge != null && !selecting)
-                        Positioned(
-                          right: 6,
-                          top: 6,
-                          child: _ArmbandBadge(text: badge),
-                        ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          color: statusBg,
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          alignment: Alignment.center,
-                          // "SUSPENDED · 2 LEFT" shrinks to fit a small card
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              statusText.toUpperCase(),
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: statusInk,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.4,
+          child: Material(
+            color: scheme.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: borderColor, width: selected ? 2 : 1),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Photo with the number bubble and the armband
+                  AspectRatio(
+                    aspectRatio: 1.15,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        photo == null || photo.isEmpty
+                            ? silhouette
+                            : Image.network(
+                                photo,
+                                fit: BoxFit.cover,
+                                // The face, not the shirt
+                                alignment: const Alignment(0, -0.5),
+                                // Sharper shrinking than the default
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, _, _) => silhouette,
                               ),
-                            ),
+                        Positioned(
+                          left: 6,
+                          top: 6,
+                          child: _NumberChip(number: player.jerseyNo),
+                        ),
+                        if (selecting && isPending)
+                          Positioned(
+                            right: 6,
+                            top: 6,
+                            child: _TickBox(selected: selected),
                           ),
-                        ),
-                      ),
-                    ],
+                        if (badge != null && !selecting)
+                          Positioned(
+                            right: 6,
+                            top: 6,
+                            child: _ArmbandBadge(text: badge),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        player.fullName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurface,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _line,
+                  // The status strip: "APPROVED", "SUSPENDED · 2 LEFT"
+                  Container(
+                    color: statusBg,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 2,
+                      vertical: 3,
+                    ),
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        statusText.toUpperCase(),
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: isRejected && cardLine == CardLine.squad
-                              ? scheme.error
-                              : scheme.onSurfaceVariant,
+                        style: TextStyle(
+                          color: statusInk,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
                         ),
                       ),
-                      if (extraLine != null)
-                        Text(
-                          extraLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(7, 6, 7, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        HighlightText(
+                          player.fullName,
+                          query: query,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
                             color: scheme.onSurface,
                           ),
                         ),
-                    ],
+                        const SizedBox(height: 1),
+                        HighlightText(_line, query: query, style: small),
+                        if (extraLine != null)
+                          Text(
+                            extraLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: small.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -583,6 +634,16 @@ class PlayerGridCard extends ConsumerWidget {
     );
   }
 }
+
+/// The soft shadow under a photo card (light mode only).
+const cardShadow = [
+  BoxShadow(
+    color: AppColors.softShadow,
+    blurRadius: 18,
+    offset: Offset(0, 6),
+    spreadRadius: -10,
+  ),
+];
 
 class _NumberChip extends StatelessWidget {
   const _NumberChip({required this.number});
@@ -592,17 +653,20 @@ class _NumberChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      constraints: const BoxConstraints(minWidth: 22),
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
+        color: AppColors.numberBubble,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        '#$number',
+        '$number',
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -618,9 +682,9 @@ class _ArmbandBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 24),
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      constraints: const BoxConstraints(minWidth: 22),
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: AppColors.ghanaGold,
@@ -630,8 +694,8 @@ class _ArmbandBadge extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: AppColors.onGold,
-          fontSize: 10.5,
+          color: AppColors.heroDark,
+          fontSize: 10,
           fontWeight: FontWeight.w800,
         ),
       ),

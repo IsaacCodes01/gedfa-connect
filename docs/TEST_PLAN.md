@@ -332,6 +332,20 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] A U15 match: Juvenile clubs get it, starting "U15 · Matchday …"; Division-only clubs don't
 - [ ] A whole league postponed (Competitions ⋯): each club still gets one note about its own match (no extra note)
 
+**MT-i Team Squad (MT5)**
+- [ ] App bar: the club's logo as a rounded square, name, short name · town, 🔍 and the bell (no 🔍 when there are no players)
+- [ ] Clubs in both: the Division | Juvenile pill switch (Juvenile violet); Juvenile shows U13 · U15 · U17 pills with counts
+- [ ] The navy card (violet for Juvenile): "12 players of 30", a green bar and "10 more to match-ready (18)" ("Match-ready" at 18), four boxes approved · pending (screening) · rejected (not passed) · suspended
+- [ ] Tap a box: only those players, a white ring on the box, "Showing pending players · Show everyone"; tap it again (or Show everyone) for everyone
+- [ ] A player sent back: the white card with a red edge "1 player needs correcting"; a tap shows them
+- [ ] Juvenile: the screening day as a small card with the date block, time, place, what to bring and "2 waiting"
+- [ ] Photo cards: GK / DEF / MID / FWD squares with a thin line, the number in a navy bubble, gold C / VC (set on Profiles), the strip APPROVED (green), AWAITING FA (gold), CORRECT IT (red), SUSPENDED · 2 LEFT (solid red)
+- [ ] 🔍: type "yaw", "GE26-00" or "#10": "2 players match", the words marked on the cards; nonsense shows "No match"
+- [ ] Registration closed (League settings): the grey card and the grey "Registration closed" pill (a tap explains)
+- [ ] No players: "Build your squad" and the blue "Add your first player"
+- [ ] Juveniles in the Division still at the bottom (clubs in both)
+- [ ] The same new cards on Positions, Profiles and the FA's team page (their words as before), light and dark
+
 ## Known and accepted
 
 - iPhone 8 / old Safari: PDF preview blank (fix planned in 3.3c).

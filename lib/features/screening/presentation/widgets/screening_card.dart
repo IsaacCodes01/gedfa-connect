@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/screening/data/screening_repository.dart';
 import 'package:gedfa_connect/features/screening/domain/screening_day.dart';
-import 'package:gedfa_connect/features/screening/presentation/widgets/screening_countdown.dart';
+import 'package:gedfa_connect/features/screening/presentation/widgets/date_block.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 
-/// Board J1: the blue "JUVENILE SCREENING" card on the team's Squad tab
-/// (Juvenile side). One card per coming screening day; each one goes away
+/// Board J1: the screening day on the team's Squad tab (Juvenile side;
+/// the MT-i strip). One card per coming screening day; each one goes away
 /// the day after. Nothing shows when no day is set.
 class ScreeningCards extends ConsumerWidget {
   const ScreeningCards({super.key, required this.waiting});
@@ -35,6 +36,9 @@ class ScreeningCards extends ConsumerWidget {
   }
 }
 
+/// One screening day (MT-i, mockup MT5): the calendar block, "Screening
+/// day", the time, the place and what to bring, and a gold "2 waiting"
+/// when this club has children waiting for that day.
 class _Card extends StatelessWidget {
   const _Card({required this.day, required this.waiting});
 
@@ -44,82 +48,43 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ink = scheme.onPrimary;
     final mine = day.groups.fold(0, (sum, g) => sum + (waiting[g] ?? 0));
     // "Bring: …" only when the FA typed something
-    final bring = day.note.isEmpty ? '' : ' Bring: ${day.note}';
+    final bring = day.note.isEmpty ? '' : ' · Bring: ${day.note}';
 
     return Semantics(
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: EdgeCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
           children: [
-            Text(
-              'JUVENILE SCREENING',
-              style: TextStyle(
-                color: ink.withValues(alpha: 0.85),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${day.dateText} · ${day.timeText} · ${day.venue}',
-              style: TextStyle(
-                color: ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            // "⏱ Starts in 2 days 3 h", then "Happening now" (Isaac,
-            // 3 Nov 2026). Ticks every second, like the FA's.
-            Row(
-              children: [
-                Icon(Icons.timer_outlined, size: 18, color: ink),
-                const SizedBox(width: 6),
-                ScreeningCountdown(
-                  key: ValueKey(day.id),
-                  startsAt: day.startsAt,
-                  prefix: 'Starts in ',
-                  nowText: 'Happening now',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+            DateBlock(day: day.startsAt.toLocal(), compact: true),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Screening day',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${day.groupsText} players.$bring Only children screened '
-              'that day can play this season.',
-              style: TextStyle(
-                color: ink.withValues(alpha: 0.92),
-                fontSize: 12.5,
-                height: 1.45,
+                  const SizedBox(height: 2),
+                  Text(
+                    '${day.timeText} · ${day.venue}$bring',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
             if (mine > 0) ...[
-              const SizedBox(height: 6),
-              Text(
-                mine == 1
-                    ? 'You have 1 child waiting for this day.'
-                    : 'You have $mine children waiting for this day.',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const SizedBox(width: 8),
+              TonePill('$mine waiting', PillTone.gold),
             ],
           ],
         ),

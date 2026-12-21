@@ -465,6 +465,8 @@ class GlassFact extends StatelessWidget {
     required this.word,
     this.gold = false,
     this.red = false,
+    this.green = false,
+    this.chosen = false,
     this.arrow = false,
     this.onTap,
     this.flex = 1,
@@ -481,6 +483,13 @@ class GlassFact extends StatelessWidget {
 
   /// Soft red (the Today card: matches postponed today, MT-d).
   final bool red;
+
+  /// Soft green (the Squad's approved players, MT-i).
+  final bool green;
+
+  /// The box that filters the list now (MT-i): a white ring inside it
+  /// (a dark gold one on a gold box).
+  final bool chosen;
   final bool arrow;
   final VoidCallback? onTap;
 
@@ -491,13 +500,19 @@ class GlassFact extends StatelessWidget {
         ? (dark ? AppColors.darkGoldGlass : AppColors.goldBg)
         : red
         ? AppColors.glassRed
+        : green
+        ? AppColors.glassGreen
+        : chosen
+        ? AppColors.glassChosen
         : AppColors.glassWhite;
     final ink = gold
         ? (dark ? AppColors.darkGoldGlassInk : AppColors.pendingText)
         : red
         ? AppColors.glassRedInk
+        : green
+        ? AppColors.glassGreenInk
         : Colors.white;
-    final wordInk = gold || red ? ink : Colors.white70;
+    final wordInk = gold || red || green ? ink : Colors.white70;
 
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
@@ -544,12 +559,21 @@ class GlassFact extends StatelessWidget {
 
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: chosen
+            ? BorderSide(
+                color: gold && !dark ? AppColors.pendingText : Colors.white,
+                width: 2,
+              )
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null
           ? body
           : Semantics(
               button: true,
+              selected: chosen,
               child: InkWell(onTap: onTap, child: body),
             ),
     );

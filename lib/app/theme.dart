@@ -234,6 +234,22 @@ class AppColors {
     Color(0xFF0B5A33),
   ];
   static const darkResultStrip = Color(0xFF1B3354);
+
+  // MT-i (mockup MT5): the Squad's summary boxes (green, the one chosen),
+  // the photo cards' number bubble and the backgrounds behind a player
+  // with no photo (navy at the bottom)
+  static const glassGreen = Color(0x385BD39A);
+  static const glassGreenInk = Color(0xFFC9F5DD);
+  static const glassChosen = Color(0x42FFFFFF);
+  static const numberBubble = Color(0xD90F2A4A);
+  static const photoTones = [
+    Color(0xFF3B5B85),
+    Color(0xFF56708F),
+    Color(0xFF2F4F6F),
+    Color(0xFF6B4F3A),
+    Color(0xFF4B5D6B),
+    Color(0xFF365F5A),
+  ];
 }
 
 /// The coloured icon chips on the dashboard (2.12): a soft background
