@@ -10,6 +10,7 @@ import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/official_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_pdf.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_screen.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_photos.dart';
@@ -359,5 +360,24 @@ void main() {
         isNot(contains('clip-path="url')),
       );
     });
+  });
+
+  // 3.3c: an iPhone browser draws a white page, so it gets no preview
+  test('the preview shows everywhere but in a browser on an iPhone', () {
+    expect(canPreviewSheet(isWeb: true, platform: TargetPlatform.iOS), isFalse);
+    for (final p in [
+      TargetPlatform.android,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    ]) {
+      expect(canPreviewSheet(isWeb: true, platform: p), isTrue, reason: '$p');
+    }
+    // The apps from the stores draw it with the phone's own PDF tools
+    expect(canPreviewSheet(isWeb: false, platform: TargetPlatform.iOS), isTrue);
+    expect(
+      canPreviewSheet(isWeb: false, platform: TargetPlatform.android),
+      isTrue,
+    );
   });
 }

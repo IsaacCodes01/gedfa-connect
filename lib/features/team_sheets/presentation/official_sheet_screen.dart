@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
@@ -33,6 +34,14 @@ enum SheetViewer {
   /// before, like Match details.
   team,
 }
+
+/// Whether this device can show the PDF preview (3.3c). In a browser on an
+/// iPhone or iPad (Safari, the home-screen bookmark, and every other iPhone
+/// browser, which all run on Safari's engine) the page comes out white, so
+/// the screen says the sheet is ready instead; Print and Download work
+/// there. The Android app, Android browsers and laptops show the preview.
+bool canPreviewSheet({required bool isWeb, required TargetPlatform platform}) =>
+    !(isWeb && platform == TargetPlatform.iOS);
 
 /// The team sheet as a PDF (3.3, mockup MC4), ready to print or share:
 /// the official sheet with both teams for the FA and the officials, or a
@@ -223,42 +232,66 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
         onlyTeamId: isTeam ? mine : null,
       );
       final pdf = _pdf!;
-      body = PdfPreview(
-        // The same function while nothing changed, so the preview is not
-        // drawn again on every rebuild
-        key: ValueKey(pdf),
-        build: (_) => pdf,
-        useActions: false,
-        canChangePageFormat: false,
-        canChangeOrientation: false,
-        canDebug: false,
-        maxPageWidth: 760,
-        pdfFileName: _sheet!.fileName,
-        loadingWidget: const LoadingView(message: 'Getting the official sheet…'),
-        onError: (_, e) {
-          debugPrint('Team sheet PDF preview failed: $e');
-          final text = e.toString();
-          final details = text.length > 300 ? text.substring(0, 300) : text;
-          // Made but not shown: the browser can't draw the preview (older
-          // Safari, e.g. iPhone 8). The PDF is fine, so offer to open it.
-          // Not made at all: a real fault, with the reason in small print.
-          return FutureBuilder<Uint8List>(
-            future: pdf,
-            builder: (context, made) => made.hasData
-                ? _PreviewUnavailable(
-                    details: details,
-                    onOpen: _busy ? null : _download,
-                  )
-                : made.hasError
-                ? ErrorView(
-                    message:
-                        '${appErrorMessage(made.error!)}\n\nDetails: '
-                        '${made.error}',
-                  )
-                : const LoadingView(message: 'Getting the official sheet…'),
-          );
-        },
-      );
+      body = !canPreviewSheet(isWeb: kIsWeb, platform: defaultTargetPlatform)
+          // iPhone browser: no preview, Print and Download below (3.3c)
+          ? FutureBuilder<Uint8List>(
+              future: pdf,
+              builder: (context, made) => made.hasData
+                  ? const _PreviewUnavailable(
+                      message:
+                          "An iPhone can't show the preview inside the app. "
+                          'Tap Print to print it, or Download to open it '
+                          'in Safari and save it.',
+                    )
+                  : made.hasError
+                  ? ErrorView(message: appErrorMessage(made.error!))
+                  : const LoadingView(message: 'Getting the official sheet…'),
+            )
+          : PdfPreview(
+              // The same function while nothing changed, so the preview is not
+              // drawn again on every rebuild
+              key: ValueKey(pdf),
+              build: (_) => pdf,
+              useActions: false,
+              canChangePageFormat: false,
+              canChangeOrientation: false,
+              canDebug: false,
+              maxPageWidth: 760,
+              pdfFileName: _sheet!.fileName,
+              loadingWidget: const LoadingView(
+                message: 'Getting the official sheet…',
+              ),
+              onError: (_, e) {
+                debugPrint('Team sheet PDF preview failed: $e');
+                final text = e.toString();
+                final details = text.length > 300
+                    ? text.substring(0, 300)
+                    : text;
+                // Made but not shown: the browser can't draw the preview (older
+                // Safari, e.g. iPhone 8). The PDF is fine, so offer to open it.
+                // Not made at all: a real fault, with the reason in small print.
+                return FutureBuilder<Uint8List>(
+                  future: pdf,
+                  builder: (context, made) => made.hasData
+                      ? _PreviewUnavailable(
+                          message:
+                              "This browser can't show the preview here, but the "
+                              'PDF is fine. Open it to see, save or print it.',
+                          details: details,
+                          onOpen: _busy ? null : _download,
+                        )
+                      : made.hasError
+                      ? ErrorView(
+                          message:
+                              '${appErrorMessage(made.error!)}\n\nDetails: '
+                              '${made.error}',
+                        )
+                      : const LoadingView(
+                          message: 'Getting the official sheet…',
+                        ),
+                );
+              },
+            );
     }
 
     final sheet = _sheet;
@@ -315,13 +348,19 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
   }
 }
 
-/// The PDF is made but this browser can't draw the preview (older Safari,
-/// e.g. iPhone 8 / iOS 16): say so calmly and open the PDF in the
-/// browser's own viewer instead.
+/// The PDF is made but this screen doesn't show the preview: on an iPhone
+/// browser (3.3c, Print and Download below it), or when the preview failed
+/// ([details], with Open the PDF). Says so calmly.
 class _PreviewUnavailable extends StatelessWidget {
-  const _PreviewUnavailable({required this.details, required this.onOpen});
+  const _PreviewUnavailable({required this.message, this.details, this.onOpen});
 
-  final String details;
+  final String message;
+
+  /// The preview's error, when it failed.
+  final String? details;
+
+  /// Open the PDF; only when the preview failed (the iPhone uses the
+  /// buttons below).
   final VoidCallback? onOpen;
 
   @override
@@ -348,23 +387,27 @@ class _PreviewUnavailable extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                "This browser can't show the preview here, but the PDF "
-                'is fine. Open it to see, save or print it.',
+                message,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: onOpen,
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Open the PDF'),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Details: $details',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-              ),
+              if (details case final d?) ...[
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: onOpen,
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open the PDF'),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Details: $d',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

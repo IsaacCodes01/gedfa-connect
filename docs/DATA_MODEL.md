@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.74, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l changed no data
+**Status:** v2.75, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l and 3.3c changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1034,6 +1034,7 @@ Still open:
 | 21 Dec 2026 | v2.68 (MT-g result cards and the Match result page; scores wait for Phase 4's approved reports): no data or rules change. |
 | 21 Dec 2026 | v2.69 (MT-h): note kinds `leaguePostponed` / `leagueCancelled` for the rest of a league when the FA postpones or cancels one of its matches (own batches after the save, `targetId` = the match); `targetId` limit 60 → 160. Rules changed (`isValidNotification`), 468 rules tests. |
 | 21 Dec 2026 | v2.74 (MT-l Homes: More-style tiles, chart cards with a wash): no data or rules change. |
+| 22 Dec 2026 | v2.75 (3.3c: no PDF preview in iPhone browsers, "Your sheet is ready" with Print and Download): no data or rules change. |
 | 21 Dec 2026 | v2.73 (MT fixes: Profiles Division \| Juvenile, bright hero cards in dark mode, Suspended teams page, New teams selection, picture placeholders everywhere and no-match on the search card): no data or rules change. |
 | 21 Dec 2026 | v2.72 (MT-k Player profiles in the MT7 look; the search shows the names that match on a floating card as you type, on every 🔍): no data or rules change. |
 | 21 Dec 2026 | v2.71 (MT-j team Fixtures in the MT6 look: next match and season swipe pair, match cards with Home / Away and the team sheet, 📅 in the app bar): no data or rules change. |

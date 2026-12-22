@@ -32,12 +32,25 @@
 
   <!--
     Team sheet PDF preview (3.3): the `printing` package draws it with pdf.js.
-    The normal pdf.js needs Safari 17.4 or newer (Promise.withResolvers); older
-    Safari (iPhone 8 = iOS 16, older Macs) gets pdf.js's legacy build instead.
+    The normal pdf.js 6 uses very new JavaScript with no fallback
+    (Promise.withResolvers / try, Map getOrInsert(Computed), Math.sumPrecise,
+    Uint8Array fromBase64 / toHex, transferToFixedLength, Iterator). A browser missing any of them
+    (Safari on iPhone, 3.3c: the preview waited forever) gets pdf.js's
+    legacy build, which brings its own copies of them.
     Keep the version the same as `printing` uses (printing 5.15.1: 6.2.108).
   -->
   <script>
-    if (typeof Promise.withResolvers !== 'function') {
+    var pdfJsModernOk =
+      typeof Promise.withResolvers === 'function' &&
+      typeof Promise.try === 'function' &&
+      typeof Map.prototype.getOrInsertComputed === 'function' &&
+      typeof Map.prototype.getOrInsert === 'function' &&
+      typeof Math.sumPrecise === 'function' &&
+      typeof Uint8Array.fromBase64 === 'function' &&
+      typeof Uint8Array.prototype.toHex === 'function' &&
+      typeof ArrayBuffer.prototype.transferToFixedLength === 'function' &&
+      typeof Iterator !== 'undefined';
+    if (!pdfJsModernOk) {
       window.dartPdfJsBaseUrl =
         'https://unpkg.com/pdfjs-dist@6.2.108/legacy/build/';
     }
@@ -52,6 +65,13 @@
       min-height: 100%;
       background-color: #0F2A4A;
           background-size: 100% 100%;
+    }
+
+        /* Locks your launch logo to one fixed size so it doesn't jump */
+    #splash img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
     }
 
     .center {
