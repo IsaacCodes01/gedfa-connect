@@ -362,22 +362,72 @@ void main() {
     });
   });
 
-  // 3.3c: an iPhone browser draws a white page, so it gets no preview
-  test('the preview shows everywhere but in a browser on an iPhone', () {
-    expect(canPreviewSheet(isWeb: true, platform: TargetPlatform.iOS), isFalse);
-    for (final p in [
-      TargetPlatform.android,
-      TargetPlatform.windows,
-      TargetPlatform.macOS,
-      TargetPlatform.linux,
-    ]) {
-      expect(canPreviewSheet(isWeb: true, platform: p), isTrue, reason: '$p');
-    }
-    // The apps from the stores draw it with the phone's own PDF tools
-    expect(canPreviewSheet(isWeb: false, platform: TargetPlatform.iOS), isTrue);
-    expect(
-      canPreviewSheet(isWeb: false, platform: TargetPlatform.android),
-      isTrue,
-    );
+  // 3.3c / 3.3d: Safari draws the plugin's page white, so Safari gets the
+  // page as a web picture; everyone else the plugin's preview
+  group('sheetPreviewFor', () {
+    const macSafari =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/18.2 Safari/605.1.15';
+    const macChrome =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    const macEdge = '$macChrome Edg/131.0.0.0';
+    const macFirefox =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) '
+        'Gecko/20100101 Firefox/133.0';
+    const androidChrome =
+        'Mozilla/5.0 (Linux; Android 14; SM-A146B) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+    const windowsChrome =
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    test('every browser on an iPhone or iPad gets the web picture', () {
+      expect(
+        sheetPreviewFor(isWeb: true, platform: TargetPlatform.iOS),
+        SheetPreview.webImage,
+      );
+    });
+
+    test('Safari on a Mac too, but not Chrome, Edge or Firefox there', () {
+      SheetPreview mac(String ua) => sheetPreviewFor(
+        isWeb: true,
+        platform: TargetPlatform.macOS,
+        userAgent: ua,
+      );
+      expect(mac(macSafari), SheetPreview.webImage);
+      expect(mac(macChrome), SheetPreview.plugin);
+      expect(mac(macEdge), SheetPreview.plugin);
+      expect(mac(macFirefox), SheetPreview.plugin);
+    });
+
+    test('Android and Windows browsers keep the preview', () {
+      expect(
+        sheetPreviewFor(
+          isWeb: true,
+          platform: TargetPlatform.android,
+          userAgent: androidChrome,
+        ),
+        SheetPreview.plugin,
+      );
+      expect(
+        sheetPreviewFor(
+          isWeb: true,
+          platform: TargetPlatform.windows,
+          userAgent: windowsChrome,
+        ),
+        SheetPreview.plugin,
+      );
+    });
+
+    test("the store apps use the phone's own PDF tools", () {
+      for (final p in [TargetPlatform.iOS, TargetPlatform.android]) {
+        expect(
+          sheetPreviewFor(isWeb: false, platform: p, userAgent: macSafari),
+          SheetPreview.plugin,
+          reason: '$p',
+        );
+      }
+    });
   });
 }

@@ -148,7 +148,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] "Use last sheet"; change it until 1 h before kick-off; after the lock → refused
 - [ ] FA views any sheet any time (with player IDs); the opponent only from the lock (no IDs)
 - [ ] Official sheet PDF: FA from Match details (DRAFT before the lock), referee from the lock, a team prints its own; both teams, kits (photo kits stacked), numbers, C / VC / GK, IDs, officials, signature lines; Print and Download / Share
-- [ ] iPhone (Safari or the home-screen bookmark): no preview, "Your sheet is ready" with Print and Download; both work (3.3c)
+- [ ] iPhone (Safari or the home-screen bookmark), iPad, Mac Safari: the preview shows the sheet (3.3d); it scrolls; double-tap zooms in, double-tap again goes back; Print and Download work
 - [ ] Laptop Chrome and Android: the preview shows the sheet
 
 ## 12. Player suspensions (3.1e)
@@ -386,6 +386,6 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 
 ## Known and accepted
 
-- iPhone / iPad browsers: no PDF preview in the app (it drew a white page); Print and Download instead (3.3c, Isaac).
+- Safari's PDF preview is a picture of the page (3.3d), not Flutter's painting, which drew it white in Safari (3.3c).
 - Old team requests and old payments keep the old team name.
 - A spelling correction's matches wait for Finish renaming (with the pill).

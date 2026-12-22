@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
@@ -18,7 +20,9 @@ import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.da
 import 'package:gedfa_connect/features/team_sheets/domain/official_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_pdf.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/web_page_image.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
@@ -35,13 +39,37 @@ enum SheetViewer {
   team,
 }
 
-/// Whether this device can show the PDF preview (3.3c). In a browser on an
-/// iPhone or iPad (Safari, the home-screen bookmark, and every other iPhone
-/// browser, which all run on Safari's engine) the page comes out white, so
-/// the screen says the sheet is ready instead; Print and Download work
-/// there. The Android app, Android browsers and laptops show the preview.
-bool canPreviewSheet({required bool isWeb, required TargetPlatform platform}) =>
-    !(isWeb && platform == TargetPlatform.iOS);
+/// How this device shows the PDF preview.
+enum SheetPreview {
+  /// The `printing` package's own preview: the Android and iPhone apps
+  /// (the phone's PDF tools), Chrome, Edge, Firefox, Android browsers.
+  plugin,
+
+  /// Safari (3.3d): the page picture as a normal web `<img>`. Flutter's own
+  /// painting leaves it out there and the page stays white (3.3c).
+  webImage,
+}
+
+/// Which preview this device gets (3.3d). Safari's engine: every browser on
+/// an iPhone or iPad (Flutter calls an iPad in Safari iOS too) and Safari
+/// on a Mac, found by its name tag ([userAgent]: "Safari" with "Version/",
+/// none of Chrome's, Edge's, Firefox's or Opera's names).
+SheetPreview sheetPreviewFor({
+  required bool isWeb,
+  required TargetPlatform platform,
+  String userAgent = '',
+}) {
+  if (!isWeb) return SheetPreview.plugin;
+  if (platform == TargetPlatform.iOS) return SheetPreview.webImage;
+  final ua = userAgent;
+  final safari =
+      ua.contains('Safari/') &&
+      ua.contains('Version/') &&
+      !RegExp(
+        r'Chrome|Chromium|CriOS|FxiOS|Firefox|Edg|OPR|Android',
+      ).hasMatch(ua);
+  return safari ? SheetPreview.webImage : SheetPreview.plugin;
+}
 
 /// The team sheet as a PDF (3.3, mockup MC4), ready to print or share:
 /// the official sheet with both teams for the FA and the officials, or a
@@ -232,21 +260,14 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
         onlyTeamId: isTeam ? mine : null,
       );
       final pdf = _pdf!;
-      body = !canPreviewSheet(isWeb: kIsWeb, platform: defaultTargetPlatform)
-          // iPhone browser: no preview, Print and Download below (3.3c)
-          ? FutureBuilder<Uint8List>(
-              future: pdf,
-              builder: (context, made) => made.hasData
-                  ? const _PreviewUnavailable(
-                      message:
-                          "An iPhone can't show the preview inside the app. "
-                          'Tap Print to print it, or Download to open it '
-                          'in Safari and save it.',
-                    )
-                  : made.hasError
-                  ? ErrorView(message: appErrorMessage(made.error!))
-                  : const LoadingView(message: 'Getting the official sheet…'),
-            )
+      final preview = sheetPreviewFor(
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+        userAgent: browserUserAgent(),
+      );
+      body = preview == SheetPreview.webImage
+          // Safari: the same page, shown as a web picture (3.3d)
+          ? _SafariPreview(key: ValueKey(pdf), pdf: pdf)
           : PdfPreview(
               // The same function while nothing changed, so the preview is not
               // drawn again on every rebuild
@@ -348,9 +369,138 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
   }
 }
 
-/// The PDF is made but this screen doesn't show the preview: on an iPhone
-/// browser (3.3c, Print and Download below it), or when the preview failed
-/// ([details], with Open the PDF). Says so calmly.
+/// Safari's preview (3.3d): pdf.js draws the page as a PNG (that works in
+/// Safari), then it is shown as a web `<img>` ([webPageImage]) on the same
+/// grey background, as a white page with a shadow, like the other
+/// preview. It scrolls; double-tap to zoom; the buttons below stay. If the
+/// picture can't be made, it says the sheet is ready instead.
+class _SafariPreview extends StatefulWidget {
+  const _SafariPreview({super.key, required this.pdf});
+
+  final Future<Uint8List> pdf;
+
+  @override
+  State<_SafariPreview> createState() => _SafariPreviewState();
+}
+
+class _SafariPreviewState extends State<_SafariPreview> {
+  Future<({String url, double aspect})>? _page;
+  final _zoom = TransformationController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Sharp enough to zoom in twice: the page's width on this screen in
+    // real pixels, times 2, at most 2000 pixels (Safari limits picture
+    // memory on older iPhones)
+    _page ??= () async {
+      final mq = MediaQuery.of(context);
+      final widthPx = math.min(
+        math.min(mq.size.width - 32, 760) * mq.devicePixelRatio * 2,
+        2000.0,
+      );
+      final dpi = widthPx / PdfPageFormat.a4.width * PdfPageFormat.inch;
+      final raster = await Printing.raster(
+        await widget.pdf,
+        pages: const [0],
+        dpi: dpi,
+      ).first;
+      final png = await raster.toPng();
+      return (
+        url: 'data:image/png;base64,${base64Encode(png)}',
+        aspect: raster.width / raster.height,
+      );
+    }();
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  /// Double-tap: into the zoom view, twice as big around the finger
+  /// (pinch and move there); double-tap again: back to the page that
+  /// scrolls. Like the other preview's double-tap.
+  bool _zoomed = false;
+
+  void _zoomAt(TapDownDetails at) {
+    final p = at.localPosition;
+    _zoom.value = Matrix4.identity()
+      ..translateByDouble(-p.dx, -p.dy, 0, 1)
+      ..scaleByDouble(2, 2, 1, 1);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _page,
+    builder: (context, made) {
+      if (made.hasError) {
+        debugPrint('Team sheet Safari preview failed: ${made.error}');
+        return const _PreviewUnavailable(
+          message:
+              "This browser can't show the preview here, but the PDF is "
+              'fine. Tap Print to print it, or Download to open it and '
+              'save it.',
+        );
+      }
+      final page = made.data;
+      if (page == null) {
+        return const LoadingView(message: 'Getting the official sheet…');
+      }
+      // The white page with a shadow, like the other preview
+      final paper = DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          boxShadow: [BoxShadow(offset: Offset(0, 3), blurRadius: 5)],
+        ),
+        child: AspectRatio(
+          aspectRatio: page.aspect,
+          child: webPageImage(page.url),
+        ),
+      );
+      return DecoratedBox(
+        // The same grey as the other preview
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.grey.shade400, Colors.grey.shade200],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: GestureDetector(
+          onDoubleTapDown: _zoomed ? null : _zoomAt,
+          onDoubleTap: () => setState(() => _zoomed = !_zoomed),
+          child: _zoomed
+              ? InteractiveViewer(
+                  transformationController: _zoom,
+                  minScale: 1,
+                  maxScale: 5,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: paper,
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: paper,
+                    ),
+                  ),
+                ),
+        ),
+      );
+    },
+  );
+}
+
+/// The PDF is made but this screen doesn't show the preview: Safari's
+/// picture couldn't be made (Print and Download below it), or the preview
+/// failed ([details], with Open the PDF). Says so calmly.
 class _PreviewUnavailable extends StatelessWidget {
   const _PreviewUnavailable({required this.message, this.details, this.onOpen});
 
