@@ -142,6 +142,9 @@ class AppColors {
   static const photoBackB = Color(0xFF5B4636);
   static const photoBackC = Color(0xFF6E5040);
 
+  // BK2: WhatsApp's own green, behind its logo in Help & contact
+  static const whatsAppGreen = Color(0xFF25D366);
+
   // MS-c: the Juvenile screening summary card (violet) and the teal
   // "Referee" tag on People and roles
   static const violetDeep = Color(0xFF2A1A6B);

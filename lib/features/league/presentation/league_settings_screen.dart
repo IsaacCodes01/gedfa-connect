@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
@@ -11,6 +12,7 @@ import 'package:gedfa_connect/core/utils/phone.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
@@ -133,20 +135,45 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
       required LeagueSettings Function(String) apply,
       TextInputType keyboard = TextInputType.text,
       String? hint,
+      // BK2 (Isaac, 22 Dec 2026): long ones (email, office, directions)
+      // slide up from the bottom; short ones stay a pop-up
+      int? slideUpMax,
+      String? why,
     }) => _ValueRow(
       icon: icon,
       color: color,
       label: label,
       value: value,
       canEdit: isChairman,
-      onEdit: () => _editText(
-        title: label,
-        initial: value,
-        validate: validate,
-        keyboard: keyboard,
-        hint: hint,
-        apply: (v) => _draft = apply(v.trim()),
-      ),
+      onEdit: slideUpMax == null
+          ? () => _editText(
+              title: label,
+              initial: value,
+              validate: validate,
+              keyboard: keyboard,
+              hint: hint,
+              apply: (v) => _draft = apply(v.trim()),
+            )
+          : () async {
+              final v = await showTextSheet(
+                context,
+                icon: icon,
+                title: label,
+                subtitle: why,
+                label: label,
+                initial: value,
+                hint: hint,
+                helper: 'Leave it empty if there is none yet.',
+                maxLength: slideUpMax,
+                validate: validate,
+                keyboard: keyboard,
+                capitalization: keyboard == TextInputType.emailAddress
+                    ? TextCapitalization.none
+                    : TextCapitalization.sentences,
+                action: 'Done',
+              );
+              if (v != null && mounted) setState(() => _draft = apply(v));
+            },
     );
 
     return SoftCard(
@@ -163,8 +190,9 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
           apply: (v) => s.copyWith(contactPhone: v),
         ),
         text(
-          icon: Icons.chat_rounded,
-          color: AppColors.approvedLine,
+          // The real WhatsApp logo, in WhatsApp's green (Isaac)
+          icon: FontAwesomeIcons.whatsapp.data,
+          color: AppColors.whatsAppGreen,
           label: 'WhatsApp',
           value: s.contactWhatsApp,
           keyboard: TextInputType.phone,
@@ -178,7 +206,9 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
           label: 'Email',
           value: s.contactEmail,
           keyboard: TextInputType.emailAddress,
-          hint: 'e.g. office@gedfa.org (empty: not added)',
+          hint: 'e.g. office@gedfa.org',
+          slideUpMax: 100,
+          why: 'Help & contact: Email and Report a problem go here',
           validate: _checkEmail,
           apply: (v) => s.copyWith(contactEmail: v),
         ),
@@ -188,6 +218,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
           label: 'Office',
           value: s.officePlace,
           hint: 'e.g. FA office, Apam',
+          slideUpMax: 80,
+          why: 'Where the FA office is; Help opens it on the map',
           validate: (v) => v.trim().length > 80 ? 'At most 80 letters' : null,
           apply: (v) => s.copyWith(officePlace: v),
         ),
@@ -197,6 +229,8 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
           label: 'Directions',
           value: s.officeDirections,
           hint: 'e.g. Near the district assembly',
+          slideUpMax: 120,
+          why: 'How to find the office',
           validate: (v) => v.trim().length > 120 ? 'At most 120 letters' : null,
           apply: (v) => s.copyWith(officeDirections: v),
         ),

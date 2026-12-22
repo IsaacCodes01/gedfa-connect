@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -152,9 +153,22 @@ class _FaScreeningDaysScreenState extends ConsumerState<FaScreeningDaysScreen> {
 
   Future<void> _cancel(ScreeningDay day) async {
     // null = "Keep it"; otherwise the reason (may be empty)
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (_) => _CancelDialog(day: day),
+    // BK2: the reason slides up (a long text, optional)
+    final reason = await showTextSheet(
+      context,
+      icon: Icons.event_busy_rounded,
+      tone: AccentTone.red,
+      title: 'Cancel ${day.dateText}?',
+      subtitle: '${day.groupsText} screening at ${day.venue}',
+      message:
+          'The day is removed and Juvenile teams get an announcement that it '
+          'is cancelled.',
+      label: 'Reason (optional)',
+      hint: 'e.g. The park is booked for a funeral',
+      helper: 'Shown to the teams in the announcement',
+      action: 'Cancel the day',
+      cancel: 'Keep it',
+      danger: true,
     );
     final me = ref.read(authRepositoryProvider).currentUser;
     if (reason == null || me == null || !mounted) return;
@@ -409,77 +423,6 @@ class _FaScreeningDaysScreenState extends ConsumerState<FaScreeningDaysScreen> {
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Cancel Sat 14 Nov?" with an optional reason that goes into the
-/// cancellation announcement. Pops the reason ('' if none), or null.
-class _CancelDialog extends StatefulWidget {
-  const _CancelDialog({required this.day});
-
-  final ScreeningDay day;
-
-  @override
-  State<_CancelDialog> createState() => _CancelDialogState();
-}
-
-class _CancelDialogState extends State<_CancelDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final day = widget.day;
-    final scheme = Theme.of(context).colorScheme;
-
-    return AlertDialog(
-      title: Text('Cancel ${day.dateText}?'),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'The ${day.groupsText} screening at ${day.venue} is removed '
-              'and Juvenile teams get an announcement that it is cancelled.',
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _reason,
-              autofocus: true,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [LengthLimitingTextInputFormatter(200)],
-              decoration: const InputDecoration(
-                labelText: 'Reason (optional)',
-                hintText: 'e.g. The park is booked for a funeral',
-                helperText: 'Shown to the teams in the announcement',
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Keep it'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-          ),
-          child: const Text('Cancel the day'),
         ),
       ],
     );

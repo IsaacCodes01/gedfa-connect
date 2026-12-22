@@ -387,6 +387,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**BK2 Slide-up sheets**
+- [ ] More › Log out: a sheet slides up from the bottom; the red circle with the white logout icon pops in; "Log out?" and the same words; Cancel closes it (still logged in); Log out logs you out
+- [ ] FA match ⋯ › Cancel: slides up, the keyboard opens, the box and both buttons stay above it; "Cancel match" is grey until 3 letters; Keep it closes it
+- [ ] Competitions › a league's ⋯ › Postpone (and a Gala's): slides up with the date, the gold note and the reason box
+- [ ] Juvenile screening › a day's Cancel: slides up; the reason may stay empty
+- [ ] Check players (commissioner) › Doesn't match: "What did you see?" slides up; Record is grey until the note is long enough
+- [ ] Referee Match details › Can't make it: slides up (gold); Tell the FA is grey until 3 letters
+- [ ] League settings (chairman) › Help & contact: Email, Office and Directions slide up; a wrong email stays open with a red line; an empty box clears the value; Phone, WhatsApp, Office hours, fee and season stay pop-ups
+- [ ] League settings › Help & contact: the WhatsApp row shows the real WhatsApp logo on green
+- [ ] Short ones are still pop-ups: Record cash, approve / delete / publish questions, the officials picker
+- [ ] Light and dark, a small phone (the long text never hides behind the keyboard) and a laptop
+
 ## Known and accepted
 
 - Safari's PDF preview is a picture of the page (3.3d), not Flutter's painting, which drew it white in Safari (3.3c).

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_plan.dart';
@@ -18,8 +19,9 @@ Future<PostponeChoice?> showPostponeDialog(
   required DateTime lastFrom,
   required String lastWhat,
 }) {
-  return showDialog<PostponeChoice>(
-    context: context,
+  // BK2: slides up (the reason is a long text), like a match's postpone
+  return showSlideUpSheet<PostponeChoice>(
+    context,
     builder: (_) => _PostponeDialog(
       title: title,
       message: message,
@@ -89,13 +91,16 @@ class _PostponeDialogState extends State<_PostponeDialog> {
         ? (newDay: newDay, reason: reason)
         : null;
 
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SingleChildScrollView(
-        child: Column(
+    return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SlideUpSheetHeader(
+              icon: Icons.update_rounded,
+              tone: AccentTone.gold,
+              title: widget.title,
+            ),
+            const SizedBox(height: 12),
             Text(
               widget.message,
               style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
@@ -159,28 +164,23 @@ class _PostponeDialogState extends State<_PostponeDialog> {
             TextField(
               controller: _reason,
               maxLength: 200,
+              // The box grows with the words, so all of it stays in sight
+              minLines: 2,
+              maxLines: 8,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Why (the clubs see it)',
-                border: OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: 12),
+            SlideUpSheetButtons(
+              action: 'Postpone',
+              onAction: choice == null
+                  ? null
+                  : () => Navigator.pop(context, choice),
+            ),
           ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: choice == null
-              ? null
-              : () => Navigator.pop(context, choice),
-          child: const Text('Postpone'),
-        ),
-      ],
-    );
+        );
   }
 }

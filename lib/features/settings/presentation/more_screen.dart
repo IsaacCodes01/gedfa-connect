@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/more_paths.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
@@ -762,9 +764,10 @@ class _LogOutButton extends ConsumerWidget {
     // Read the repository now: after the dialog the screen may be gone.
     final auth = ref.read(authRepositoryProvider);
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _LogOutDialog(),
+    // BK2 (Isaac, 22 Dec 2026): slides up from the bottom, like the MTN app
+    final confirmed = await showSlideUpSheet<bool>(
+      context,
+      builder: (_) => const LogOutSheet(),
     );
     if (confirmed != true) return;
 
@@ -782,34 +785,96 @@ class _LogOutButton extends ConsumerWidget {
   }
 }
 
-class _LogOutDialog extends StatelessWidget {
-  const _LogOutDialog();
+/// BK2-1: "Log out?" in a sheet that slides up: a big white logout icon on
+/// a red circle that pops in, the same words as before, Cancel and Log out
+/// side by side. Pops true for Log out.
+class LogOutSheet extends StatelessWidget {
+  const LogOutSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
+    final red = isDark ? AppColors.darkDangerFill : AppColors.ghanaRed;
 
-    return AlertDialog(
-      title: const Text('Log out?'),
-      content: const Text(
-        "You'll need to log in again to use Gedfa Connect. "
-        "Everything you've saved stays saved.",
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(
-            // The app theme makes filled buttons full-width; not in a dialog.
-            minimumSize: const Size(88, 44),
-            backgroundColor: isDark ? AppColors.darkDangerFill : scheme.error,
-            foregroundColor: Colors.white,
+    return Column(
+      children: [
+        // The red circle grows in with a small bounce once the sheet is up
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.4, end: 1),
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.elasticOut,
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: Container(
+            width: 96,
+            height: 96,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AccentTone.red.background(isDark),
+              shape: BoxShape.circle,
+            ),
+            child: Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                color: red,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: red.withValues(alpha: 0.35),
+                    blurRadius: 22,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.logout_rounded,
+                color: Colors.white,
+                size: 38,
+              ),
+            ),
           ),
-          child: const Text('Log out'),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Log out?',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+            "You'll need to log in again to use Gedfa Connect. "
+            "Everything you've saved stays saved.",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.55,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const OneLine(Text('Cancel')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: red,
+                  foregroundColor: Colors.white,
+                ),
+                child: const OneLine(Text('Log out')),
+              ),
+            ),
+          ],
         ),
       ],
     );

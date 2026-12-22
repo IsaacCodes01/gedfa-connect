@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -307,9 +309,20 @@ class _PostponeSheetState extends ConsumerState<_PostponeSheet> {
 }
 
 Future<void> _cancel(BuildContext context, WidgetRef ref, Fixture f) async {
-  final reason = await showDialog<String>(
-    context: context,
-    builder: (_) => _CancelDialog(fixture: f),
+  // BK2: the reason slides up (a long text)
+  final reason = await showTextSheet(
+    context,
+    icon: Icons.event_busy_rounded,
+    tone: AccentTone.red,
+    title: 'Cancel this match?',
+    subtitle: '${f.home.name} v ${f.away.name}',
+    message: "It can't be changed again after this; both teams are told.",
+    label: 'Reason (teams see this)',
+    hint: 'e.g. Pitch waterlogged',
+    minLength: 3,
+    action: 'Cancel match',
+    cancel: 'Keep it',
+    danger: true,
   );
   final me = ref.read(authRepositoryProvider).currentUser;
   if (reason == null || me == null || !context.mounted) return;
@@ -320,66 +333,5 @@ Future<void> _cancel(BuildContext context, WidgetRef ref, Fixture f) async {
     }
   } catch (error) {
     if (context.mounted) AppToast.error(context, appErrorMessage(error));
-  }
-}
-
-class _CancelDialog extends StatefulWidget {
-  const _CancelDialog({required this.fixture});
-
-  final Fixture fixture;
-
-  @override
-  State<_CancelDialog> createState() => _CancelDialogState();
-}
-
-class _CancelDialogState extends State<_CancelDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ok = _reason.text.trim().length >= 3;
-    return AlertDialog(
-      title: const Text('Cancel this match?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${widget.fixture.home.name} v ${widget.fixture.away.name}. '
-            "It can't be changed again after this; both teams are told.",
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reason,
-            maxLength: 200,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Reason (teams see this)',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Keep it'),
-        ),
-        TextButton(
-          onPressed: ok ? () => Navigator.pop(context, _reason.text) : null,
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-          child: const Text('Cancel the match'),
-        ),
-      ],
-    );
   }
 }

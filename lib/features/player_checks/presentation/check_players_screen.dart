@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -119,9 +120,18 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen> {
   }
 
   /// "Doesn't match": what the commissioner saw (3 to 300 characters).
-  Future<String?> _askNote(CheckLine line) => showDialog<String>(
-    context: context,
-    builder: (_) => _NoteDialog(name: line.name),
+  /// BK2: the note slides up (a long text).
+  Future<String?> _askNote(CheckLine line) => showTextSheet(
+    context,
+    icon: Icons.face_retouching_off_rounded,
+    tone: AccentTone.red,
+    title: "${line.name} doesn't match",
+    subtitle: 'Recorded for the FA and the match report',
+    label: 'What did you see?',
+    hint: 'e.g. face different from the photo',
+    minLength: MatchPlayerChecks.minNote,
+    maxLength: MatchPlayerChecks.maxNote,
+    action: 'Record',
   );
 
   @override
@@ -233,57 +243,6 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen> {
 
 /// "Doesn't match": what the commissioner saw. Its own widget so the text
 /// box lives exactly as long as the dialog (closing animation included).
-class _NoteDialog extends StatefulWidget {
-  const _NoteDialog({required this.name});
-
-  final String name;
-
-  @override
-  State<_NoteDialog> createState() => _NoteDialogState();
-}
-
-class _NoteDialogState extends State<_NoteDialog> {
-  final _note = TextEditingController();
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ok = _note.text.trim().length >= MatchPlayerChecks.minNote;
-    return AlertDialog(
-      title: Text("${widget.name} doesn't match"),
-      content: TextField(
-        controller: _note,
-        autofocus: true,
-        maxLength: MatchPlayerChecks.maxNote,
-        maxLines: 3,
-        minLines: 2,
-        textCapitalization: TextCapitalization.sentences,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          labelText: 'What did you see?',
-          hintText: 'e.g. face different from the photo',
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: ok
-              ? () => Navigator.pop(context, _note.text.trim())
-              : null,
-          child: const Text('Record'),
-        ),
-      ],
-    );
-  }
-}
 
 /// The team switch, the player cards (swipe for the next) and the three
 /// buttons under them (MC2).

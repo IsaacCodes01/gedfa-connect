@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -334,46 +335,17 @@ class _CantMakeIt extends ConsumerWidget {
     );
   }
 
-  static Future<String?> _askWhy(BuildContext context) {
-    final controller = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setState) {
-          final text = controller.text.trim();
-          return AlertDialog(
-            title: const Text("Can't make it?"),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 200,
-              minLines: 2,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Why? *',
-                helperText: 'The FA reads it and appoints someone else.',
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-                onPressed: text.length < 3
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(text),
-                child: const Text('Tell the FA'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+  /// BK2: why, in a sheet that slides up (a long text).
+  static Future<String?> _askWhy(BuildContext context) => showTextSheet(
+    context,
+    icon: Icons.event_busy_rounded,
+    tone: AccentTone.gold,
+    title: "Can't make it?",
+    label: 'Why? *',
+    helper: 'The FA reads it and appoints someone else.',
+    minLength: 3,
+    action: 'Tell the FA',
+  );
 }
 
 class _Swatch extends StatelessWidget {

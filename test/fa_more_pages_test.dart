@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
@@ -343,5 +345,46 @@ void main() {
     expect(find.text('No announcements yet'), findsOneWidget);
     await _pump(tester, const FaScreeningDaysScreen(), emptyLists: true);
     expect(find.text('No screening days yet'), findsOneWidget);
+  });
+
+  testWidgets('BK2: Email slides up from the bottom; WhatsApp has its logo', (
+    tester,
+  ) async {
+    await _pump(tester, const LeagueSettingsScreen());
+    // The real WhatsApp logo, not a chat bubble
+    await tester.scrollUntilVisible(find.text('WhatsApp'), 200);
+    expect(find.byIcon(FontAwesomeIcons.whatsapp.data), findsOneWidget);
+    expect(find.byIcon(Icons.chat_rounded), findsNothing);
+
+    final row = find.ancestor(
+      of: find.text('Email'),
+      matching: find.byType(ValueRow),
+    );
+    final edit = find.descendant(of: row, matching: find.byType(PillButton));
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    // A sheet from the bottom, not a pop-up in the middle
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SlideUpSheetHeader), findsOneWidget);
+
+    final box = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(box, 'not an email');
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget); // still open: bad email
+
+    await tester.enterText(box, 'office@gedfa.org');
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('office@gedfa.org'), findsOneWidget);
   });
 }
