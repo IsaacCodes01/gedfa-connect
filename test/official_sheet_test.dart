@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -428,6 +429,39 @@ void main() {
           reason: '$p',
         );
       }
+    });
+  });
+
+  // 3.3e: a blank page picture (an iPhone 8 drew one) is caught before it
+  // shows as a white page
+  group('pageInkShare', () {
+    Uint8List page(int pixels, {int darkEvery = 0}) {
+      final rgba = Uint8List(pixels * 4)..fillRange(0, pixels * 4, 255);
+      if (darkEvery > 0) {
+        for (var p = 0; p < pixels; p += darkEvery) {
+          rgba[p * 4] = rgba[p * 4 + 1] = rgba[p * 4 + 2] = 20;
+        }
+      }
+      return rgba;
+    }
+
+    test('a white page has no ink and counts as blank', () {
+      expect(pageInkShare(page(10000)), 0);
+      expect(pageInkShare(page(10000)) < blankPageInk, isTrue);
+      expect(pageInkShare(Uint8List(0)), 0);
+    });
+
+    test('a page with words and lines is not blank', () {
+      // About 3% ink, like the team sheet
+      final share = pageInkShare(page(100000, darkEvery: 5));
+      expect(share, greaterThan(0.9));
+      expect(pageInkShare(page(100000, darkEvery: 167)), greaterThan(0.005));
+      expect(pageInkShare(page(100000, darkEvery: 167)) > blankPageInk, isTrue);
+    });
+
+    test('light grey counts as paper, not ink', () {
+      final rgba = Uint8List(4000)..fillRange(0, 4000, 230);
+      expect(pageInkShare(rgba), 0);
     });
   });
 }

@@ -1,3 +1,6 @@
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
@@ -28,3 +31,10 @@ Widget webPageImage(String dataUrl) => HtmlElementView.fromTagName(
 
 /// Web version: the browser's own name tag.
 String browserUserAgent() => web.window.navigator.userAgent;
+
+/// Web version: `web/index.html` sets `dartPdfJsBaseUrl` only for the
+/// legacy build.
+String pdfJsBuildName() =>
+    web.window.hasProperty('dartPdfJsBaseUrl'.toJS).toDart
+    ? 'legacy'
+    : 'modern';

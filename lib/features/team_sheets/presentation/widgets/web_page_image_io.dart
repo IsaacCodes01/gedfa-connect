@@ -6,3 +6,6 @@ Widget webPageImage(String dataUrl) => const SizedBox.shrink();
 
 /// App version: no browser.
 String browserUserAgent() => '';
+
+/// App version: no pdf.js.
+String pdfJsBuildName() => '';

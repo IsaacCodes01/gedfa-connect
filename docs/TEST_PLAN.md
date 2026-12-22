@@ -148,7 +148,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] "Use last sheet"; change it until 1 h before kick-off; after the lock → refused
 - [ ] FA views any sheet any time (with player IDs); the opponent only from the lock (no IDs)
 - [ ] Official sheet PDF: FA from Match details (DRAFT before the lock), referee from the lock, a team prints its own; both teams, kits (photo kits stacked), numbers, C / VC / GK, IDs, officials, signature lines; Print and Download / Share
-- [ ] iPhone (Safari or the home-screen bookmark), iPad, Mac Safari: the preview shows the sheet (3.3d); it scrolls; double-tap zooms in, double-tap again goes back; Print and Download work
+- [ ] iPhone (Safari or the home-screen bookmark), iPad, Mac Safari: the preview shows the sheet (3.3d); it scrolls; double-tap zooms in, double-tap again goes back; Print and Download work. If it says "Your sheet is ready", screenshot the Details line (3.3e)
 - [ ] Laptop Chrome and Android: the preview shows the sheet
 
 ## 12. Player suspensions (3.1e)

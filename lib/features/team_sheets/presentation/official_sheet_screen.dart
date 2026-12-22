@@ -299,6 +299,7 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
                               "This browser can't show the preview here, but the "
                               'PDF is fine. Open it to see, save or print it.',
                           details: details,
+                          showOpen: true,
                           onOpen: _busy ? null : _download,
                         )
                       : made.hasError
@@ -369,11 +370,38 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
   }
 }
 
-/// Safari's preview (3.3d): pdf.js draws the page as a PNG (that works in
-/// Safari), then it is shown as a web `<img>` ([webPageImage]) on the same
-/// grey background, as a white page with a shadow, like the other
-/// preview. It scrolls; double-tap to zoom; the buttons below stay. If the
-/// picture can't be made, it says the sheet is ready instead.
+/// How much of a page picture is ink (0 to 1): the share of its pixels
+/// that are not near white, looking at every 5th pixel. [rgba] is the
+/// picture's pixels, 4 bytes each. The team sheet has lines and words, so
+/// a real page is well above [blankPageInk] (3.3e).
+double pageInkShare(Uint8List rgba) {
+  var looked = 0;
+  var ink = 0;
+  for (var i = 0; i + 3 < rgba.length; i += 4 * 5) {
+    looked++;
+    if (rgba[i] < 200 || rgba[i + 1] < 200 || rgba[i + 2] < 200) ink++;
+  }
+  return looked == 0 ? 0 : ink / looked;
+}
+
+/// Below this share of ink a page picture counts as blank (3.3e): an
+/// empty sheet still has its title, boxes and signature lines (about 3%).
+const blankPageInk = 0.001;
+
+/// The page picture came out blank (3.3e: an iPhone 8 drew a white page).
+/// [details] is the clue line shown in small print.
+class _BlankPage implements Exception {
+  const _BlankPage(this.details);
+
+  final String details;
+}
+
+/// Safari's preview (3.3d): pdf.js draws the page as a PNG, then it is
+/// shown as a web `<img>` ([webPageImage]) on the same grey background,
+/// as a white page with a shadow, like the other preview. It scrolls;
+/// double-tap to zoom; the buttons below stay. If the picture can't be
+/// made or comes out blank (3.3e), it says the sheet is ready instead,
+/// with a clue line.
 class _SafariPreview extends StatefulWidget {
   const _SafariPreview({super.key, required this.pdf});
 
@@ -390,14 +418,14 @@ class _SafariPreviewState extends State<_SafariPreview> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Sharp enough to zoom in twice: the page's width on this screen in
-    // real pixels, times 2, at most 2000 pixels (Safari limits picture
-    // memory on older iPhones)
+    // Sharp on this screen and a little zoom: the page's width in real
+    // pixels, times 1.5, at most 1400 pixels. Kept light because older
+    // iPhones have little memory for pictures (3.3e)
     _page ??= () async {
       final mq = MediaQuery.of(context);
       final widthPx = math.min(
-        math.min(mq.size.width - 32, 760) * mq.devicePixelRatio * 2,
-        2000.0,
+        math.min(mq.size.width - 32, 760) * mq.devicePixelRatio * 1.5,
+        1400.0,
       );
       final dpi = widthPx / PdfPageFormat.a4.width * PdfPageFormat.inch;
       final raster = await Printing.raster(
@@ -406,6 +434,15 @@ class _SafariPreviewState extends State<_SafariPreview> {
         dpi: dpi,
       ).first;
       final png = await raster.toPng();
+      // A blank picture would show as a white page: say so instead
+      final ink = pageInkShare(raster.pixels);
+      if (ink < blankPageInk) {
+        throw _BlankPage(
+          'pdf.js ${pdfJsBuildName()} · ${raster.width}×${raster.height} '
+          'px · ink ${(ink * 100).toStringAsFixed(2)}% · '
+          '${_shortAgent(browserUserAgent())}',
+        );
+      }
       return (
         url: 'data:image/png;base64,${base64Encode(png)}',
         aspect: raster.width / raster.height,
@@ -435,13 +472,15 @@ class _SafariPreviewState extends State<_SafariPreview> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _page,
     builder: (context, made) {
-      if (made.hasError) {
-        debugPrint('Team sheet Safari preview failed: ${made.error}');
-        return const _PreviewUnavailable(
+      if (made.error case final e?) {
+        debugPrint('Team sheet Safari preview failed: $e');
+        final text = e is _BlankPage ? e.details : '$e';
+        return _PreviewUnavailable(
           message:
               "This browser can't show the preview here, but the PDF is "
               'fine. Tap Print to print it, or Download to open it and '
               'save it.',
+          details: text.length > 300 ? text.substring(0, 300) : text,
         );
       }
       final page = made.data;
@@ -498,11 +537,27 @@ class _SafariPreviewState extends State<_SafariPreview> {
   );
 }
 
+/// The part of a browser's name tag that says the device and system, e.g.
+/// "iPhone; CPU iPhone OS 16_7 like Mac OS X" (for the clue line, 3.3e).
+String _shortAgent(String ua) {
+  final m = RegExp(r'\(([^)]*)\)').firstMatch(ua);
+  return m?.group(1) ?? ua;
+}
+
 /// The PDF is made but this screen doesn't show the preview: Safari's
 /// picture couldn't be made (Print and Download below it), or the preview
 /// failed ([details], with Open the PDF). Says so calmly.
 class _PreviewUnavailable extends StatelessWidget {
-  const _PreviewUnavailable({required this.message, this.details, this.onOpen});
+  const _PreviewUnavailable({
+    required this.message,
+    this.details,
+    this.showOpen = false,
+    this.onOpen,
+  });
+
+  /// Shows Open the PDF (when the plugin's preview failed; Safari uses the
+  /// Print and Download buttons below).
+  final bool showOpen;
 
   final String message;
 
@@ -541,13 +596,15 @@ class _PreviewUnavailable extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
-              if (details case final d?) ...[
+              if (showOpen) ...[
                 const SizedBox(height: 18),
                 FilledButton.icon(
                   onPressed: onOpen,
                   icon: const Icon(Icons.open_in_new),
                   label: const Text('Open the PDF'),
                 ),
+              ],
+              if (details case final d?) ...[
                 const SizedBox(height: 18),
                 Text(
                   'Details: $d',

@@ -18,3 +18,8 @@ Widget webPageImage(String dataUrl) => platform.webPageImage(dataUrl);
 
 /// The browser's user agent (its "name tag"), or '' in the apps.
 String browserUserAgent() => platform.browserUserAgent();
+
+/// Which pdf.js this browser was given in `web/index.html`: "legacy" or
+/// "modern" ('' in the apps). For the clue line when a page comes out
+/// blank (3.3e).
+String pdfJsBuildName() => platform.pdfJsBuildName();
