@@ -33,8 +33,12 @@ Widget webPageImage(String dataUrl) => HtmlElementView.fromTagName(
 String browserUserAgent() => web.window.navigator.userAgent;
 
 /// Web version: `web/index.html` sets `dartPdfJsBaseUrl` only for the
-/// legacy build.
-String pdfJsBuildName() =>
-    web.window.hasProperty('dartPdfJsBaseUrl'.toJS).toDart
-    ? 'legacy'
-    : 'modern';
+/// older legacy build; the name says its version too ("legacy 4.10.38").
+String pdfJsBuildName() {
+  if (!web.window.hasProperty('dartPdfJsBaseUrl'.toJS).toDart) {
+    return 'modern';
+  }
+  final url = web.window.getProperty<JSString>('dartPdfJsBaseUrl'.toJS).toDart;
+  final version = RegExp(r'pdfjs-dist@([^/]+)').firstMatch(url)?.group(1);
+  return version == null ? 'legacy' : 'legacy $version';
+}

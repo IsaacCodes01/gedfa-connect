@@ -34,10 +34,12 @@
     Team sheet PDF preview (3.3): the `printing` package draws it with pdf.js.
     The normal pdf.js 6 uses very new JavaScript with no fallback
     (Promise.withResolvers / try, Map getOrInsert(Computed), Math.sumPrecise,
-    Uint8Array fromBase64 / toHex, transferToFixedLength, Iterator). A browser missing any of them
-    (Safari on iPhone, 3.3c: the preview waited forever) gets pdf.js's
-    legacy build, which brings its own copies of them.
-    Keep the version the same as `printing` uses (printing 5.15.1: 6.2.108).
+    Uint8Array fromBase64 / toHex, transferToFixedLength, Iterator). A browser
+    missing any of them (Safari on iPhone, 3.3c) gets an older pdf.js instead:
+    4.10.38's legacy build. pdf.js 6 legacy drew a BLANK page on an iPhone 8
+    (iOS 16.7, 3.3e: "ink 0.00%"); pdf.js 4 was made while iOS 16 was current.
+    printing 5.15 needs the .mjs files, which pdf.js has from 4.0 (3.x has none).
+    The modern one stays the version `printing` uses (printing 5.15.1: 6.2.108).
   -->
   <script>
     var pdfJsModernOk =
@@ -52,7 +54,7 @@
       typeof Iterator !== 'undefined';
     if (!pdfJsModernOk) {
       window.dartPdfJsBaseUrl =
-        'https://unpkg.com/pdfjs-dist@6.2.108/legacy/build/';
+        'https://unpkg.com/pdfjs-dist@4.10.38/legacy/build/';
     }
   </script>
   <style id="splash-screen-style">
