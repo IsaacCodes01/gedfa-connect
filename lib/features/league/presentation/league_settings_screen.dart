@@ -16,14 +16,18 @@ import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/league/domain/pay_account.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/bank_widgets.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/pay_account_sheet.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 
 /// Board L1: FA › More › League settings. Registration switches (any FA
-/// official), squad numbers, and the season, fee and MoMo number (the
-/// chairman only). Every change is kept in the history with who made it.
+/// official), squad numbers, and the season, fee and GEDFA's payment
+/// account (the chairman only; BK replaced the MoMo number). Every change is kept in the history with who made it.
 class LeagueSettingsScreen extends ConsumerStatefulWidget {
   const LeagueSettingsScreen({super.key});
 
@@ -57,7 +61,7 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
     }
   }
 
-  /// The pencil on season, fee and MoMo number (chairman only).
+  /// The pencil on season and fee (chairman only).
   Future<void> _editText({
     required String title,
     required String initial,
@@ -365,24 +369,24 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                 ),
                               ),
                             ),
-                            _ValueRow(
-                              icon: Icons.smartphone_rounded,
-                              color: AppColors.tileOrange,
-                              label: 'MoMo number',
-                              value: s.momoNumber,
+                            // BK: where clubs pay (GEDFA no longer takes
+                            // MoMo). Saved on its own from the sheet.
+                            _PayAccountRow(
+                              account: saved.payAccount,
                               canEdit: isChairman,
-                              onEdit: () => _editText(
-                                title: 'MoMo number',
-                                initial: s.momoNumber,
-                                keyboard: TextInputType.phone,
-                                hint: 'e.g. 024 123 4567',
-                                validate: (v) =>
-                                    v.trim().length < 4 || v.trim().length > 20
-                                    ? 'Enter the MoMo number'
-                                    : null,
-                                apply: (v) =>
-                                    _draft = s.copyWith(momoNumber: v.trim()),
-                              ),
+                              onEdit: () async {
+                                final done = await showPayAccountSheet(
+                                  context,
+                                  current: saved.payAccount,
+                                );
+                                if (done == true && context.mounted) {
+                                  AppToast.success(
+                                    context,
+                                    'Payment account saved. Every FA '
+                                    'official was told.',
+                                  );
+                                }
+                              },
                             ),
                           ],
                         ),
@@ -693,6 +697,80 @@ class _ValueRow extends StatelessWidget {
               size: 18,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
+    );
+  }
+}
+
+/// BK: "Payment account · GCB Bank · 1441 0001 2345 6" with the bank's
+/// logo; Edit pulls up the form (chairman), a lock for everyone else.
+class _PayAccountRow extends StatelessWidget {
+  const _PayAccountRow({
+    required this.account,
+    required this.canEdit,
+    required this.onEdit,
+  });
+
+  final PayAccount? account;
+  final bool canEdit;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final account = this.account;
+    final muted = scheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          if (account == null)
+            const ColourSquare(
+              icon: Icons.account_balance_rounded,
+              color: AppColors.tileOrange,
+              size: 34,
+              glow: false,
+            )
+          else
+            BankLogo(bank: account.bank, width: 48),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Payment account',
+                  style: TextStyle(fontSize: 11.5, color: muted, height: 1.35),
+                ),
+                Text(
+                  account?.shortText ?? 'Not added yet',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: account == null
+                        ? FontWeight.w500
+                        : FontWeight.w600,
+                    color: account == null ? muted : scheme.onSurface,
+                  ),
+                ),
+                if (account != null)
+                  Text(
+                    '${account.accountName} · ${account.branch}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: muted),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (canEdit)
+            PillButton(label: account == null ? 'Add' : 'Edit', onPressed: onEdit)
+          else
+            Icon(Icons.lock_outline_rounded, size: 18, color: muted),
+        ],
+      ),
     );
   }
 }

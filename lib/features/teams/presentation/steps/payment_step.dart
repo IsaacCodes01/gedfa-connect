@@ -6,6 +6,7 @@ import 'package:gedfa_connect/core/files/picked_document.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/where_to_pay.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/payments/presentation/widgets/payment_row.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/choice_card.dart';
@@ -24,7 +25,7 @@ Future<DateTime?> pickPaymentDate(BuildContext context, DateTime? initial) {
   );
 }
 
-/// "Proof (optional)": a screenshot of the payment message, under 1 MB.
+/// "Proof (optional)": a photo of the bank slip or receipt, under 1 MB.
 Future<PickedDocument?> pickPaymentProof(BuildContext context) async {
   try {
     final file = await ImagePicker().pickImage(
@@ -58,8 +59,9 @@ String? validateAmount(String? value) {
   return null;
 }
 
-/// Step 6 (board R6): the season fee. GH₵ 1,000, paid to GEDFA's MoMo,
-/// in parts if needed. The FA confirms every payment.
+/// Step 6 (board R6): the season fee. GH₵ 1,000, paid into GEDFA's bank
+/// account (BK: the card with Copy and the steps to pay), in parts if
+/// needed. The FA confirms every payment. Add a payment uses it too.
 class PaymentStep extends StatelessWidget {
   const PaymentStep({
     super.key,
@@ -81,7 +83,15 @@ class PaymentStep extends StatelessWidget {
     required this.canSkip,
     required this.addAnother,
     required this.onAddAnotherChanged,
+    this.teamName,
+    this.forRegistration = true,
   });
+
+  /// For the bank card's reference line ("write Royal Unique FC").
+  final String? teamName;
+
+  /// Registration's steps to pay, or Add a payment's (the club has paid).
+  final bool forRegistration;
 
   final GlobalKey<FormState> formKey;
   final bool showErrors;
@@ -129,6 +139,13 @@ class PaymentStep extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _FeeCard(),
+                if (showForm) ...[
+                  const StepHeading("Pay into GEDFA's bank account", top: 18),
+                  WhereToPay(
+                    steps: forRegistration ? registrationSteps : addPaymentSteps,
+                    teamName: teamName,
+                  ),
+                ],
                 if (sent.isNotEmpty) ...[
                   const StepHeading('Payments sent', top: 18),
                   Container(
@@ -198,9 +215,9 @@ class PaymentStep extends StatelessWidget {
                       controller: reference,
                       enabled: enabled,
                       decoration: const InputDecoration(
-                        labelText: 'Transaction ID *',
+                        labelText: 'Transaction ID or slip number *',
                         hintText: 'e.g. 8123456789',
-                        helperText: 'From the MoMo or bank message',
+                        helperText: "From the bank's message or the slip",
                       ),
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(
@@ -209,7 +226,7 @@ class PaymentStep extends StatelessWidget {
                         LengthLimitingTextInputFormatter(30),
                       ],
                       validator: (value) => (value?.trim().length ?? 0) < 4
-                          ? 'Enter the transaction ID'
+                          ? 'Enter the transaction ID or slip number'
                           : null,
                     ),
                     gap,
@@ -247,7 +264,7 @@ class PaymentStep extends StatelessWidget {
                     FileUploadRow(
                       title: 'Proof (optional)',
                       subtitle: proof == null
-                          ? 'Screenshot of the payment message'
+                          ? 'Photo of the slip or receipt'
                           : '${proof.name} · ${proof.sizeText}',
                       buttonLabel: proof == null ? 'Add photo' : 'Change',
                       isPdf: false,
@@ -347,21 +364,14 @@ class _AmountField extends StatelessWidget {
   }
 }
 
-/// "2026/27 season fee · GH₵ 1,000", the MoMo number with Copy.
+/// "2026/27 season fee · GH₵ 1,000"; where to pay is under it (BK).
 class _FeeCard extends StatelessWidget {
   const _FeeCard();
-
-  Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: Season.momoNumber));
-    if (context.mounted) AppToast.success(context, 'Number copied.');
-  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final link = isDark ? AppColors.darkLink : scheme.primary;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -396,72 +406,6 @@ class _FeeCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.ghanaGold,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'MoMo',
-                    style: TextStyle(
-                      color: AppColors.onGold,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pay to GEDFA',
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        Season.momoNumber,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () => _copy(context),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: const StadiumBorder(),
-                    side: BorderSide(color: scheme.outline),
-                    foregroundColor: link,
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                  child: const Text('Copy'),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 10),
           Text(

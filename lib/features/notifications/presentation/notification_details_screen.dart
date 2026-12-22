@@ -10,6 +10,7 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/bank_widgets.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/notifications/presentation/widgets/note_look.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -204,6 +205,13 @@ class _DetailsCard extends StatelessWidget {
               note.detailText,
               style: textTheme.bodyMedium?.copyWith(height: 1.55),
             ),
+            // BK5: the bank account before and now, and who to call
+            if (note.payAccountChange case final change?) ...[
+              const SizedBox(height: 12),
+              PayAccountBeforeNow(change: change),
+              const SizedBox(height: 12),
+              const CallTheChairmanNote(),
+            ],
             if (note.listsNames) ...[
               const SizedBox(height: 10),
               Container(

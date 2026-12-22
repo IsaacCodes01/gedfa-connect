@@ -7,7 +7,6 @@ class Season {
   /// Used until the league settings have loaded (and if they don't exist).
   static const defaultSeason = '2026-27';
   static const defaultFee = 1000;
-  static const defaultMomoNumber = '0244-***-***';
 
   /// Saved in Firestore and used in document IDs: '2026-27'.
   static String current = defaultSeason;
@@ -15,18 +14,13 @@ class Season {
   /// The affiliation fee, paid every season, in Ghana cedis.
   static int fee = defaultFee;
 
-  /// GEDFA's MoMo number.
-  static String momoNumber = defaultMomoNumber;
-
   /// Takes the values from the league settings.
   static void apply({
     required String season,
     required int fee,
-    required String momoNumber,
   }) {
     current = season;
     Season.fee = fee;
-    Season.momoNumber = momoNumber;
   }
 
   /// Shown to people: '2026/27'.

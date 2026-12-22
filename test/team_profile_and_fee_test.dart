@@ -11,6 +11,8 @@ import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
+import 'package:gedfa_connect/features/league/domain/pay_account.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/where_to_pay.dart';
 import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/payments/presentation/season_fee_screen.dart';
@@ -77,6 +79,13 @@ Payment _pay(String id, PaymentStatus status, int amount) => Payment(
   createdAt: DateTime(2026, 10, 12),
 );
 
+const _account = PayAccount(
+  bankId: 'gcb',
+  accountName: 'Gomoa East District Football Association',
+  accountNumber: '1441000123456',
+  branch: 'Kasoa',
+);
+
 Future<void> _pump(
   WidgetTester tester,
   Widget page, {
@@ -85,6 +94,7 @@ Future<void> _pump(
   int confirmed = 600,
   List<Payment>? payments,
   Set<Competition>? categories,
+  PayAccount? account = _account,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -113,6 +123,7 @@ Future<void> _pump(
           (ref) => Stream.value(_details(categories: categories)),
         ),
         myTeamChangesProvider.overrideWith((ref) => Stream.value(const [])),
+        payAccountProvider.overrideWithValue(AsyncData(account)),
         feeSummaryProvider.overrideWith(
           (ref, uid) =>
               Stream.value(FeeSummary(confirmed: confirmed, fee: 1000)),
@@ -193,7 +204,9 @@ void main() {
   });
 
   group('Season fee', () {
-    testWidgets('part paid: ring, left pill, MoMo with Copy', (tester) async {
+    testWidgets('part paid: ring, left pill, the bank card with Copy (BK4)', (
+      tester,
+    ) async {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -214,17 +227,30 @@ void main() {
       await _pump(tester, const SeasonFeeScreen());
       expect(find.text('60%'), findsOneWidget);
       expect(find.text('GH₵ 400 left'), findsOneWidget);
-      expect(find.text('Pay to GEDFA'), findsOneWidget);
-      await tester.tap(find.text('Copy'));
+      expect(find.text('GCB Bank'), findsOneWidget);
+      expect(find.text('Kasoa branch'), findsOneWidget);
+      expect(find.text('1441 0001 2345 6'), findsOneWidget);
+      expect(
+        find.textContaining('Royal Unique FC so GEDFA', findRichText: true),
+        findsOneWidget,
+      );
+      // The number is copied without spaces (bank apps want digits only)
+      await tester.tap(find.text('Copy').last);
       await tester.pump();
-      expect(copied, [Season.momoNumber]);
-      expect(find.text('Add a payment'), findsOneWidget);
+      expect(copied, ['1441000123456']);
+      expect(find.text('Copied'), findsOneWidget);
+      expect(find.text("I've paid · add the slip"), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Waiting'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Waiting'), findsOneWidget);
       expect(find.text('Not found'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5)); // the toast leaves
     });
 
-    testWidgets('fully paid: green, no MoMo box, no Add button', (
+    testWidgets('fully paid: green, no bank card, no pay button', (
       tester,
     ) async {
       await _pump(
@@ -236,11 +262,24 @@ void main() {
       expect(find.text('100%'), findsOneWidget);
       expect(find.text('Fully paid'), findsOneWidget);
       expect(find.text('Copy'), findsNothing);
-      expect(find.text('Add a payment'), findsNothing);
+      expect(find.text('GCB Bank'), findsNothing);
+      expect(find.text("I've paid · add the slip"), findsNothing);
       expect(
         find.textContaining('Thank you!', findRichText: true),
         findsOneWidget,
       );
+    });
+
+    testWidgets('no bank account set yet: BK4b, no pay button', (
+      tester,
+    ) async {
+      await _pump(tester, const SeasonFeeScreen(), account: null);
+      expect(
+        find.text("GEDFA hasn't set its bank account yet"),
+        findsOneWidget,
+      );
+      expect(find.text('Copy'), findsNothing);
+      expect(find.text("I've paid · add the slip"), findsNothing);
     });
 
     testWidgets('nothing yet: the empty card', (tester) async {

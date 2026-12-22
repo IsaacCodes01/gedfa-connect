@@ -841,6 +841,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
           addAnother: _addAnotherPayment,
           onAddAnotherChanged: (value) =>
               setState(() => _addAnotherPayment = value),
+          teamName: _teamName.text.trim(),
         ),
       _ => ReviewStep(
           teamName: _teamName.text.trim(),

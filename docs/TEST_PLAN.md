@@ -71,7 +71,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Ticking both: "Your juvenile side's name": default "<Club> B" (gold ring in the preview) or its own name + short name (green tick; not the club's own name; checked online on Next and again when sending)
 - [ ] Kits: photos (shirt › shorts › socks, cropped) or designed kits; Division and Juvenile kits apart for clubs in both; team colours step
 - [ ] Officials: 2 required + up to 5, "Other" with a typed role
-- [ ] Payment step: GH₵ 1,000, MoMo / bank, cash, paid before, in parts
+- [ ] Payment step: GH₵ 1,000; under it **Pay into GEDFA's bank account** (BK): the bank card with Copy and the 3 steps; choices Bank transfer or deposit, cash, paid before; in parts
 - [ ] Review shows everything (with "Juvenile side"); Submit → status screen "Pending"
 - [ ] Club name already taken → ✅ friendly message
 - [ ] Registration closed in League settings → ✅ the button is hidden
@@ -120,7 +120,9 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 
 - [ ] Club More › Season fee: confirmed of GH₵ 1,000, what's left, each payment, Add a payment
 - [ ] FA More › Season fees: collected, to confirm, Owing / Paid; a team's fee with Send reminder; bells for confirmed / not found / reminder
-- [ ] FA More › League settings: registration switches (history, bell note), squad / matchday / subs / fewest numbers; season, fee, MoMo number **chairman only** (B can't change them)
+- [ ] FA More › League settings: registration switches (history, bell note), squad / matchday / subs / fewest numbers; season, fee, **Payment account** **chairman only** (B can't change them: a lock, no Edit)
+- [ ] BK chairman: Season and fee › Payment account › Add / Edit: the form **pulls up**; tap the bank → Choose the bank (search "gtb", "adb"; logos; tick on the chosen one); letters can't be typed in the number; it shows in groups of 4; the second number says Keep typing… / The two numbers are different / ✓ The two numbers match; Review and save stays grey until all is right; Review → Check before saving (the card clubs see, Was / Now or New); Go back and fix; Save payment account → toast, the row shows the logo and "GCB Bank · 1441 …", Recent changes has the line
+- [ ] BK another FA official (and the chairman): the bell "Payment account changed": Before / Now boxes with logos, account name, amber "Didn't expect this? Call the chairman…", Open League settings
 - [ ] Debug only: Repair (squad lists and player photos)
 
 ## 9. Dashboards (2.12, TDa–TDc, 3.5b)
@@ -237,8 +239,9 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Name and logo card (gold "FA approves"): ✅ Club name, Short name, Logo (crest), Competitions; each **Ask** (Competitions: "Add Juvenile") is the same blue pill as Edit and opens the same request page as before
 - [ ] Club details card (green "Saves straight away"): ✅ Town, Home ground (with directions), Colours (squares, Home / Away), Kits (pills), Officials (faces + "N officials · chairman"); each **Edit** opens its page; saving still tells the FA
 - [ ] Ask for a name change: ✅ the gold "waiting" note shows at the top; a suspended team gets the warning instead of the page
-- [ ] More › Season fee tile, part paid: ✅ navy card with the ring and %, "GH₵ … of 1,000", gold "GH₵ … left", MoMo box; **Copy** → "MoMo number copied" and the number pastes in your MoMo app; gold reminder; payments with green / gold / red squares and pills; Add a payment at the bottom
-- [ ] Fully paid: ✅ the card turns green with "✓ Fully paid", no MoMo box, "Fully paid for 2026/27. Thank you!", no Add a payment
+- [ ] More › Season fee tile, part paid: ✅ navy card with the ring and %, "GH₵ … of 1,000", gold "GH₵ … left"; **Pay into GEDFA's bank account** (BK4): logo, bank, branch, account name (Copy), number in groups of 4 (Copy → "Account number copied", green Copied for 2 s, pastes **without spaces**), "Reference: write <your team>", steps 1 and 2; gold reminder; payments; green **I've paid · add the slip** at the bottom (opens Add a payment, which shows the card and its own steps)
+- [ ] BK4b: before the chairman sets the account: "GEDFA hasn't set its bank account yet", no pay button
+- [ ] Fully paid: ✅ the card turns green with "✓ Fully paid", no bank card, "Fully paid for 2026/27. Thank you!", no pay button
 - [ ] No payments yet: ✅ "0%" and the "No payments yet" card
 - [ ] Dark mode and a laptop: ✅ readable, nothing cut off
 

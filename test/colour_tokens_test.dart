@@ -12,6 +12,8 @@ const _allowed = {
   'lib/features/teams/domain/team_colours.dart',
   'lib/features/teams/presentation/steps/colours_step.dart',
   'lib/features/officials/domain/match_officials.dart',
+  // BK: each bank's own colour (the badge when its logo is missing)
+  'lib/features/league/domain/ghana_banks.dart',
   'lib/features/team_sheets/presentation/official_sheet_pdf.dart',
   // Google's branding rules fix the sign-in button's colours
   'lib/features/auth/presentation/widgets/auth_widgets.dart',

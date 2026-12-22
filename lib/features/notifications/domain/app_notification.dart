@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 
 /// The kinds of notification. Must match the rules.
 enum NotificationKind {
@@ -44,7 +45,8 @@ enum NotificationKind {
   divisionJuveniles, // a club named or removed juveniles for the Division (3.1d)
   cantMakeIt, // an appointed official can't come (3.5b)
   playerMismatch, // the commissioner: a player doesn't match (3.6c)
-  registrationChanged; // an FA official opened or closed registration
+  registrationChanged, // an FA official opened or closed registration
+  payAccountChanged; // the chairman changed GEDFA's bank account (BK)
 
   static NotificationKind? fromString(String? value) {
     for (final kind in values) {
@@ -95,6 +97,16 @@ class AppNotification {
 
   /// Between a suspension note's headline and its details.
   static const lineBreak = ' — ';
+
+  /// BK: the latest change of GEDFA's bank account (one line per change
+  /// in [names]; a second change on the same day adds a line).
+  PayAccountChange? get payAccountChange {
+    for (final line in names.reversed) {
+      final change = PayAccountChange.decode(line);
+      if (change != null) return change;
+    }
+    return null;
+  }
 
   /// "Kojo Arthur, Nana Ofori and 2 more"
   String get namesText {
@@ -153,6 +165,7 @@ class AppNotification {
             ? 'Payment from $teamName'
             : '$people payments from $teamName',
         NotificationKind.registrationChanged => 'Registration changed',
+        NotificationKind.payAccountChanged => 'Payment account changed',
         NotificationKind.changeRequested => people == 1
             ? '$teamName asked for a change'
             : '$teamName asked for $people changes',
@@ -213,7 +226,10 @@ class AppNotification {
 
   /// The details page (3.0f): the text without the names when they are
   /// listed one per line under it ([listsNames]), else the whole text.
-  String get detailText => _text(listsNames ? null : namesText);
+  String get detailText => kind == NotificationKind.payAccountChanged
+      // BK5: the page draws the accounts and the warning in boxes
+      ? _payAccountText(payAccountChange, full: false)
+      : _text(listsNames ? null : namesText);
 
   /// Whether the names are a list of players / clubs / changes that the
   /// details page shows in full, one per line.
@@ -227,7 +243,8 @@ class AppNotification {
       NotificationKind.correctionDone ||
       NotificationKind.correctionSentBack ||
       NotificationKind.teamSuspended ||
-      NotificationKind.suspensionLifted => false,
+      NotificationKind.suspensionLifted ||
+      NotificationKind.payAccountChanged => false,
       // One player: the details are the text; several: one line each
       NotificationKind.playerSuspended ||
       NotificationKind.playerSuspensionLifted ||
@@ -248,7 +265,8 @@ class AppNotification {
     return switch (kind) {
       NotificationKind.teamRequest when people > 1 => '$people clubs',
       NotificationKind.inviteAccepted ||
-      NotificationKind.registrationChanged => 'GEDFA',
+      NotificationKind.registrationChanged ||
+      NotificationKind.payAccountChanged => 'GEDFA',
       NotificationKind.cantMakeIt when people > 1 => '$people officials',
       NotificationKind.playerMismatch when people > 1 => 'Players check',
       _ => teamName.isEmpty ? 'GEDFA' : teamName,
@@ -298,12 +316,17 @@ class AppNotification {
           'Check the details and send it again in More › Season fee.'),
       // The latest balance the FA sent today
       NotificationKind.feeReminder =>
-        '${this.names.lastOrNull ?? 'Part of the fee'} left to pay. Pay to '
-            "GEDFA's MoMo and add the payment in More › Season fee.",
+        '${this.names.lastOrNull ?? 'Part of the fee'} left to pay. Pay '
+            "into GEDFA's bank account and add the payment in More › Season "
+            'fee.',
       NotificationKind.paymentSent =>
         withNames('Confirm it in More › Season fees.'),
       NotificationKind.registrationChanged =>
         withNames('See More › League settings.'),
+      NotificationKind.payAccountChanged => _payAccountText(
+        payAccountChange,
+        full: true,
+      ),
       NotificationKind.changeRequested =>
         withNames('Open Teams › Changes to decide.'),
       NotificationKind.changeApproved =>
@@ -360,6 +383,19 @@ class AppNotification {
               'reports.',
             ),
     };
+  }
+
+  /// "Isaac Otabil (chairman) changed where clubs pay the season fee." In
+  /// the bell's list ([full]) also the new account and the warning.
+  static String _payAccountText(PayAccountChange? c, {required bool full}) {
+    final who = c == null ? 'The chairman' : '${c.byName} (chairman)';
+    final line = '$who changed where clubs pay the season fee.';
+    if (!full) return line;
+    return [
+      line,
+      if (c != null) 'Now: ${c.after.shortText}.',
+      "Didn't expect this? Call the chairman before any club pays.",
+    ].join(' ');
   }
 
   static AppNotification? fromMap(String id, Map<String, dynamic> data) {

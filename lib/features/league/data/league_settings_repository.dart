@@ -5,6 +5,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 
@@ -50,9 +51,7 @@ class LeagueSettingsRepository {
   }) {
     final changes = after.changesFrom(before);
     if (changes.isEmpty) return Future.value();
-    final name = (by.displayName ?? '').trim().isEmpty
-        ? (by.email ?? 'An FA official')
-        : by.displayName!.trim();
+    final name = _nameOf(by);
     final values = after.toMap();
 
     final batch = _db.batch()
@@ -90,6 +89,50 @@ class LeagueSettingsRepository {
     }
     return batch.commit().timeout(_timeout);
   }
+
+  /// The chairman (BK3 "Save payment account"): GEDFA's bank account, in ONE
+  /// batch with its line in the history and a note in every FA official's
+  /// bell with before and after (BK5), so a change nobody expected is seen
+  /// before any club pays. Only `payAccount` is written: changes waiting on
+  /// the page's Save bar are left alone.
+  Future<void> savePayAccount(
+    PayAccount after, {
+    required PayAccount? before,
+    required AppUser by,
+  }) {
+    if (after == before) return Future.value();
+    final name = _nameOf(by);
+    final batch = _db.batch()
+      ..set(_ref, {
+        'payAccount': after.toMap(),
+        'updatedBy': by.uid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true))
+      ..set(_db.collection(FirestorePaths.settingsLog).doc(), {
+        'by': by.uid,
+        'byName': name,
+        'at': FieldValue.serverTimestamp(),
+        'changes': {
+          'payAccount': {'from': before?.toMap() ?? '', 'to': after.toMap()},
+        },
+      });
+    NotificationWriter(_db).forFaInBatch(
+      batch,
+      kind: NotificationKind.payAccountChanged,
+      teamId: 'league',
+      teamName: 'GEDFA',
+      name: PayAccountChange(
+        byName: name,
+        before: before,
+        after: after,
+      ).encode(),
+    );
+    return batch.commit().timeout(_timeout);
+  }
+
+  static String _nameOf(AppUser by) => (by.displayName ?? '').trim().isEmpty
+      ? (by.email ?? 'An FA official')
+      : by.displayName!.trim();
 
   /// FA: the last 20 changes, newest first.
   Stream<List<SettingsChange>> watchHistory() {

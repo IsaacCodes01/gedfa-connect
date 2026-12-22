@@ -2,7 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// How a club paid (2.13c).
 enum PaymentMethod {
-  momo('MoMo or bank transfer', 'Enter the transaction ID from the message.'),
+  // Named momo since 2.13c (saved in old payments); BK (22 Dec 2026):
+  // GEDFA takes bank payments only, so only the words changed
+  momo(
+    'Bank transfer or deposit',
+    'Enter the transaction ID or slip number.',
+  ),
   cash('Paid in cash',
       "No receipt? That's fine: the FA confirms from its own list."),
   before('Already paid this season',
@@ -13,9 +18,9 @@ enum PaymentMethod {
   final String label;
   final String description;
 
-  /// Short text for lists: "MoMo", "Cash", "Paid before".
+  /// Short text for lists: "Bank", "Cash", "Paid before".
   String get shortLabel => switch (this) {
-        PaymentMethod.momo => 'MoMo',
+        PaymentMethod.momo => 'Bank',
         PaymentMethod.cash => 'Cash',
         PaymentMethod.before => 'Paid before',
       };

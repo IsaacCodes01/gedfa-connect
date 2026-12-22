@@ -64,6 +64,7 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.paymentSent => Icons.send_to_mobile_rounded,
   NotificationKind.divisionJuveniles => Icons.group_add_rounded,
   NotificationKind.registrationChanged => Icons.app_registration_rounded,
+  NotificationKind.payAccountChanged => Icons.account_balance_rounded,
 };
 
 /// Announcements from the FA (not a note kind).
@@ -167,7 +168,8 @@ const announcementIcon = Icons.campaign_rounded;
       Routes.adminTeamFee(n.teamId),
       'Open the payment',
     ),
-    NotificationKind.registrationChanged => (
+    NotificationKind.registrationChanged ||
+    NotificationKind.payAccountChanged => (
       NoteLook.fa,
       Routes.adminLeagueSettings,
       'Open League settings',

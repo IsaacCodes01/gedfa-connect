@@ -262,7 +262,7 @@ class ReviewStep extends StatelessWidget {
                         _ReviewRow(label: 'Amount', value: cedis(amount)),
                       if (payment.method == PaymentMethod.momo) ...[
                         _ReviewRow(
-                          label: 'Transaction ID',
+                          label: 'Transaction ID or slip',
                           value: payment.reference?.trim() ?? '',
                         ),
                         _ReviewRow(

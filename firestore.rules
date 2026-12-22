@@ -497,7 +497,9 @@ service cloud.firestore {
                            'leaguePostponed', 'leagueCancelled',
                            'playerSuspended', 'playerSuspensionLifted',
                            'appointed', 'appointmentRemoved', 'cantMakeIt',
-                           'playerMismatch']
+                           'playerMismatch',
+                           // BK: the chairman changed GEDFA's bank account
+                           'payAccountChanged']
           // What the note's button opens (3.1e1: a player; MT-h: a match,
           // whose ID can be ~80 characters)
           && isOptionalText(data, 'targetId', 160)
@@ -609,11 +611,31 @@ service cloud.firestore {
           && isOptionalInt(data, 'officeCloses', 0, 1439);
       }
 
+      // BK: the banks the app knows (lib/features/league/domain/
+      // ghana_banks.dart; one logo each in assets/images/banks/)
+      function knownBankIds() {
+        return ['absa', 'access', 'adb', 'calbank', 'cbg', 'ecobank',
+          'fidelity', 'fab', 'gcb', 'gnbank', 'gtbank', 'stanbic'];
+      }
+
+      // BK: GEDFA's bank account, where clubs pay the season fee. The
+      // number is digits only (no spaces), 8 to 20 of them.
+      function isValidPayAccount(account) {
+        return account is map
+          && account.keys().hasOnly(['bankId', 'accountName', 'accountNumber', 'branch'])
+          && account.keys().hasAll(['bankId', 'accountName', 'accountNumber', 'branch'])
+          && account.bankId in knownBankIds()
+          && isText(account.accountName, 3, 100)
+          && account.accountNumber is string
+          && account.accountNumber.matches('^[0-9]{8,20}$')
+          && isText(account.branch, 2, 60);
+      }
+
       function isValidLeagueSettings(data) {
         return data.keys().hasOnly([
             'teamRegistrationOpen', 'playerRegistrationOpen',
             'maxSquadSize', 'matchdaySquad', 'matchdaySubs', 'minPlayers',
-            'season', 'fee', 'momoNumber', 'updatedBy', 'updatedAt',
+            'season', 'fee', 'momoNumber', 'payAccount', 'updatedBy', 'updatedAt',
             'contactPhone', 'contactWhatsApp', 'contactEmail', 'officePlace',
             'officeDirections', 'officeDays', 'officeOpens', 'officeCloses'
           ])
@@ -627,14 +649,15 @@ service cloud.firestore {
           && (!('season' in data) || isSeason(data.season))
           && isOptionalInt(data, 'fee', 1, 100000)
           && (!('momoNumber' in data) || isText(data.momoNumber, 4, 20))
+          && (!('payAccount' in data) || isValidPayAccount(data.payAccount))
           && data.updatedBy == request.auth.uid
           && data.updatedAt == request.time;
       }
 
-      // Season, fee, MoMo number and the contact details (MS-d): the
-      // chairman only
+      // Season, fee, MoMo number, the payment account (BK) and the contact
+      // details (MS-d): the chairman only
       function touchesChairmanFields() {
-        let fields = ['season', 'fee', 'momoNumber', 'contactPhone',
+        let fields = ['season', 'fee', 'momoNumber', 'payAccount', 'contactPhone',
           'contactWhatsApp', 'contactEmail', 'officePlace', 'officeDirections',
           'officeDays', 'officeOpens', 'officeCloses'];
         return resource == null

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
 
 /// `settings/league`: the FA's switches and numbers (2.13d).
@@ -15,7 +16,8 @@ class LeagueSettings {
     this.minPlayers = 7,
     this.season = Season.defaultSeason,
     this.fee = Season.defaultFee,
-    this.momoNumber = Season.defaultMomoNumber,
+    this.momoNumber = '',
+    this.payAccount,
     this.contactPhone = '',
     this.contactWhatsApp = '',
     this.contactEmail = '',
@@ -51,8 +53,15 @@ class LeagueSettings {
   /// Chairman only: GH₵ per team per season.
   final int fee;
 
-  /// Chairman only.
+  /// Chairman only. Before BK GEDFA took MoMo; kept in the data for old
+  /// records, no longer shown (Isaac, 22 Dec 2026).
   final String momoNumber;
+
+  /// Chairman only (BK): GEDFA's bank account, where clubs pay. Null until
+  /// the chairman sets it. Saved on its own ([LeagueSettingsRepository
+  /// .savePayAccount]), never by the page's Save bar, so it is not in
+  /// [toMap].
+  final PayAccount? payAccount;
 
   // MS-d Help & contact (Isaac, 21 Dec 2026: the chairman fills them in;
   // GEDFA gives the real ones later). '' = not added yet.
@@ -81,6 +90,7 @@ class LeagueSettings {
     'season',
     'fee',
     'momoNumber',
+    'payAccount',
     'contactPhone',
     'contactWhatsApp',
     'contactEmail',
@@ -102,6 +112,7 @@ class LeagueSettings {
     'season': 'Season',
     'fee': 'Affiliation fee',
     'momoNumber': 'MoMo number',
+    'payAccount': 'Payment account',
     'contactPhone': 'Office phone',
     'contactWhatsApp': 'WhatsApp',
     'contactEmail': 'Email',
@@ -184,6 +195,7 @@ class LeagueSettings {
     officeDays: officeDays ?? this.officeDays,
     officeOpens: officeOpens ?? this.officeOpens,
     officeCloses: officeCloses ?? this.officeCloses,
+    payAccount: payAccount,
   );
 
   factory LeagueSettings.fromMap(Map<String, dynamic>? data) {
@@ -202,6 +214,7 @@ class LeagueSettings {
       season: data?['season'] as String? ?? d.season,
       fee: number('fee', d.fee),
       momoNumber: data?['momoNumber'] as String? ?? d.momoNumber,
+      payAccount: PayAccount.fromMap(data?['payAccount']),
       contactPhone: data?['contactPhone'] as String? ?? '',
       contactWhatsApp: data?['contactWhatsApp'] as String? ?? '',
       contactEmail: data?['contactEmail'] as String? ?? '',
@@ -220,6 +233,8 @@ class LeagueSettings {
 /// "Open" / "Closed", "30", "GH₵ 1,000": a value as people read it.
 String settingText(String field, Object value) => switch (value) {
   bool open => open ? 'open' : 'closed',
+  // BK: the payment account ("GCB Bank · 1441 0001 2345 6")
+  Map<dynamic, dynamic> map => PayAccount.fromMap(map)?.shortText ?? 'not set',
   List<dynamic> days =>
     days.isEmpty
         ? 'not set'

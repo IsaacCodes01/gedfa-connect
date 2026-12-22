@@ -129,6 +129,8 @@ class _AddPaymentScreenState extends ConsumerState<AddPaymentScreen> {
         canSkip: false,
         addAnother: false,
         onAddAnotherChanged: (_) {},
+        teamName: ref.watch(myTeamProvider).value?.name,
+        forRegistration: false,
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(

@@ -1115,6 +1115,56 @@ describe('League settings', () => {
     await assertFails(saveLeague(dbAs('admin1'), { playerRegistrationOpen: true }, 'admin1'));
   });
 
+  // BK: GEDFA's bank account
+  const account = {
+    bankId: 'gcb', accountName: 'Gomoa East District Football Association',
+    accountNumber: '1441000123456', branch: 'Kasoa',
+  };
+
+  it('BK: the chairman sets the payment account, with its history line and the FA note, in one batch', async () => {
+    const db = dbAs('chair');
+    const batch = writeBatch(db);
+    batch.set(doc(db, LEAGUE), {
+      payAccount: account, updatedBy: 'chair', updatedAt: serverTimestamp(),
+    }, { merge: true });
+    batch.set(doc(db, `${D}/settingsLog/bk1`), {
+      by: 'chair', byName: 'Isaac Otabil', at: serverTimestamp(),
+      changes: { payAccount: { from: '', to: account } },
+    });
+    batch.set(doc(db, `${D}/notifications/fa_payAccountChanged_league_2026-12-22`), {
+      audience: 'fa', kind: 'payAccountChanged', teamId: 'league', teamName: 'GEDFA',
+      names: ['Isaac Otabil||||gcb|1441000123456|Kasoa|Gomoa East District Football Association'],
+      count: 1, day: '2026-12-22', updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('BK: an FA official who is not the chairman, or a team, cannot set the payment account', async () => {
+    await assertFails(saveLeague(dbAs('fa1'), { payAccount: account }, 'fa1'));
+    await assertFails(saveLeague(dbAs('admin1'), { payAccount: account }, 'admin1'));
+  });
+
+  it('BK: the payment account must be a known bank and a real number', async () => {
+    const bad = (change) => saveLeague(dbAs('chair'), { payAccount: { ...account, ...change } }, 'chair');
+    await assertFails(bad({ bankId: 'bog' }));
+    await assertFails(bad({ accountNumber: '1441OOO123456' }));
+    await assertFails(bad({ accountNumber: '1441 0001 2345 6' }));
+    await assertFails(bad({ accountNumber: '1234567' }));
+    await assertFails(bad({ accountNumber: '1'.repeat(21) }));
+    await assertFails(bad({ accountName: 'GE' }));
+    await assertFails(bad({ branch: 'K' }));
+    await assertFails(bad({ swift: 'GHCBGHAC' }));
+    const { branch, ...noBranch } = account;
+    await assertFails(saveLeague(dbAs('chair'), { payAccount: noBranch }, 'chair'));
+  });
+
+  it('BK: a team cannot write the payment account note to the FA', async () => {
+    await assertFails(setDoc(doc(dbAs('admin1'), `${D}/notifications/fa_payAccountChanged_x_2026-12-22`), {
+      audience: 'fa', kind: 'payAccountChanged', teamId: 'team1', teamName: 'Royal Unique FC',
+      names: ['x'], count: 1, day: '2026-12-22', updatedAt: serverTimestamp(),
+    }));
+  });
+
   // MS-d Help & contact
   const contacts = {
     contactPhone: '024 123 4567', contactWhatsApp: '+233 24 123 4567',

@@ -311,9 +311,31 @@ void main() {
 
   testWidgets('not the chairman: a lock instead of Edit', (tester) async {
     await _pump(tester, const LeagueSettingsScreen(), chairman: false);
-    await tester.scrollUntilVisible(find.text('MoMo number'), 200);
+    await tester.scrollUntilVisible(find.text('Payment account'), 200);
+    expect(find.text('MoMo number'), findsNothing);
     expect(find.text('Edit'), findsNothing);
+    expect(find.text('Add'), findsNothing);
     expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
+  });
+
+  testWidgets('BK: the chairman adds the payment account in a pull-up form', (
+    tester,
+  ) async {
+    await _pump(tester, const LeagueSettingsScreen());
+    final add = find.widgetWithText(PillButton, 'Add');
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Payment account'), findsOneWidget);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Where clubs pay'), findsOneWidget);
+    expect(find.text('Type the account number again'), findsOneWidget);
+    await tester.tap(find.text('Choose the bank'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search banks'), findsOneWidget);
+    await tester.tap(find.text('Absa Bank Ghana'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change'), findsOneWidget);
   });
 
   testWidgets('nothing yet: empty Announcements and Screening', (tester) async {

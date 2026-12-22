@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.78, matches the rules after step MT-h (notes to the rest of the league, 21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.79, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -564,7 +564,8 @@ A single document, edited in FA › More › League settings. Missing fields use
 | `minPlayers`             | number  | 7 (7–11)       | any FA admin      | Team sheet red until reached (Phase 3) |
 | `season`                 | string  | `2026-27`      | **chairman**      | A new season starts a new fee for every team |
 | `fee`                    | number  | 1000           | **chairman**      | GH₵ per team per season; the rules cap payments at it |
-| `momoNumber`             | string  | `0244-***-***` | **chairman**      | Shown on the Payment step |
+| `momoNumber`             | string  | none           | **chairman**      | **No longer shown (BK, 22 Dec 2026: GEDFA takes bank payments only).** Kept in the data for old records; the rules still allow it (4–20) |
+| `payAccount`             | map     | none (not set) | **chairman**      | BK: GEDFA's bank account, where clubs pay the season fee: `{ bankId, accountName, accountNumber, branch }`, all four required, nothing else. `bankId` one of `knownBankIds()` in the rules (= `ghana_banks.dart`: absa, access, adb, calbank, cbg, ecobank, fidelity, fab, gcb, gnbank, gtbank, stanbic; Isaac: only the banks whose logo is in `assets/images/banks/`, no Bank of Ghana); `accountNumber` **digits only, no spaces, 8–20** (shown in groups of 4); `accountName` 3–100; `branch` 2–60. Saved **on its own** (BK3 Save payment account), never by the page's Save bar, in **one batch** with its `settingsLog` line (`from` = the old map or `''`) and a `payAccountChanged` note in the FA's bell. Not set: clubs see "GEDFA hasn't set its bank account yet" and no pay button |
 | `contactPhone`           | string  | `''`           | **chairman**      | MS-d Help & contact: the FA office's phone; `''` = "Not added yet". Rules: empty or `+`, digits and spaces, 9–16 |
 | `contactWhatsApp`        | string  | `''`           | **chairman**      | Same check; Help opens `wa.me/233…` |
 | `contactEmail`           | string  | `''`           | **chairman**      | Empty or an email (≤ 100); Email and Report a problem (with the app version) |
@@ -575,6 +576,8 @@ A single document, edited in FA › More › League settings. Missing fields use
 | `updatedBy`, `updatedAt` |         |                |                   | |
 
 - Readable by any signed-in user. Registration is switched **by hand** (no closing date). Tie-breakers: as the Premier League (Phase 4).
+- **BK note `payAccountChanged`** (audience `fa`, `teamId` `league`, `teamName` GEDFA, grouped per day): each change is one line in `names`, `byName|oldBankId|oldNumber|oldBranch|oldName|bankId|number|branch|name` (old parts empty the first time; a `|` typed in a name becomes `/`), read back by `PayAccountChange.decode`; the details page draws Before / Now and "Didn't expect this? Call the chairman before any club pays."
+- Payment method `momo` (2.13c) keeps its saved name; since BK it reads **"Bank transfer or deposit"** ("Bank" in lists).
 - Every save also writes **`settingsLog/{id}`** `{ by, byName, at, changes: { field: { from, to } } }` (FA only, never edited) and, when registration opens or closes, a `registrationChanged` note in the FA's bell, so every official sees who did it.
 
 ### 2.7a `settings/juvenileCounter` — juvenile player IDs (2.14c)
@@ -1038,6 +1041,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 22 Dec 2026 | v2.79 (BK): `settings/league.payAccount` (chairman only, rules `knownBankIds`, `isValidPayAccount`); notification kind `payAccountChanged`; `momoNumber` no longer shown. 472 rules tests. |
 | 21 Dec 2026 | v2.73 (MT fixes: Profiles Division \| Juvenile, bright hero cards in dark mode, Suspended teams page, New teams selection, picture placeholders everywhere and no-match on the search card): no data or rules change. |
 | 21 Dec 2026 | v2.72 (MT-k Player profiles in the MT7 look; the search shows the names that match on a floating card as you type, on every 🔍): no data or rules change. |
 | 21 Dec 2026 | v2.71 (MT-j team Fixtures in the MT6 look: next match and season swipe pair, match cards with Home / Away and the team sheet, 📅 in the app bar): no data or rules change. |

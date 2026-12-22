@@ -99,8 +99,9 @@ List<HelpGuide> guidesFor(UserRole? role) => switch (role) {
       Icons.payments_rounded,
       AppColors.greenInk,
       'Pay the season fee',
-      'Pay by MoMo to the number on More › Season fee (tap Copy), then Add '
-          'a payment with the transaction ID. The FA confirms it.',
+      "Pay into GEDFA's bank account shown on More › Season fee (tap Copy), "
+          "with your team's name as the reference. Then tap \"I've paid\" and "
+          'add the slip. The FA confirms it.',
     ),
     (
       Icons.gavel_rounded,

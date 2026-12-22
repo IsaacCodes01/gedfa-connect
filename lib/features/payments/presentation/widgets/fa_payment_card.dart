@@ -502,7 +502,7 @@ class _PaymentBlockState extends ConsumerState<_PaymentBlock> {
                                       formatDateTime(at),
                                     'receipt ${payment.receiptNo ?? ''}',
                                   ].join(' · ')
-                                : "Check it against the FA's MoMo statement "
+                                : "Check it against the FA's bank statement "
                                       'or list, then tick.',
                             style: textTheme.bodySmall?.copyWith(
                               fontSize: 12,

@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
-import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/pitch_lines_painter.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
+import 'package:gedfa_connect/features/league/presentation/widgets/where_to_pay.dart';
 import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/payments/presentation/widgets/payment_row.dart';
@@ -23,7 +22,9 @@ import 'package:go_router/go_router.dart';
 /// Board R8: the team's season fee (More › Season fee). How much is
 /// confirmed, what is left, every payment with its receipt or the FA's
 /// reason, and "Add a payment". MS-b (mockup S6, Isaac 21 Dec 2026): the
-/// navy hero card with the ring and the MoMo number to copy.
+/// navy hero card with the ring. BK4 (22 Dec 2026): GEDFA's bank account
+/// under it with Copy and the steps, until the fee is paid; no account set
+/// yet = BK4b and no pay button.
 class SeasonFeeScreen extends ConsumerWidget {
   const SeasonFeeScreen({super.key});
 
@@ -40,7 +41,8 @@ class SeasonFeeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: GedfaAppBar(title: 'Season fee', subtitle: team?.name),
-      bottomNavigationBar: summary.isPaid
+      bottomNavigationBar:
+          summary.isPaid || ref.watch(payAccountProvider).value == null
           ? null
           : _BottomButton(onPressed: () => context.push(Routes.teamAddPayment)),
       body: paymentsAsync.when(
@@ -57,7 +59,18 @@ class SeasonFeeScreen extends ConsumerWidget {
                     index: 0,
                     child: _FeeHero(summary: summary, teamName: team?.name),
                   ),
-                  const SizedBox(height: 14),
+                  if (!summary.isPaid) ...[
+                    const SizedBox(height: 22),
+                    const SectionTitle("Pay into GEDFA's bank account"),
+                    EnterUp(
+                      index: 1,
+                      child: WhereToPay(
+                        steps: seasonFeeSteps,
+                        teamName: team?.name,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
                   EnterUp(index: 1, child: _Banner(summary: summary)),
                   const SizedBox(height: 22),
                   const SectionTitle('Payments'),
@@ -96,8 +109,7 @@ class SeasonFeeScreen extends ConsumerWidget {
 }
 
 /// The navy card (green once fully paid): a big ring with the % paid,
-/// "GH₵ 600 of 1,000", a gold "GH₵ 400 left" pill, and the MoMo number
-/// with Copy until the fee is paid.
+/// "GH₵ 600 of 1,000" and a gold "GH₵ 400 left" pill.
 class _FeeHero extends StatelessWidget {
   const _FeeHero({required this.summary, this.teamName});
 
@@ -268,92 +280,8 @@ class _FeeHero extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (!paid) ...[const SizedBox(height: 14), const _MomoBox()],
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Pay to GEDFA 024 123 4567 [Copy]" inside the hero card.
-class _MomoBox extends StatelessWidget {
-  const _MomoBox();
-
-  @override
-  Widget build(BuildContext context) {
-    final number = Season.momoNumber;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.glassWhite,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.momoYellow,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Text(
-              'MoMo',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontSize: 8.5,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pay to GEDFA',
-                  style: TextStyle(color: Colors.white70, fontSize: 11),
-                ),
-                Text(
-                  number,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: number));
-              if (context.mounted) {
-                AppToast.success(context, 'MoMo number copied');
-              }
-            },
-            style: FilledButton.styleFrom(
-              // The theme makes buttons full-width; this one sits in a row
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: const StadiumBorder(),
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.navy,
-              textStyle: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Copy'),
           ),
         ],
       ),
@@ -478,9 +406,14 @@ class _BottomButton extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 480),
               child: FilledButton.icon(
                 onPressed: onPressed,
-                style: FilledButton.styleFrom(shape: const StadiumBorder()),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add a payment'),
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  // The same green in dark mode: white words stay clear
+                  backgroundColor: AppColors.ghanaGreen,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.receipt_long_rounded),
+                label: const Text("I've paid · add the slip"),
               ),
             ),
           ),

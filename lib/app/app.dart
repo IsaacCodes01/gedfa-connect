@@ -14,7 +14,7 @@ class GedfaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
 
-    // The season, fee and MoMo number come from the FA's league settings
+    // The season and fee come from the FA's league settings
     // (2.13d). They change rarely (the chairman, once a season), so the
     // whole app simply rebuilds with the new values.
     final league = ref.watch(leagueSettingsProvider).value;
@@ -22,7 +22,6 @@ class GedfaApp extends ConsumerWidget {
       Season.apply(
         season: league.season,
         fee: league.fee,
-        momoNumber: league.momoNumber,
       );
     }
 

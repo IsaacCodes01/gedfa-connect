@@ -142,9 +142,6 @@ class AppColors {
   static const photoBackB = Color(0xFF5B4636);
   static const photoBackC = Color(0xFF6E5040);
 
-  // MS-b: the MoMo badge on Season fee (MTN's yellow)
-  static const momoYellow = Color(0xFFFFCB05);
-
   // MS-c: the Juvenile screening summary card (violet) and the teal
   // "Referee" tag on People and roles
   static const violetDeep = Color(0xFF2A1A6B);

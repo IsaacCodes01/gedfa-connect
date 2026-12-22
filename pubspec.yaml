@@ -75,6 +75,8 @@ flutter:
 
   assets:
     - assets/images/
+    # BK: one logo per bank, <bankId>.png (subfolders are not included above)
+    - assets/images/banks/
     - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
