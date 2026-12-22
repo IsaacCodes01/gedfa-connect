@@ -855,7 +855,7 @@ class PlayerRepository {
 
 final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
   return PlayerRepository(
-    ref.watch(firestoreProvider),
+    sessionFirestore(ref),
     ref.watch(firebaseStorageProvider),
   );
 });

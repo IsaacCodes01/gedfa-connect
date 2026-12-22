@@ -1362,7 +1362,7 @@ service cloud.firestore {
             'season', 'competitionId', 'category', 'ageGroup', 'round',
             'teamIds', 'home', 'away', 'kits', 'kickoffAt', 'venue', 'status',
             'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt',
-            'previousNames', 'banned'
+            'previousNames', 'banned', 'sheetsLockedAt'
           ])
           && data.keys().hasAll([
             'season', 'competitionId', 'category', 'round', 'teamIds', 'home',
@@ -1447,6 +1447,27 @@ service cloud.firestore {
           && banned.get(before.teamIds[1], []).size() <= 30;
       }
 
+      // MD-fix (E, Isaac, 22 Dec 2026): a match postponed with no new date
+      // AFTER its sheets locked keeps when they locked (sheetsLockedAt), so
+      // its officials keep reading the locked sheets. The FA keeps it,
+      // takes it off, or sets it to the lock that has really passed.
+      function isSheetsLockedKept(before, after) {
+        let at = after.get('sheetsLockedAt', null);
+        return at == before.get('sheetsLockedAt', null)
+          || at == null
+          || (before.get('kickoffAt', null) != null
+              && at == before.kickoffAt - duration.value(1, 'h')
+              && request.time >= at);
+      }
+
+      // MD-fix: the sheets of this match have locked (server time): 1 hour
+      // before kick-off, or kept from before a postpone with no new date
+      function isSheetsLocked(fixture) {
+        return fixture.get('kickoffAt', null) != null
+          ? request.time + duration.value(1, 'h') >= fixture.kickoffAt
+          : fixture.get('sheetsLockedAt', null) != null;
+      }
+
       match /fixtures/{fixtureId} {
         // The schedule is for everyone with a role (teams, referees, FA)
         allow get, list: if hasRole();
@@ -1456,6 +1477,7 @@ service cloud.firestore {
           && isValidFixture(request.resource.data)
           && !('previousNames' in request.resource.data)
           && !('banned' in request.resource.data)
+          && !('sheetsLockedAt' in request.resource.data)
           && request.resource.data.status == 'scheduled'
           && request.resource.data.kickoffAt > request.time
           && request.resource.data.createdBy == request.auth.uid
@@ -1487,7 +1509,8 @@ service cloud.firestore {
               || request.resource.data.kickoffAt == resource.data.kickoffAt)
           && (request.resource.data.kickoffAt == resource.data.kickoffAt
               || request.resource.data.kickoffAt == null
-              || request.resource.data.kickoffAt > request.time);
+              || request.resource.data.kickoffAt > request.time)
+          && isSheetsLockedKept(resource.data, request.resource.data);
 
         // The FA renames a team in its matches (JSc2)
         allow update: if isFaAdmin() && isRenamingMatch();
@@ -1530,16 +1553,35 @@ service cloud.firestore {
               && get(userDoc(officials[place].uid)).data.get('role', '') in roles);
       }
 
+      // MD-fix (Isaac, 22 Dec 2026): people the FA takes off a match AFTER
+      // its sheets locked keep read-only access to what they worked on
+      // (sheets, players check), for protests and reports. They go into
+      // formerOfficialIds, which then only grows; before the lock it stays
+      // as it was (someone taken off before never worked the match).
+      function isFormerOfficialsKept(fixture, ids, data) {
+        let before = resource == null ? [] : resource.data.get('officialIds', []);
+        let formerBefore = resource == null ? [] : resource.data.get('formerOfficialIds', []);
+        let former = data.get('formerOfficialIds', []);
+        return former is list
+          && former.size() <= 20
+          && (isSheetsLocked(fixture)
+              ? former.toSet() == formerBefore.toSet()
+                   .union(before.toSet().difference(ids.toSet()))
+              : former.toSet() == formerBefore.toSet());
+      }
+
       function isValidMatchOfficials(fixtureId, data) {
         let officials = data.get('officials', null);
         let ids = data.get('officialIds', null);
+        let fixture = get(fixtureDoc(fixtureId)).data;
         return data.keys().hasOnly(['fixtureId', 'season', 'officials', 'officialIds',
-                                    'cantMake', 'updatedBy', 'updatedAt'])
+                                    'formerOfficialIds', 'cantMake', 'updatedBy',
+                                    'updatedAt'])
           // The FA keeps or clears "can't make it", only for people still in
           && data.get('cantMake', {}) is map
           && data.get('cantMake', {}).keys().hasOnly(data.get('officialIds', []))
           && data.fixtureId == fixtureId
-          && data.season == get(fixtureDoc(fixtureId)).data.season
+          && data.season == fixture.season
           && officials is map
           && officials.keys().hasOnly(['referee', 'assistant1', 'assistant2',
                                        'fourth', 'commissioner'])
@@ -1551,6 +1593,7 @@ service cloud.firestore {
           && isOfficialPlace(officials, ids, 'assistant2', ['referee'])
           && isOfficialPlace(officials, ids, 'fourth', ['referee'])
           && isOfficialPlace(officials, ids, 'commissioner', ['referee', 'faAdmin'])
+          && isFormerOfficialsKept(fixture, ids, data)
           && data.updatedBy == request.auth.uid
           && data.updatedAt == request.time;
       }
@@ -1567,6 +1610,9 @@ service cloud.firestore {
       match /fixtureOfficials/{fixtureId} {
         allow get, list: if isFaAdmin()
           || (request.auth != null && request.auth.uid in resource.data.officialIds);
+        // MD-fix: taken off after the lock: still sees who officiated
+        allow get, list: if request.auth != null
+          && request.auth.uid in resource.data.get('formerOfficialIds', []);
         allow get: if isClubOfMatchSoon(fixtureId);
         allow create, update: if isFaAdmin()
           && isValidMatchOfficials(fixtureId, request.resource.data);
@@ -1594,6 +1640,15 @@ service cloud.firestore {
           && exists(fixtureOfficialDoc(fixtureId))
           && get(fixtureOfficialDoc(fixtureId)).data.get('officials', {})
                .get('commissioner', {}).get('uid', '') == request.auth.uid;
+      }
+
+      // MD-fix: appointed to this match now, or taken off after the lock
+      // (formerOfficialIds). A missing officials doc refuses (no exists():
+      // one lookup, not two).
+      function isOfficialOrFormer(fixtureId) {
+        let o = get(fixtureOfficialDoc(fixtureId)).data;
+        return o.get('officialIds', []).hasAny([request.auth.uid])
+          || o.get('formerOfficialIds', []).hasAny([request.auth.uid]);
       }
 
       function isPlayerCheckTime(fixture) {
@@ -1628,12 +1683,19 @@ service cloud.firestore {
           && isPlayerCheckTime(fixture);
       }
 
+      function mayReadPlayerCheck(fixtureId) {
+        let role = get(userDoc(request.auth.uid)).data.get('role', '');
+        return role == 'faAdmin'
+          || (role == 'referee'
+              && isSheetsLocked(get(fixtureDoc(fixtureId)).data)
+              && isOfficialOrFormer(fixtureId));
+      }
+
       match /playerChecks/{fixtureId} {
-        // The FA and the match's appointed officials (MC5 comes in 3.6c)
-        allow get: if isFaAdmin()
-          || (request.auth != null
-              && exists(fixtureOfficialDoc(fixtureId))
-              && request.auth.uid in get(fixtureOfficialDoc(fixtureId)).data.get('officialIds', []));
+        // MD-fix (Isaac, 22 Dec 2026): the chairman and every FA official
+        // always; the match's officials (now, or taken off after the lock)
+        // from the lock, with no end. The user is read once.
+        allow get: if request.auth != null && mayReadPlayerCheck(fixtureId);
         allow create, update: if isCommissionerOf(fixtureId)
           && isValidPlayerCheck(fixtureId);
       }
@@ -2476,7 +2538,10 @@ service cloud.firestore {
       }
 
       match /playerPhotos/{playerId} {
-        allow read: if isFaAdmin() || (hasRole() && myRole() == 'referee');
+        // FA and referees (the check's photos are per player, not per
+        // match). MD-fix: the user is read once.
+        allow read: if request.auth != null
+          && get(userDoc(request.auth.uid)).data.get('role', '') in ['faAdmin', 'referee'];
         allow create, update: if isFaAdmin() && isPlayerPhotoCopy(playerId);
       }
 
@@ -2633,37 +2698,43 @@ service cloud.firestore {
           && sheet.savedAt == request.time;
       }
 
-      // The other team of the match, from the lock (1 hour before kick-off)
-      function isOpponentAfterLock(sheet) {
-        let user = get(userDoc(request.auth.uid)).data;
+      // The other team of the match, from the lock
+      function isOpponentAfterLock(myTeamId, sheet) {
         let fixture = get(fixtureDoc(sheet.fixtureId)).data;
-        return user.get('role', '') == 'teamAdmin'
-          && user.get('teamId', '') != sheet.teamId
-          && fixture.teamIds.hasAny([user.get('teamId', '')])
-          && fixture.get('kickoffAt', null) != null
-          && request.time + duration.value(1, 'h') >= fixture.kickoffAt;
+        return myTeamId != ''
+          && fixture.teamIds.hasAny([myTeamId])
+          && isSheetsLocked(fixture);
       }
 
-      // 3.5c (MC1): an official appointed to the match (fixtureOfficials),
-      // from the lock (1 hour before kick-off): both teams' sheets
-      function isOfficialAfterLock(sheet) {
-        let fixture = get(fixtureDoc(sheet.fixtureId)).data;
-        return exists(fixtureOfficialDoc(sheet.fixtureId))
-          && get(fixtureOfficialDoc(sheet.fixtureId)).data.get('officialIds', [])
-               .hasAny([request.auth.uid])
-          && fixture.get('kickoffAt', null) != null
-          && request.time + duration.value(1, 'h') >= fixture.kickoffAt;
+      // MD-fix (Isaac, 22 Dec 2026): who may read a team sheet. The user
+      // is read ONCE (it was up to 5 times, near the 10-lookup limit):
+      //  - the chairman and every FA official: always;
+      //  - the club: its own sheet always; the opponent's from the lock;
+      //  - the match's officials (referee, assistants, 4th, commissioner),
+      //    and anyone taken off after the lock: both sheets from the
+      //    lock, with no end (protests and reports come later);
+      //  - nobody else.
+      // A sheet not saved yet doesn't exist: a club or a referee may look
+      // and finds nothing (so a screen waits instead of failing).
+      function mayReadTeamSheet() {
+        let user = get(userDoc(request.auth.uid)).data;
+        let role = user.get('role', '');
+        return role == 'faAdmin'
+          || (resource == null && role in ['teamAdmin', 'referee'])
+          || (resource != null && role == 'teamAdmin'
+              && (user.get('teamId', '') == resource.data.teamId
+                  || isOpponentAfterLock(user.get('teamId', ''), resource.data)))
+          || (resource != null && role == 'referee'
+              && isSheetsLocked(get(fixtureDoc(resource.data.fixtureId)).data)
+              && isOfficialOrFormer(resource.data.fixtureId));
       }
+
 
       match /teamSheets/{sheetId} {
         // The team and the FA any time; the opponent from the lock (3.2);
         // the match officials come with 3.5. A sheet not made yet doesn't
         // exist: a team admin may look.
-        allow read: if isFaAdmin()
-          || (resource == null && isTeamAdmin())
-          || isTeamAdminOf(resource.data.teamId)
-          || (request.auth != null && isOpponentAfterLock(resource.data))
-          || (request.auth != null && isOfficialAfterLock(resource.data));
+        allow read: if request.auth != null && mayReadTeamSheet();
         allow create: if isValidTeamSheet(sheetId, request.resource.data);
         allow update: if isValidTeamSheet(sheetId, request.resource.data)
           && request.resource.data.teamId == resource.data.teamId;

@@ -59,6 +59,7 @@ class MatchOfficials {
     required this.fixtureId,
     this.places = const {},
     this.cantMake = const {},
+    this.formerIds = const {},
   });
 
   /// The clubs see the officials from this long before kick-off.
@@ -74,7 +75,34 @@ class MatchOfficials {
   /// is told and appoints someone else). Only people still appointed.
   final Map<String, String> cantMake;
 
+  /// MD-fix (Isaac, 22 Dec 2026): people taken off this match after its
+  /// sheets locked. They keep read-only access to the sheets and the
+  /// players check for good (protests, reports). Only grows.
+  final Set<String> formerIds;
+
   AppointedOfficial? operator [](OfficialPlace place) => places[place];
+
+  /// [uid] officiates this match, or did until after the lock.
+  bool isOfficialOrFormer(String uid) =>
+      placeOf(uid) != null || formerIds.contains(uid);
+
+  /// MD-fix: this roster saved over [before]. After the lock ([locked])
+  /// the people taken off join [formerIds]; before the lock nobody does
+  /// (they never worked the match). The rules check the same.
+  MatchOfficials keepingFormer(MatchOfficials before, {required bool locked}) {
+    final ids = {for (final o in places.values) o.uid};
+    return MatchOfficials(
+      fixtureId: fixtureId,
+      places: places,
+      cantMake: cantMake,
+      formerIds: {
+        ...before.formerIds,
+        if (locked)
+          for (final o in before.places.values)
+            if (!ids.contains(o.uid)) o.uid,
+      },
+    );
+  }
 
   int get count => places.length;
   bool get hasReferee => places.containsKey(OfficialPlace.referee);
@@ -103,6 +131,7 @@ class MatchOfficials {
         for (final MapEntry(:key, :value) in cantMake.entries)
           if (ids.contains(key)) key: value,
       },
+      formerIds: formerIds,
     );
   }
 
@@ -120,6 +149,7 @@ class MatchOfficials {
         key.name: value.toMap(),
     },
     'officialIds': [for (final o in places.values) o.uid],
+    if (formerIds.isNotEmpty) 'formerOfficialIds': [...formerIds],
     if (cantMake.isNotEmpty)
       'cantMake': {
         for (final MapEntry(:key, :value) in cantMake.entries)
@@ -132,8 +162,10 @@ class MatchOfficials {
   static MatchOfficials fromMap(String id, Map<String, dynamic>? data) {
     final raw = data?['officials'];
     final cant = data?['cantMake'];
+    final former = data?['formerOfficialIds'];
     return MatchOfficials(
       fixtureId: id,
+      formerIds: {if (former is List) for (final id in former) id.toString()},
       cantMake: {
         if (cant is Map)
           for (final e in cant.entries)

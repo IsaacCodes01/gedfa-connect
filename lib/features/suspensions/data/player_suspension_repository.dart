@@ -151,7 +151,7 @@ class PlayerSuspensionRepository {
 
 final playerSuspensionRepositoryProvider = Provider<PlayerSuspensionRepository>(
   (ref) {
-    return PlayerSuspensionRepository(ref.watch(firestoreProvider));
+    return PlayerSuspensionRepository(sessionFirestore(ref));
   },
 );
 

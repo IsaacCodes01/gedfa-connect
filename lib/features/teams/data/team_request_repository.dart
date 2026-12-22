@@ -322,7 +322,7 @@ final firebaseStorageProvider = Provider<FirebaseStorage>((ref) {
 
 final teamRequestRepositoryProvider = Provider<TeamRequestRepository>((ref) {
   return TeamRequestRepository(
-    ref.watch(firestoreProvider),
+    sessionFirestore(ref),
     ref.watch(firebaseStorageProvider),
   );
 });

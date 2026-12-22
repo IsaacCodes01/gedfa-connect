@@ -52,8 +52,14 @@ class OfficialsRepository {
   }) {
     final writer = NotificationWriter(_db);
     final line = appointmentLine(f);
+    // MD-fix: taken off after the lock = read-only access kept
+    final lock = f.lockAt;
+    final saved = after.keepingFormer(
+      before,
+      locked: lock != null && !DateTime.now().isBefore(lock),
+    );
     final batch = _db.batch()
-      ..set(_all.doc(f.id), after.toMap(season: f.season, by: by.uid));
+      ..set(_all.doc(f.id), saved.toMap(season: f.season, by: by.uid));
     for (final MapEntry(key: place, value: who) in after.places.entries) {
       if (before.placeOf(who.uid) == place) continue;
       writer.forPersonInBatch(
@@ -128,7 +134,7 @@ class OfficialsRepository {
 }
 
 final officialsRepositoryProvider = Provider<OfficialsRepository>((ref) {
-  return OfficialsRepository(ref.watch(firestoreProvider));
+  return OfficialsRepository(sessionFirestore(ref));
 });
 
 /// FA: the season's officials by match ID.

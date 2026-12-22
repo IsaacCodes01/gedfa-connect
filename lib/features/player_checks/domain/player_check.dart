@@ -128,7 +128,10 @@ class CheckWindow {
 
   static const after = Duration(hours: 2);
 
-  static DateTime? opensAt(Fixture f) => f.sheetDueAt;
+  /// MD-fix: a minute after the lock ([Fixture.lockedViewsAt]): the
+  /// rules use the server's clock, and a phone a little fast would ask
+  /// too early.
+  static DateTime? opensAt(Fixture f) => f.lockedViewsAt;
 
   static DateTime? closesAt(Fixture f) => f.kickoffAt?.add(after);
 

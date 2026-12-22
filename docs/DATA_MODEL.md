@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.81, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.82, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -509,7 +509,7 @@ A team's sheet for one match. Saved again and again (each save replaces it) unti
 - **Lookups:** a sheet save is near the rules' limit of 10 (`exists()` and `get()` of one document count as 2; a U17 match reads 3 age lists), so the user is read with one `get` (`isSheetTeamAdmin`) and, in a U17 match, the U17 list too (a U17 sheet always has U17 players: 1 U13 + 5 U15 is fewer than 7). `settings/league` keeps `exists()` + `get()`: it may be missing (= the defaults; it is only made when an official first changes a setting).
 - **Roles (rules, 3.1b):** the captain and the goalkeeper are in `starters`; the vice-captain (if any) is in `starters` + `bench` and isn't the captain; `numbers` has exactly the picked players, every value in 1–99 (checked against a list, the rules have no loops), all different; `officials` has 2 to 7, `[0]` the team manager, `[1]` the head coach.
 - **App only:** injured or unavailable players (Profiles) are picked with a warning.
-- **Read:** the team and the FA any time; **the other team of the match from the lock** (`now + 1 h >= kickoffAt`, rule `isOpponentAfterLock`, 3.2); **the appointed officials** (`fixtureOfficials.officialIds`) **from the lock** too (3.5c, rule `isOfficialAfterLock`, MC1: both sheets with player IDs). A team may look for its sheet before making it, and **list its own sheets** (`where teamId ==` its team, 3.1c: the sheet lines on Home and Fixtures, Needs you, "Use last sheet"); never another team's.
+- **Read (MD-fix, Isaac, 22 Dec 2026; rule `mayReadTeamSheet`, the user read once):** the chairman and every FA official **always**; the club its own sheet always, **the opponent's from the lock** (`now + 1 h >= kickoffAt`, rule `isOpponentAfterLock`); **the match's officials** (`fixtureOfficials.officialIds`, and `formerOfficialIds`: taken off after the lock) **from the lock, with no end** (protests and reports come later; MC1: both sheets with player IDs). "The lock" is `isSheetsLocked`: 1 h before kick-off, or `fixtures.sheetsLockedAt` when the match was postponed with no new date after it. A sheet not saved yet may be looked at by a club or a referee (they find nothing). Nobody else. A team may look for its sheet before making it, and **list its own sheets** (`where teamId ==` its team, 3.1c: the sheet lines on Home and Fixtures, Needs you, "Use last sheet"); never another team's.
 
 ### 2.4a Player ID (`playerCode`)
 
@@ -697,6 +697,7 @@ One match. Made by the FA (one at a time in 3.0a; "Make the season" and cups fol
 | `home`, `away` | map | `{ id, name, shortName, logoUrl, colour }`: a **copy** of the team (teams can't read other teams). The rules check it matches the team document as it is now, and that the team plays this competition. In a **juvenile** match a club in both competitions is copied with its juvenile side's name: `juvenileName` / `juvenileShortName`, or `name` + " B" / `shortName` + " B" (rules `sideNamesOf`, app `side_name.dart`). A short name ending in " B" marks a "B" side (gold ring on its crest) |
 | `kits` | map | `{ home, away, homeGk, awayGk }`, each `{ slot, kit }`: which of the team's kits it wears and that kit **exactly as on the team** (juvenile kits for a club in both competitions). Outfield slots `home`/`away`/`third`, goalkeeper slots `goalkeeper`/`goalkeeper2` |
 | `banned` | map? | **3.1e1:** team ID → the IDs of its players **suspended for this match** (`playerSuspensions`). Only the FA writes it, alone (nothing else in the match changes), in its own write (with the suspension, its lift, or the move off a postponed match); a new match has none; a normal change, a postpone or a cancel keeps it as it is. At most 4 keys, 30 players each. **Team sheets** may not pick anyone in it (3.1e2) |
+| `sheetsLockedAt` | timestamp? | **MD-fix (E):** a match **postponed with no new date after its sheets locked** keeps when they locked (`kickoffAt − 1 h`), so its officials keep reading the locked sheets and the players check. The FA's postpone sets it (rule `isSheetsLockedKept`: only to the lock that has really passed), keeps it, or takes it off; a new match has none |
 | `previousNames` | map? | **JSc2:** team ID → `{ name, until }`: the team's name in this match before the FA approved a new club name or juvenile side name, and when (the gold "Previously …" pill and its note, for everyone). Only the FA's rename sets it; a new match has none; a normal change keeps it as it is |
 | `kickoffAt` | timestamp? | Empty only while **postponed** with no new date |
 | `venue` | string | 2–80; the home team's ground unless the FA changes it |
@@ -744,12 +745,13 @@ Who officiates a match (mockup `3.5-match-officials.html`, MO1–MO3). **Its own
 | `fixtureId`, `season` | string | The match (the document ID) and its season |
 | `officials` | map | Place → `{ uid, name }`. Places: `referee`, `assistant1`, `assistant2`, `fourth`, `commissioner`. Only the referee is required (Isaac); an empty place is absent |
 | `officialIds` | array | The uids of the people in `officials`, exactly, all different (one place each); a referee lists their matches with `array-contains` |
+| `formerOfficialIds` | array? | **MD-fix (Isaac, 22 Dec 2026):** people the FA took off this match **after its sheets locked**. They keep **read-only** access to the sheets and the players check for good (protests, reports), and may read this doc. Before the lock it stays as it was (someone taken off before never worked the match); after it, it is exactly the old list plus the people just taken off (rule `isFormerOfficialsKept`): it only grows. At most 20 |
 | `cantMake` | map? | **3.5b:** uid → `{ reason }` (3–200): an appointed official can't come. Written by **that official only**, their own line, nothing else (rule on `fixtureOfficials` update), in a batch with a `cantMakeIt` note to the FA (the note's rule checks the line is there after the batch). The FA's saves keep or clear lines, only for people still appointed (`keys` ⊆ `officialIds`); appointing someone else clears it |
 | `updatedBy`, `updatedAt` | | The FA official and server time |
 
 - **Write: FA only**, the whole document each time (rule `isValidMatchOfficials`, 8 lookups): the first four places only `referee` accounts; the commissioner a referee or an FA official (Isaac, 9 Nov 2026).
 - **Same batch:** a note to each person newly in a place or moved (`appointed`, "You are the referee — Royal Unique FC v Asebu Stars, Sat 14 Nov, 3:00 pm, Apam Park."), and to each person taken off (`appointmentRemoved`). Notes go to `person:<uid>`, one per person, kind and day.
-- **Read:** the FA; the appointed officials (`officialIds`); a team admin of either club from 24 h before kick-off (`get` only, rule `isClubOfMatchSoon`).
+- **Read:** the FA; the appointed officials (`officialIds`) and the former ones (`formerOfficialIds`, MD-fix); a team admin of either club from 24 h before kick-off (`get` only, rule `isClubOfMatchSoon`).
 - **The app:** Match details › Officials (MO1, the FA appoints: Appoint, ⋯ Change / Take off; referee colours that don't clash with the four kits), the picker (MO2: referees, plus FA officials for commissioner; "Also Assistant 2 · Nyanyano Park, 3:00 pm", gold when less than 3 hours apart, Isaac: allowed with a warning; someone already in this match can't be picked twice), and a whole matchday at once (MO3, from the matchday heading on FA › Fixtures).
 
 ### 2.15a `fixtureDrafts/{draftId}` — "Make the season" drafts (3.0b)
@@ -826,7 +828,7 @@ The face check of one match (mockup MC2): each player on a saved sheet gets **Ma
 
 - **Written only by the match's commissioner** (`fixtureOfficials.officials.commissioner.uid`), **one player per write** (`changed`; the other players' entries stay as they are), and the player must be on that team's saved sheet (`teamSheets/{fixtureId}_{teamId}`, starters or bench).
 - **When:** from the lock (1 h before kick-off) until **2 h after kick-off** (Isaac, 12 Nov 2026). A result may be changed in that time.
-- **Read:** the FA and the match's appointed officials. Not the clubs.
+- **Read (MD-fix, rule `mayReadPlayerCheck`):** the chairman and every FA official always; the match's officials (now, or `formerOfficialIds`) **from the lock, with no end**. Not the clubs, not other referees. Only the current commissioner records, and only until 2 h after kick-off.
 - Photos come from `playerPhotos` (3.6a).
 - **3.6c:** the FA and the match's officials see a summary per team on Match details from the lock ("16 of 16 matched · by …", or who didn't match with the note). A **Doesn't match** sends the FA a bell note (kind `playerMismatch`, audience `fa`, grouped per day, `targetId` = the match) **in the same batch**; the rules allow that note only when the same batch saves a mismatch by this commissioner (`isMismatchJustRecorded`).
 
@@ -1041,6 +1043,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 22 Dec 2026 | v2.82 (MD-fix): who may see a match's sheets and players check (Isaac): FA always; the officials from the lock with no end; `fixtureOfficials.formerOfficialIds` (taken off after the lock keep read-only access); `fixtures.sheetsLockedAt` (postponed with no new date after the lock). Sheet, check and photo reads read the user once. 486 rules tests. |
 | 22 Dec 2026 | v2.81 (S10): bookmark start screen (logo 182 from the tap, rolling ball); no data or rules change. |
 | 22 Dec 2026 | v2.80 (BK2): slide-up sheets for long typing and Log out; no data or rules change. |
 | 22 Dec 2026 | v2.79 (BK): `settings/league.payAccount` (chairman only, rules `knownBankIds`, `isValidPayAccount`); notification kind `payAccountChanged`; `momoNumber` no longer shown. 472 rules tests. |

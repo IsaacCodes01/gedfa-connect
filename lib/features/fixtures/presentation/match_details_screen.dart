@@ -23,6 +23,7 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
 import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/team_sheet_view_screen.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 import 'package:gedfa_connect/features/officials/presentation/widgets/officials_card.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/kit_thumb.dart';
@@ -84,7 +85,7 @@ class _Details extends ConsumerStatefulWidget {
   ConsumerState<_Details> createState() => _DetailsState();
 }
 
-class _DetailsState extends ConsumerState<_Details> {
+class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
   // The countdown moves on every minute
   late final Timer _clock;
 
@@ -109,6 +110,8 @@ class _DetailsState extends ConsumerState<_Details> {
   Widget build(BuildContext context) {
     final f = widget.fixture;
     final now = DateTime.now();
+    // MD-fix: the sheets and the check are fetched again just after the lock
+    if (widget.isOfficial || widget.isFa) relistenAtLock(f);
     final open = f.renamedSides
         .where((r) => r.$1.id == _openTeamId)
         .firstOrNull;
@@ -189,8 +192,7 @@ class _DetailsState extends ConsumerState<_Details> {
                       ),
                     // What the check found, from the lock (3.6c, MC5)
                     if ((widget.isOfficial || widget.isFa) &&
-                        f.sheetDueAt != null &&
-                        !now.isBefore(f.sheetDueAt!))
+                        (widget.isFa || f.lockedViewsOpen(now)))
                       _PlayersCheckResults(fixture: f),
                     // The FA appoints; the clubs see them 24 h before (3.5a)
                     OfficialsSection(
@@ -839,14 +841,23 @@ class _Sheets extends ConsumerWidget {
             : 'Due in ${left.inHours} h ${left.inMinutes % 60} min';
     final myTeamId = isFa ? null : ref.watch(myTeamProvider).value?.id;
 
-    // The lock passed (or the match is off): the opponent may look (3.2)
+    // The lock passed (or the match is off): the opponent may look (3.2),
+    // a minute after it (MD-fix: the phone's clock may be a little fast)
     final locked = due != null && !due.isAfter(now);
+    final opponentMaySee = f.lockedViewsOpen(now);
 
     Widget row(FixtureSide side) {
-      final canSee = isFa || side.id == myTeamId || locked;
-      final sheet = canSee
-          ? ref.watch(teamSheetProvider((f.id, side.id))).value
-          : null;
+      final canSee = isFa || side.id == myTeamId || opponentMaySee;
+      final read = canSee ? ref.watch(teamSheetProvider((f.id, side.id))) : null;
+      // MD-fix: couldn't read it: say so, never "No sheet saved"
+      if (read != null && read.hasError && !read.hasValue) {
+        return LoadProblemLine(
+          leading: FixtureCrest(side: side),
+          title: side.name,
+          onRetry: () => ref.invalidate(teamSheetProvider((f.id, side.id))),
+        );
+      }
+      final sheet = read?.value;
       final savedAt = sheet?.savedAt;
       final mine = side.id == myTeamId;
       final detail = !canSee
@@ -995,8 +1006,10 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
   @override
   Widget build(BuildContext context) {
     final f = widget.fixture;
-    final due = f.sheetDueAt;
-    final locked = due != null && !due.isAfter(widget.now);
+    // MD-fix: the lock, or kept from before a postpone with no new date;
+    // the sheets open a minute after it (the phone's clock may be fast)
+    final due = f.lockAt;
+    final locked = f.lockedViewsOpen(widget.now);
     if (!locked) {
       return DashboardCard(
         child: _Line(
@@ -1015,19 +1028,38 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
       children: [
         for (final side in [f.home, f.away]) ...[
           if (side != f.home) const SizedBox(height: 8),
-          switch (ref.watch(teamSheetProvider((f.id, side.id))).value) {
-            null => DashboardCard(
+          switch (ref.watch(teamSheetProvider((f.id, side.id)))) {
+            // MD-fix: couldn't read it (not "No sheet saved"): Try again
+            AsyncValue(hasError: true, hasValue: false) => DashboardCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: LoadProblemLine(
+                  leading: FixtureCrest(side: side),
+                  title: side.name,
+                  onRetry: () => relistenMatch(ref, f),
+                ),
+              ),
+            ),
+            AsyncValue(isLoading: true, hasValue: false) => DashboardCard(
+              child: _Line(
+                leading: FixtureCrest(side: side),
+                title: side.name,
+                detail: 'Getting the sheet…',
+              ),
+            ),
+            AsyncValue(value: null) => DashboardCard(
               child: _Line(
                 leading: FixtureCrest(side: side),
                 title: side.name,
                 detail: 'No sheet saved',
               ),
             ),
-            final sheet when _open.contains(side.id) => GestureDetector(
-              onTap: () => setState(() => _open.remove(side.id)),
-              child: savedSheetPaper(f, sheet, showIds: true),
-            ),
-            final sheet => DashboardCard(
+            AsyncValue(value: final sheet?) when _open.contains(side.id) =>
+              GestureDetector(
+                onTap: () => setState(() => _open.remove(side.id)),
+                child: savedSheetPaper(f, sheet, showIds: true),
+              ),
+            AsyncValue(value: final sheet?) => DashboardCard(
               onTap: () => setState(() => _open.add(side.id)),
               child: _Line(
                 leading: FixtureCrest(side: side),
@@ -1049,7 +1081,7 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
           child: Text(
-            'Locked ${formatTime(due)}. Tap a sheet to close it.',
+            'Locked ${formatTime(due!)}. Tap a sheet to close it.',
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ),
@@ -1129,7 +1161,32 @@ class _PlayersCheckResults extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final f = fixture;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final checks = ref.watch(playerChecksProvider(f.id)).value;
+    final checksRead = ref.watch(playerChecksProvider(f.id));
+    final checks = checksRead.value;
+    // MD-fix: couldn't read the check or a sheet: say so, with Try again
+    final failed =
+        (checksRead.hasError && !checksRead.hasValue) ||
+        [f.home, f.away].any((side) {
+          final s = ref.watch(teamSheetProvider((f.id, side.id)));
+          return s.hasError && !s.hasValue;
+        });
+    if (failed) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const DashboardSectionTitle(title: 'Players check'),
+          DashboardCard(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: LoadProblemLine(
+                title: 'Players check',
+                onRetry: () => relistenMatch(ref, f),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     Widget row(FixtureSide side) {
       final sheet = ref.watch(teamSheetProvider((f.id, side.id))).value;

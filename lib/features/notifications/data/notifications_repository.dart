@@ -222,7 +222,7 @@ class NotificationsRepository {
 
 final notificationsRepositoryProvider =
     Provider<NotificationsRepository>((ref) {
-  return NotificationsRepository(ref.watch(firestoreProvider));
+  return NotificationsRepository(sessionFirestore(ref));
 });
 
 // ---------- Who am I, for notifications ----------

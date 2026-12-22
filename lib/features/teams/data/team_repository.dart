@@ -33,7 +33,7 @@ class TeamRepository {
 }
 
 final teamRepositoryProvider = Provider<TeamRepository>((ref) {
-  return TeamRepository(ref.watch(firestoreProvider));
+  return TeamRepository(sessionFirestore(ref));
 });
 
 /// The team the signed-in team admin manages (from `users/{uid}.teamId`).

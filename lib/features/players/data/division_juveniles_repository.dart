@@ -92,7 +92,7 @@ class DivisionJuvenileException implements Exception {
 
 final divisionJuvenilesRepositoryProvider =
     Provider<DivisionJuvenilesRepository>(
-      (ref) => DivisionJuvenilesRepository(ref.watch(firestoreProvider)),
+      (ref) => DivisionJuvenilesRepository(sessionFirestore(ref)),
     );
 
 /// Any club's juveniles in the Division, live (the FA's team page).

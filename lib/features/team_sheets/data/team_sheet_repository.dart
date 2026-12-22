@@ -87,7 +87,7 @@ class TeamSheetRepository {
 }
 
 final teamSheetRepositoryProvider = Provider<TeamSheetRepository>((ref) {
-  return TeamSheetRepository(ref.watch(firestoreProvider));
+  return TeamSheetRepository(sessionFirestore(ref));
 });
 
 /// My team's sheets by match ID, live (3.1c: the sheet lines on Home and

@@ -12,6 +12,23 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
 });
 
+/// MD-fix (Isaac, 22 Dec 2026): who is signed in (their uid), or null.
+/// It changes only when someone signs in or out, not on every token
+/// refresh.
+final signedInUidProvider = Provider<String?>(
+  (ref) => ref.watch(authStateProvider.select((a) => a.value?.uid)),
+);
+
+/// MD-fix: the database for repositories and live lists. Watching it makes
+/// the caller start again whenever someone signs in or out, so a listener
+/// the rules refused for the last person (a sheet, a players check) is
+/// never reused for the next one: Log out, log in as another role, and
+/// every list is fetched afresh with the new person's rights.
+FirebaseFirestore sessionFirestore(Ref ref) {
+  ref.watch(signedInUidProvider);
+  return ref.watch(firestoreProvider);
+}
+
 /// Who is signed in and their role. S3 (Isaac, 20 Dec 2026): first the copy
 /// the phone remembers ([RememberedUser]), so the app can open your Home
 /// with no internet; then the real record from Firestore, which replaces it

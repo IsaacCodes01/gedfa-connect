@@ -26,7 +26,7 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
    | Only `web/`, docs, pictures, mockups (no Dart) | No analyze or Dart tests; look at it in the browser (Playwright, e.g. WebKit as an iPhone 8) |
    | Dart code in one feature | `flutter analyze` (0 issues) + **only that feature's test files** (and any new ones) |
    | Shared code (`core/widgets`, `app/theme.dart`, the router / routes, `main.dart`), `pubspec`, or a big step's last commit | `flutter analyze` (0 issues) + **all** of `flutter test` |
-   | `firestore.rules` / `storage.rules`, and before any deploy | Also `cd test/rules && npm test` → **all** rules tests pass (472 after BK); otherwise skip it (slow) and say so (Isaac, 18 Dec 2026) |
+   | `firestore.rules` / `storage.rules`, and before any deploy | Also `cd test/rules && npm test` → **all** rules tests pass (486 after MD-fix); otherwise skip it (slow) and say so (Isaac, 18 Dec 2026) |
 
    When unsure whether a change can reach other screens, run the full set.
 6. **Commit after each step** with a clear message, e.g.
@@ -63,6 +63,12 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
 - On **web**, an exception thrown inside a Firestore transaction loses its type ("Something went
   wrong"). Check things the user must be told about BEFORE the transaction too.
 - `Season` holds the live season from `settings/league` (League settings, 2.13d).
+- **MD-fix (22 Dec 2026):** repositories get the database with **`sessionFirestore(ref)`** (`app_user_repository.dart`), never
+  `ref.watch(firestoreProvider)`: it starts every live list again when someone signs in or out, so nothing the rules refused for
+  the last person is reused. Screens never turn a read error into "No sheet saved": show `LoadProblemLine` / `ErrorView(onRetry:)`.
+  Locked views (officials, opponent) open at `Fixture.lockedViewsAt` (lock + 1 min, `lockMargin`) and use `RelistenAtLock`
+  (`team_sheets/presentation/widgets/locked_views.dart`). Who may see sheets / checks: `mayReadTeamSheet`, `mayReadPlayerCheck`
+  (user read once), `formerOfficialIds`, `fixtures.sheetsLockedAt`.
 
 ## Dart / lint gotchas we hit before
 

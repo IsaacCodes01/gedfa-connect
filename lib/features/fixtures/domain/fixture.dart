@@ -162,6 +162,7 @@ class Fixture {
     this.note,
     this.previousNames = const {},
     this.banned = const {},
+    this.sheetsLockedAt,
   });
 
   final String id;
@@ -194,6 +195,11 @@ class Fixture {
   /// the FA with each player suspension; team sheets check it in 3.1e2).
   final Map<String, List<String>> banned;
 
+  /// MD-fix (E): a match postponed with no new date AFTER its sheets
+  /// locked keeps when they locked (the FA's postpone writes it, the rules
+  /// check it), so the officials keep seeing the locked sheets, read-only.
+  final DateTime? sheetsLockedAt;
+
   bool isBanned(String teamId, String playerId) =>
       banned[teamId]?.contains(playerId) ?? false;
 
@@ -214,6 +220,25 @@ class Fixture {
       '${season}_${category.name}-league';
 
   DateTime? get sheetDueAt => kickoffAt?.subtract(sheetLead);
+
+  /// MD-fix (C): the app opens the locked views (officials, the opponent)
+  /// this long after the lock. The rules use the server's clock; a phone a
+  /// little fast would otherwise ask a few seconds too early and be refused.
+  static const lockMargin = Duration(minutes: 1);
+
+  /// When the sheets lock(ed): 1 hour before kick-off, or, postponed with
+  /// no new date after the lock, when they locked then (E).
+  DateTime? get lockAt => kickoffAt == null ? sheetsLockedAt : sheetDueAt;
+
+  /// When the officials' and the opponent's views open in the app: a
+  /// minute after the lock ([lockMargin]).
+  DateTime? get lockedViewsAt => lockAt?.add(lockMargin);
+
+  /// The locked sheets may be shown to the officials and the opponent.
+  bool lockedViewsOpen(DateTime now) {
+    final at = lockedViewsAt;
+    return at != null && !now.isBefore(at);
+  }
 
   bool get isScheduled => status == FixtureStatus.scheduled;
   bool get isPostponed => status == FixtureStatus.postponed;
@@ -251,6 +276,7 @@ class Fixture {
       venue: data['venue'] as String? ?? '',
       status: FixtureStatus.fromString(data['status'] as String?),
       note: data['note'] as String?,
+      sheetsLockedAt: (data['sheetsLockedAt'] as Timestamp?)?.toDate(),
       previousNames: {
         for (final MapEntry(:key, :value)
             in ((data['previousNames'] as Map<String, dynamic>?) ?? {}).entries)

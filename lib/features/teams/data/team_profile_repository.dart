@@ -78,7 +78,7 @@ class TeamProfileRepository {
 }
 
 final teamProfileRepositoryProvider = Provider<TeamProfileRepository>((ref) {
-  return TeamProfileRepository(ref.watch(firestoreProvider));
+  return TeamProfileRepository(sessionFirestore(ref));
 });
 
 /// FA: any approved team with all its details, as it is now (2.11a).

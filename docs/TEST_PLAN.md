@@ -387,6 +387,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**MD-fix Who may see a match's sheets**
+- [ ] Chairman: open a played match: the official sheet (PDF), both sheets and the players check show. Log out
+- [ ] Same browser, log in as the referee who was its commissioner: Matches › the played match: Both team sheets (with IDs), Players check (Closed · N checked, View), Official team sheet PDF all show, no "No sheet saved" unless a team really saved none
+- [ ] Log out, log in as a club of the match: its own sheet and the opponent's (from the lock); no players check
+- [ ] A referee NOT appointed: the match's sheets never show
+- [ ] Turn the internet off on Match details (officials): a red line "Couldn't open it" with Try again, never "No sheet saved"; internet back, Try again shows the sheets
+- [ ] Open a match as its referee a few minutes before the lock and wait: about a minute after the lock the sheets appear by themselves
+- [ ] FA replaces the commissioner after the match: the old commissioner still sees the sheets and the check (can't record); one replaced the day before sees nothing
+- [ ] FA postpones a match (no new date) after its sheets locked: its officials still see the locked sheets
+
 **S10 Bookmark start**
 - [ ] iPhone bookmark (and Android Chrome bookmark): from the tap the logo is already its full size (182) in the middle; it never starts small and jumps
 - [ ] On mobile data: after half a second a white football turns in a gold ring under the logo; it disappears when the greeting screen comes and doesn't come back until you open the app again

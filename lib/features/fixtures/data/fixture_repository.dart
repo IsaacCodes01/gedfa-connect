@@ -494,6 +494,23 @@ class FixtureRepository {
     };
   }
 
+  /// MD-fix (E): the lock to remember when [f] is postponed with no new
+  /// date after its sheets locked (a minute of margin, so the server's
+  /// clock agrees: the rules check the lock had passed); otherwise the
+  /// field goes (a later lock is computed from the new kick-off).
+  static Object _lockedBefore(Fixture f, DateTime? newKickoff) {
+    final due = f.sheetDueAt;
+    if (newKickoff == null &&
+        due != null &&
+        DateTime.now().isAfter(due.add(Fixture.lockMargin))) {
+      return Timestamp.fromDate(due);
+    }
+    if (newKickoff == null && f.kickoffAt == null && f.sheetsLockedAt != null) {
+      return Timestamp.fromDate(f.sheetsLockedAt!); // postponed again: keep it
+    }
+    return FieldValue.delete();
+  }
+
   /// Postponed with a reason; with [newKickoff] the new date is set at once.
   Future<void> postpone(
     Fixture f, {
@@ -513,6 +530,9 @@ class FixtureRepository {
             ? FixtureStatus.postponed.name
             : FixtureStatus.scheduled.name,
         'kickoffAt': newKickoff == null ? null : Timestamp.fromDate(newKickoff),
+        // MD-fix (E): postponed with no new date after the sheets locked:
+        // keep when they locked, so the officials keep seeing them
+        'sheetsLockedAt': _lockedBefore(f, newKickoff),
         'note': reason.trim(),
         ..._stamp(by),
       });
@@ -891,7 +911,7 @@ class FixtureRepository {
 }
 
 final fixtureRepositoryProvider = Provider<FixtureRepository>((ref) {
-  return FixtureRepository(ref.watch(firestoreProvider));
+  return FixtureRepository(sessionFirestore(ref));
 });
 
 /// FA: every match of the live season.
@@ -912,8 +932,7 @@ typedef FixtureChange = ({String what, String? reason, DateTime? at});
 /// A match's history, newest first (Match details: "What changed").
 final fixtureHistoryProvider = StreamProvider.autoDispose
     .family<List<FixtureChange>, String>((ref, id) {
-      return ref
-          .watch(firestoreProvider)
+      return sessionFirestore(ref)
           .collection(FirestorePaths.fixtureHistory(id))
           .orderBy('at', descending: true)
           .snapshots()
@@ -932,8 +951,7 @@ final fixtureHistoryProvider = StreamProvider.autoDispose
 /// FA: the season's postpones that are not finished (3.0c1d, C13), by
 /// competition ID.
 final postponeJobsProvider = StreamProvider<Map<String, PostponeJob>>((ref) {
-  return ref
-      .watch(firestoreProvider)
+  return sessionFirestore(ref)
       .collection(FirestorePaths.postponeJobs)
       .where('season', isEqualTo: Season.current)
       .snapshots()

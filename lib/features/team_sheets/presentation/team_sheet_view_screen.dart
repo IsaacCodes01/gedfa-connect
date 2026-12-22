@@ -42,7 +42,14 @@ class TeamSheetViewScreen extends ConsumerWidget {
     Widget body;
     final error = fixture.error ?? sheet.error;
     if (error != null) {
-      body = ErrorView(message: appErrorMessage(error));
+      // MD-fix: Try again fetches it afresh
+      body = ErrorView(
+        message: appErrorMessage(error),
+        onRetry: () {
+          ref.invalidate(fixtureProvider(fixtureId));
+          ref.invalidate(teamSheetProvider((fixtureId, teamId)));
+        },
+      );
     } else if (fixture.isLoading || sheet.isLoading) {
       body = const LoadingView(message: 'Loading the team sheet…');
     } else if (f == null || s == null || side == null) {

@@ -163,7 +163,7 @@ class LeagueSettingsRepository {
 
 final leagueSettingsRepositoryProvider =
     Provider<LeagueSettingsRepository>((ref) {
-  return LeagueSettingsRepository(ref.watch(firestoreProvider));
+  return LeagueSettingsRepository(sessionFirestore(ref));
 });
 
 /// The league settings, live. Before sign-in (the rules need a signed-in

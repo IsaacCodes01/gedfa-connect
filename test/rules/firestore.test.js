@@ -4783,7 +4783,13 @@ describe('Team sheets (3.1a2)', () => {
     });
     await assertSucceeds(read(dbAs('ref1')));
     await assertFails(read(dbAs('ref2')));
-    // A referee of another match (no officials there): never
+    // A referee of another match (no officials there): never. (MD-fix: a
+    // sheet nobody saved may be looked at, and nothing is found.)
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `${D}/teamSheets/fj_royal`), {
+        fixtureId: 'fj', teamId: 'royal', starters: ['k1'], bench: [], savedBy: 'admin1', savedAt: Timestamp.now(),
+      });
+    });
     await assertFails(getDoc(doc(dbAs('ref1'), `${D}/teamSheets/fj_royal`)));
   });
 
@@ -5499,5 +5505,223 @@ describe("A player who doesn't match: the FA's note (3.6c)", () => {
     await assertFails(setDoc(noteRef(dbAs('ref2')), note(), { merge: true }));
     await assertFails(record(dbAs('ref1'), { by: 'ref1' }));
     await assertFails(setDoc(noteRef(dbAs('admin1')), note(), { merge: true }));
+  });
+});
+
+describe('Who may see a match\'s sheets and players check (MD-fix)', () => {
+  const MIN = 60000;
+  const DAY = 24 * 60 * MIN;
+  const ROYAL = (db) => doc(db, `${D}/teamSheets/f1_royal`);
+  const STARS = (db) => doc(db, `${D}/teamSheets/f1_stars`);
+  const CHECK = (db) => doc(db, `${D}/playerChecks/f1`);
+  const OFFS = (db) => doc(db, `${D}/fixtureOfficials/f1`);
+  const REF1 = { uid: 'ref1', name: 'Ebo Quaye' };
+  const REF2 = { uid: 'ref2', name: 'Esi Owusu' };
+  const REF3 = { uid: 'ref3', name: 'Yaw Mensah' };
+  let kickoffMs;
+
+  /** f1 kicks off in [minutes] (negative: already played). ref1 referees,
+   *  ref2 (a referee) is the commissioner; both sheets and a check saved. */
+  async function seed(minutes) {
+    kickoffMs = Date.now() + minutes * MIN;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      // Real kits, so the FA's ordinary match changes (postpone) check out
+      await updateDoc(doc(db, `${D}/teams/royal`), { shortName: 'RUF', logoUrl: null, kits: ROYAL_KITS });
+      await updateDoc(doc(db, `${D}/teams/stars`), { shortName: 'GST', logoUrl: null, kits: STARS_KITS });
+      for (const [uid, name] of [['ref2', 'Esi Owusu'], ['ref3', 'Yaw Mensah'], ['ref4', 'Kofi Asante']]) {
+        await setDoc(doc(db, `${D}/users/${uid}`), { role: 'referee', name });
+      }
+      await setDoc(doc(db, `${D}/fixtures/f1`), fixtureData({ kickoffAt: Timestamp.fromMillis(kickoffMs) }));
+      await setDoc(OFFS(db), {
+        fixtureId: 'f1', season: '2026-27',
+        officials: { referee: REF1, commissioner: REF2 },
+        officialIds: ['ref1', 'ref2'], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+      for (const team of ['royal', 'stars']) {
+        await setDoc(doc(db, `${D}/teamSheets/f1_${team}`), {
+          fixtureId: 'f1', teamId: team, starters: ['p1'], bench: [], savedBy: 'admin1', savedAt: Timestamp.now(),
+        });
+      }
+      await setDoc(CHECK(db), {
+        fixtureId: 'f1', results: { p1: { result: 'match', teamId: 'royal', at: Timestamp.now() } },
+        changed: 'p1', by: 'ref2', byName: 'Esi Owusu', updatedAt: Timestamp.now(),
+      });
+    });
+  }
+
+  const readsAll = async (uid) => {
+    await assertSucceeds(getDoc(ROYAL(dbAs(uid))));
+    await assertSucceeds(getDoc(STARS(dbAs(uid))));
+    await assertSucceeds(getDoc(CHECK(dbAs(uid))));
+  };
+  const readsNone = async (uid) => {
+    await assertFails(getDoc(ROYAL(dbAs(uid))));
+    await assertFails(getDoc(STARS(dbAs(uid))));
+    await assertFails(getDoc(CHECK(dbAs(uid))));
+  };
+
+  /** The FA's save of the officials (the app's OfficialsRepository.save). */
+  const appoint = (db, officials, former) => setDoc(OFFS(db), {
+    fixtureId: 'f1', season: '2026-27', officials,
+    officialIds: Object.values(officials).map((o) => o.uid),
+    ...(former === undefined ? {} : { formerOfficialIds: former }),
+    updatedBy: 'fa1', updatedAt: serverTimestamp(),
+  });
+
+  it('the referee commissioner reads both sheets and the check 1 h before, 3 h after and 3 days after kick-off', async () => {
+    for (const minutes of [59, -180, -3 * 24 * 60]) {
+      await seed(minutes);
+      await readsAll('ref2');
+    }
+  });
+
+  it('another appointed referee reads them too, from the lock', async () => {
+    await seed(59);
+    await readsAll('ref1');
+    await seed(-3 * 24 * 60);
+    await readsAll('ref1');
+  });
+
+  it('the officials not before the lock', async () => {
+    await seed(3 * 24 * 60);
+    await assertFails(getDoc(ROYAL(dbAs('ref2'))));
+    await assertFails(getDoc(CHECK(dbAs('ref1'))));
+  });
+
+  it('the chairman and an FA official read them any time', async () => {
+    await seed(3 * 24 * 60);
+    await readsAll('chair');
+    await readsAll('off1');
+    await seed(-3 * 24 * 60);
+    await readsAll('chair');
+    await readsAll('fa1');
+  });
+
+  it('a referee NOT appointed to the match is refused, before and after', async () => {
+    await seed(59);
+    await readsNone('ref4');
+    await seed(-3 * 24 * 60);
+    await readsNone('ref4');
+  });
+
+  it('a club: its own sheet always, the opponent\'s only from the lock, never the check', async () => {
+    await seed(3 * 24 * 60);
+    await assertSucceeds(getDoc(ROYAL(dbAs('admin1'))));
+    await assertFails(getDoc(STARS(dbAs('admin1'))));
+    await assertFails(getDoc(ROYAL(dbAs('admin2'))));
+    await seed(59);
+    await assertSucceeds(getDoc(STARS(dbAs('admin1'))));
+    await assertSucceeds(getDoc(ROYAL(dbAs('admin2'))));
+    await assertFails(getDoc(CHECK(dbAs('admin1'))));
+  });
+
+  it('a sheet not saved yet: a club or a referee may look and finds nothing', async () => {
+    await seed(59);
+    await assertSucceeds(getDoc(doc(dbAs('ref1'), `${D}/teamSheets/f1_nobody`)));
+    await assertSucceeds(getDoc(doc(dbAs('admin1'), `${D}/teamSheets/f1_nobody`)));
+  });
+
+  it('the commissioner can\'t RECORD after 2 h, but still reads', async () => {
+    await seed(-150);
+    await assertFails(setDoc(CHECK(dbAs('ref2')), {
+      fixtureId: 'f1', results: { p1: { result: 'absent', teamId: 'royal', at: serverTimestamp() } },
+      changed: 'p1', by: 'ref2', byName: 'Esi Owusu', updatedAt: serverTimestamp(),
+    }, { merge: true }));
+    await readsAll('ref2');
+  });
+
+  it('a commissioner replaced after the match keeps reading (read-only); the FA must keep them in formerOfficialIds', async () => {
+    await seed(-180);
+    // Taking ref2 off without keeping them: refused
+    await assertFails(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }));
+    await assertFails(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }, []));
+    // Kept: allowed
+    await assertSucceeds(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }, ['ref2']));
+    await readsAll('ref2');
+    await assertSucceeds(getDoc(OFFS(dbAs('ref2'))));
+    await readsAll('ref3');
+    // Read-only: no longer the commissioner, can't record
+    await assertFails(setDoc(CHECK(dbAs('ref2')), {
+      fixtureId: 'f1', results: { p1: { result: 'absent', teamId: 'royal', at: serverTimestamp() } },
+      changed: 'p1', by: 'ref2', byName: 'Esi Owusu', updatedAt: serverTimestamp(),
+    }, { merge: true }));
+    // formerOfficialIds only grows
+    await assertFails(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }, []));
+    await assertSucceeds(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }, ['ref2']));
+  });
+
+  it('one replaced the day before never worked the match: no access', async () => {
+    await seed(24 * 60);
+    // Before the lock nobody becomes "former"
+    await assertFails(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }, ['ref2']));
+    await assertSucceeds(appoint(dbAs('fa1'), { referee: REF1, commissioner: REF3 }));
+    // The match is played
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), `${D}/fixtures/f1`),
+        { kickoffAt: Timestamp.fromMillis(Date.now() - 180 * MIN) });
+    });
+    await readsNone('ref2');
+    await readsAll('ref3');
+  });
+
+  it('postponed with no new date after the lock: the officials keep reading the locked sheets', async () => {
+    await seed(30);
+    const postpone = (db, extra) => updateDoc(doc(db, `${D}/fixtures/f1`), {
+      status: 'postponed', kickoffAt: null, note: 'Heavy rain on the pitch',
+      updatedBy: 'fa1', updatedAt: serverTimestamp(), ...extra,
+    });
+    // The lock it keeps must be the real one
+    await assertFails(postpone(dbAs('fa1'), { sheetsLockedAt: Timestamp.fromMillis(kickoffMs) }));
+    await assertSucceeds(postpone(dbAs('fa1'), { sheetsLockedAt: Timestamp.fromMillis(kickoffMs - 60 * MIN) }));
+    await readsAll('ref2');
+    await readsAll('ref1');
+    await readsNone('ref4');
+    await assertSucceeds(getDoc(STARS(dbAs('admin1'))));
+  });
+
+  it("the app's postpone (the match with its kept lock, a history line and both clubs' notes) fits in one batch", async () => {
+    await seed(30);
+    const db = dbAs('fa1');
+    const batch = writeBatch(db);
+    batch.update(doc(db, `${D}/fixtures/f1`), {
+      home: fixtureData().home, away: fixtureData().away, kits: fixtureData().kits,
+      status: 'postponed', kickoffAt: null, note: 'Heavy rain on the pitch',
+      sheetsLockedAt: Timestamp.fromMillis(kickoffMs - 60 * MIN),
+      updatedBy: 'fa1', updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, `${D}/fixtures/f1/history/p1`), {
+      what: 'Postponed (new date to come)', reason: 'Heavy rain on the pitch',
+      by: 'fa1', byName: 'Kofi Mensah', at: serverTimestamp(),
+    });
+    for (const team of ['royal', 'stars']) {
+      batch.set(doc(db, `${D}/notifications/team-${team}_fixturePostponed_${team}_2026-12-22`), {
+        audience: `team:${team}`, kind: 'fixturePostponed', teamId: team, teamName: 'x',
+        names: arrayUnion('v Someone (Matchday 4): postponed, new date to come. Heavy rain on the pitch.'),
+        count: increment(1), day: '2026-12-22', updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+    await assertSucceeds(batch.commit());
+    await readsAll('ref2');
+  });
+
+  it('postponed before the lock keeps no lock: the officials wait for the new date', async () => {
+    await seed(3 * 24 * 60);
+    await assertFails(updateDoc(doc(dbAs('fa1'), `${D}/fixtures/f1`), {
+      status: 'postponed', kickoffAt: null, note: 'Heavy rain on the pitch',
+      sheetsLockedAt: Timestamp.fromMillis(kickoffMs - 60 * MIN),
+      updatedBy: 'fa1', updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(dbAs('fa1'), `${D}/fixtures/f1`), {
+      status: 'postponed', kickoffAt: null, note: 'Heavy rain on the pitch',
+      updatedBy: 'fa1', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(getDoc(ROYAL(dbAs('ref2'))));
+  });
+
+  it('a new match never starts with a kept lock', async () => {
+    await assertFails(setDoc(doc(dbAs('fa1'), `${D}/fixtures/fnew`), fixtureData({
+      sheetsLockedAt: Timestamp.fromMillis(Date.now()),
+    })));
   });
 });

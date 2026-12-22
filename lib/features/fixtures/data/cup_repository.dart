@@ -166,7 +166,7 @@ class CupRepository {
 }
 
 final cupRepositoryProvider = Provider<CupRepository>((ref) {
-  return CupRepository(ref.watch(firestoreProvider));
+  return CupRepository(sessionFirestore(ref));
 });
 
 /// The season's cups and galas, live (C1).

@@ -266,7 +266,7 @@ class PeopleRepository {
 }
 
 final peopleRepositoryProvider = Provider<PeopleRepository>((ref) {
-  return PeopleRepository(ref.watch(firestoreProvider));
+  return PeopleRepository(sessionFirestore(ref));
 });
 
 /// FA: admins and referees, live.

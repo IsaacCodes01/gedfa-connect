@@ -79,7 +79,7 @@ class PlayerPhoto {
 final playerPhotoProvider = FutureProvider.autoDispose
     .family<PlayerPhoto?, String>((ref, playerId) async {
       final snap = await playerPhotoRef(
-        ref.watch(firestoreProvider),
+        sessionFirestore(ref),
         playerId,
       ).get();
       return PlayerPhoto.fromMap(snap.id, snap.data());

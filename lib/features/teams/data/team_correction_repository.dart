@@ -119,7 +119,7 @@ class TeamCorrectionRepository {
 
 final teamCorrectionRepositoryProvider =
     Provider<TeamCorrectionRepository>((ref) {
-  return TeamCorrectionRepository(ref.watch(firestoreProvider));
+  return TeamCorrectionRepository(sessionFirestore(ref));
 });
 
 /// A team's corrections log, newest first (FA and the team's admins).

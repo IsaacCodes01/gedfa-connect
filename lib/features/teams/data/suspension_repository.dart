@@ -108,7 +108,7 @@ class SuspensionRepository {
 }
 
 final suspensionRepositoryProvider = Provider<SuspensionRepository>((ref) {
-  return SuspensionRepository(ref.watch(firestoreProvider));
+  return SuspensionRepository(sessionFirestore(ref));
 });
 
 /// A team's suspension history (FA and the team's admins).

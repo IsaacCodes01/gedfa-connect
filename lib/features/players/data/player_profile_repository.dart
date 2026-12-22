@@ -111,7 +111,7 @@ class PlayerProfileRepository {
 
 final playerProfileRepositoryProvider =
     Provider<PlayerProfileRepository>((ref) {
-  return PlayerProfileRepository(ref.watch(firestoreProvider));
+  return PlayerProfileRepository(sessionFirestore(ref));
 });
 
 /// My team's profiles, by player ID.

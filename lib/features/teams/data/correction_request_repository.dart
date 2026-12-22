@@ -121,7 +121,7 @@ class CorrectionRequestRepository {
 
 final correctionRequestRepositoryProvider =
     Provider<CorrectionRequestRepository>((ref) {
-  return CorrectionRequestRepository(ref.watch(firestoreProvider));
+  return CorrectionRequestRepository(sessionFirestore(ref));
 });
 
 /// One team's request (FA, or the team itself), live.

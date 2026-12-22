@@ -144,7 +144,7 @@ class ScreeningRepository {
 }
 
 final screeningRepositoryProvider = Provider<ScreeningRepository>((ref) {
-  return ScreeningRepository(ref.watch(firestoreProvider));
+  return ScreeningRepository(sessionFirestore(ref));
 });
 
 /// One screening day, live.

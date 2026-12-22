@@ -325,7 +325,7 @@ class TeamChangeRepository {
 
 final teamChangeRepositoryProvider = Provider<TeamChangeRepository>((ref) {
   return TeamChangeRepository(
-    ref.watch(firestoreProvider),
+    sessionFirestore(ref),
     ref.watch(firebaseStorageProvider),
   );
 });
@@ -408,8 +408,7 @@ final nameCheckProvider =
         (ref, key) async {
   final teams = await ref.watch(allTeamsProvider.future);
   final team = teams.where((t) => t.id == key.teamId).firstOrNull;
-  final reservation = await ref
-      .watch(firestoreProvider)
+  final reservation = await sessionFirestore(ref)
       .doc(FirestorePaths.teamName(teamNameKey(key.name)))
       .get()
       .timeout(_timeout);

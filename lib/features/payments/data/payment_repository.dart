@@ -429,7 +429,7 @@ class PaymentRepository {
 
 final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
   return PaymentRepository(
-    ref.watch(firestoreProvider),
+    sessionFirestore(ref),
     ref.watch(firebaseStorageProvider),
   );
 });

@@ -118,10 +118,13 @@ void main() {
     expect(CheckLine.nextUnchecked(lines, all, 0), isNull);
   });
 
-  test('the check is open from the lock until 2 hours after kick-off', () {
+  test('the check is open from a minute after the lock until 2 hours after '
+      'kick-off', () {
     bool openAt(Duration d) => CheckWindow.isOpen(_match, _kickoff.add(d));
     expect(openAt(const Duration(minutes: -61)), isFalse);
-    expect(openAt(const Duration(hours: -1)), isTrue);
+    // MD-fix: a minute after the lock (a phone's clock may be a little fast)
+    expect(openAt(const Duration(minutes: -60)), isFalse);
+    expect(openAt(const Duration(minutes: -59)), isTrue);
     expect(openAt(const Duration(hours: 2)), isTrue);
     expect(openAt(const Duration(minutes: 121)), isFalse);
   });

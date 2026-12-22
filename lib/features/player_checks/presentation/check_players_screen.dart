@@ -20,6 +20,7 @@ import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 import 'package:gedfa_connect/features/players/data/player_photos.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
 /// Check players (3.6b, mockup MC2): the commissioner checks each face
 /// on the saved sheets against the registered photo, one player at a
@@ -42,7 +43,8 @@ class CheckPlayersScreen extends ConsumerStatefulWidget {
   ConsumerState<CheckPlayersScreen> createState() => _CheckPlayersScreenState();
 }
 
-class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen> {
+class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen>
+    with RelistenAtLock {
   /// 0 = home, 1 = away.
   int _side = 0;
   final _pages = PageController();
@@ -141,6 +143,7 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen> {
     final now = DateTime.now();
     final opens = f == null ? null : CheckWindow.opensAt(f);
     final started = opens != null && !now.isBefore(opens);
+    relistenAtLock(f); // MD-fix: fetched afresh just after the lock
 
     // The sheets open to the officials only from the lock (3.5c)
     final home = f != null && started
@@ -173,7 +176,14 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen> {
     var subtitle = '';
     Widget body;
     if (error != null) {
-      body = ErrorView(message: appErrorMessage(error));
+      // MD-fix: Try again fetches it afresh
+      body = ErrorView(
+        message: appErrorMessage(error),
+        onRetry: () {
+          ref.invalidate(fixtureProvider(widget.fixtureId));
+          if (f != null) relistenMatch(ref, f);
+        },
+      );
     } else if (loading) {
       body = const LoadingView(message: 'Getting the players to check…');
     } else if (f == null) {

@@ -20,6 +20,7 @@ import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.da
 import 'package:gedfa_connect/features/team_sheets/domain/official_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_pdf.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/web_page_image.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
@@ -90,7 +91,8 @@ class OfficialSheetScreen extends ConsumerStatefulWidget {
       _OfficialSheetScreenState();
 }
 
-class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
+class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
+    with RelistenAtLock {
   /// What the PDF was last made from; it is made again only when one of
   /// them changes (a team saves, the FA appoints), not on every rebuild.
   (Fixture, TeamSheet?, TeamSheet?, MatchOfficials?)? _madeFrom;
@@ -185,8 +187,11 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
     final myTeam = isTeam ? ref.watch(myTeamProvider) : null;
     final f = fixture.value;
     final now = DateTime.now();
-    final due = f?.sheetDueAt;
-    final locked = due != null && !now.isBefore(due);
+    // MD-fix: the lock (or kept from before a postpone with no new date);
+    // the officials' copy opens a minute after it, by the phone's clock
+    final due = f?.lockAt;
+    final locked = f != null && f.lockedViewsOpen(now);
+    relistenAtLock(f);
 
     // A team reads only its own sheet; the officials only from the lock
     final myTeamId = myTeam?.value?.id;
@@ -223,7 +228,14 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen> {
         officials?.error;
     Widget body;
     if (error != null) {
-      body = ErrorView(message: appErrorMessage(error));
+      // MD-fix: Try again fetches it afresh
+      body = ErrorView(
+        message: appErrorMessage(error),
+        onRetry: () {
+          ref.invalidate(fixtureProvider(widget.fixtureId));
+          if (f != null) relistenMatch(ref, f);
+        },
+      );
     } else if (fixture.isLoading || (myTeam?.isLoading ?? false)) {
       body = const LoadingView(message: 'Getting the official sheet…');
     } else if (f == null || (isTeam && mine == null)) {

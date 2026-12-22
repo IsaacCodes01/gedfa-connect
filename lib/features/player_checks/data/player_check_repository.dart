@@ -78,7 +78,7 @@ String mismatchNoteLine(Fixture f, CheckLine line, String? note) {
 }
 
 final playerCheckRepositoryProvider = Provider<PlayerCheckRepository>(
-  (ref) => PlayerCheckRepository(ref.watch(firestoreProvider)),
+  (ref) => PlayerCheckRepository(sessionFirestore(ref)),
 );
 
 /// One match's face check (FA and the match's officials).
