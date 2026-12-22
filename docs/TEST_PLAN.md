@@ -387,6 +387,12 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S10 Bookmark start**
+- [ ] iPhone bookmark (and Android Chrome bookmark): from the tap the logo is already its full size (182) in the middle; it never starts small and jumps
+- [ ] On mobile data: after half a second a white football turns in a gold ring under the logo; it disappears when the greeting screen comes and doesn't come back until you open the app again
+- [ ] On fast Wi-Fi: the ball may not show at all (the app is ready first): that is on purpose
+- [ ] Pinch-zoom on pages still works where it did before
+
 **BK2 Slide-up sheets**
 - [ ] More › Log out: a sheet slides up from the bottom; the red circle with the white logout icon pops in; "Log out?" and the same words; Cancel closes it (still logged in); Log out logs you out
 - [ ] FA match ⋯ › Cancel: slides up, the keyboard opens, the box and both buttons stay above it; "Cancel match" is grey until 3 letters; Keep it closes it

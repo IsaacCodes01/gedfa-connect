@@ -15,6 +15,11 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!-- S10 (Isaac, 22 Dec 2026): the page is as wide as the phone from the
+       first moment. Without this line Safari draws the start screen as a
+       980-wide desktop page, so the logo came out about 69 wide on an
+       iPhone 8, then jumped to 182 when Flutter started. Zoom stays allowed. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Gedfa Connect, the Gomoa East District Football Association app.">
 
@@ -69,11 +74,49 @@
           background-size: 100% 100%;
     }
 
-        /* Locks your launch logo to one fixed size so it doesn't jump */
+    /* S10: the logo is 182 wide, the same as the start-up screen
+       (splashLogoWidth in lib/app/startup_screen.dart), so it is one logo
+       from the tap to the greeting */
     #splash img {
-      width: 180px;
-      height: 180px;
-      object-fit: contain;
+      width: 182px;
+      height: auto;
+    }
+
+    /* S10: our rolling football (RollingBall) under the logo while the app
+       loads. It only fades in after half a second, so a fast load never
+       flashes it; it goes with the splash when Flutter starts. */
+    #splash-ball {
+      position: absolute;
+      left: 50%;
+      top: calc(50% + 70px);
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      opacity: 0;
+      animation: splash-ball-in 0.3s ease-out 0.5s forwards;
+    }
+    #splash-ball .ring {
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      border-top-color: #F2C230;
+      animation: splash-spin 0.9s linear infinite;
+    }
+    #splash-ball svg {
+      position: absolute;
+      left: 9px;
+      top: 9px;
+      width: 26px;
+      height: 26px;
+      fill: #ffffff;
+      animation: splash-spin 1.1s linear infinite;
+    }
+    @keyframes splash-spin { to { transform: rotate(360deg); } }
+    @keyframes splash-ball-in { to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      #splash-ball .ring, #splash-ball svg { animation-duration: 2.5s; }
     }
 
     .center {
@@ -126,6 +169,7 @@
     function removeSplashFromWeb() {
       document.getElementById("splash")?.remove();
       document.getElementById("splash-branding")?.remove();
+      document.getElementById("splash-ball")?.remove();
       document.body.style.background = "transparent";
     }
   </script>
@@ -136,6 +180,11 @@
       <source srcset="splash/img/dark-1x.png 1x, splash/img/dark-2x.png 2x, splash/img/dark-3x.png 3x, splash/img/dark-4x.png 4x" media="(prefers-color-scheme: dark)">
       <img class="center" aria-hidden="true" src="splash/img/light-1x.png" alt="">
   </picture>
+  <!-- S10: the rolling football while the app loads (see #splash-ball) -->
+  <div id="splash-ball" aria-hidden="true">
+    <div class="ring"></div>
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 3.3l1.35-.95c1.82.56 3.37 1.76 4.38 3.34l-.39 1.34-1.35.46L13 6.7V5.3zm-3.35-.95L11 5.3v1.4L7.01 9.49l-1.35-.46-.39-1.34c1.01-1.57 2.56-2.77 4.38-3.34zM7.08 17.11l-1.14.1C4.73 15.81 4 13.990 4 12c0-.12.01-.23.02-.35l1-.73 1.38.48 1.46 4.34-.78 1.37zm7.42 2.48c-.79.26-1.63.41-2.5.41s-1.71-.15-2.5-.41l-.69-1.49.64-1.1h5.11l.64 1.11-.7 1.48zM14.27 15H9.73l-1.35-4.02L12 8.44l3.63 2.54L14.27 15zm3.79 2.21l-1.14-.1-.79-1.37 1.46-4.34 1.39-.47 1 .73c.01.11.02.22.02.34 0 1.99-.73 3.81-1.94 5.21z"/></svg>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
