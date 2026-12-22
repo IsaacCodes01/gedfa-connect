@@ -17,12 +17,18 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
    - which files changed and why (a short table)
    - the key code snippets, and a reading order
    - test steps he can do himself in the app
-5. **Before every commit**, run (and show the result):
-   - `flutter analyze` → must be **0 issues**
-   - `flutter test` → all Dart tests pass (layout smoke tests and the kit check)
-   - `cd test/rules && npm test` → **all** rules tests pass (466 after MS-d), **only when the step changes
-     `firestore.rules` or `storage.rules`, and before any deploy**. Otherwise skip it (it is slow) and say so
-     (Isaac, 18 Dec 2026).
+5. **Before every commit, run the checks that match what changed** (Isaac, 22 Dec 2026: the full run takes
+   10–15 minutes; a change that can't break the app gets only the checks around it). Show the results, and
+   always say which checks were run and which were skipped:
+
+   | What changed | Checks |
+   |---|---|
+   | Only `web/`, docs, pictures, mockups (no Dart) | No analyze or Dart tests; look at it in the browser (Playwright, e.g. WebKit as an iPhone 8) |
+   | Dart code in one feature | `flutter analyze` (0 issues) + **only that feature's test files** (and any new ones) |
+   | Shared code (`core/widgets`, `app/theme.dart`, the router / routes, `main.dart`), `pubspec`, or a big step's last commit | `flutter analyze` (0 issues) + **all** of `flutter test` |
+   | `firestore.rules` / `storage.rules`, and before any deploy | Also `cd test/rules && npm test` → **all** rules tests pass (472 after BK); otherwise skip it (slow) and say so (Isaac, 18 Dec 2026) |
+
+   When unsure whether a change can reach other screens, run the full set.
 6. **Commit after each step** with a clear message, e.g.
    `feat(teams): change requests for name, short name, logo and competitions; 250 rules tests; docs v2.12`
 7. **Deploy rules only after the tests pass**, and only to the dev project:
