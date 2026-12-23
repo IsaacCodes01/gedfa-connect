@@ -17,24 +17,20 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
    - which files changed and why (a short table)
    - the key code snippets, and a reading order
    - test steps he can do himself in the app
-5. **Before every commit, run the checks that match what changed** (Isaac, 22 Dec 2026: the full run takes
-   10–15 minutes; a change that can't break the app gets only the checks around it). Show the results, and
-   always say which checks were run and which were skipped:
+5. **Before every commit, run only the checks for what changed; never the full `flutter test` locally** (Isaac,
+   23 Dec 2026: GitHub runs everything on every push, and he checks the ✅ before deploying). Show the results, and
+   always say which checks were run and which were left to GitHub:
 
-   | What changed | Checks |
+   | What changed | Local checks |
    |---|---|
    | Only `web/`, docs, pictures, mockups (no Dart) | No analyze or Dart tests; look at it in the browser (Playwright, e.g. WebKit as an iPhone 8) |
-   | Dart code in one feature | `flutter analyze` (0 issues) + **only that feature's test files** (and any new ones) |
-   | Shared code (`core/widgets`, `app/theme.dart`, the router / routes, `main.dart`), `pubspec`, or a big step's last commit | `flutter analyze` (0 issues) + **all** of `flutter test` |
-   | `firestore.rules` / `storage.rules`, and before any deploy | Also `cd test/rules && npm test` → **all** rules tests pass (486 after MD-fix); otherwise skip it (slow) and say so (Isaac, 18 Dec 2026) |
+   | Any Dart code (a feature, shared widgets, theme, router, `pubspec`, a big step's last commit) | `flutter analyze` (0 issues) + **only the test files for what changed** (the tests of the widgets / screens / logic touched, and any new ones). Never all of `flutter test` |
+   | `firestore.rules` / `storage.rules` | Also `cd test/rules && npm test` (all pass), because rules are deployed by hand after it |
 
-   When unsure whether a change can reach other screens, run the full set.
-
-   **The full suite runs on GitHub after every push** (Isaac, 23 Dec 2026): `.github/workflows/checks.yml` runs
-   `flutter analyze`, `flutter test` and the rules tests in the emulator (`firebase emulators:exec --only firestore
-   --project demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 25, no secrets). So locally run
-   only the checks for what changed (the table above); after pushing, **check the ✅ on GitHub (Actions tab, or the tick
-   beside the commit) before any deploy**. A ❌ is fixed first.
+   Then commit. **The full suite runs on GitHub after every push** (`.github/workflows/checks.yml`: `flutter analyze`,
+   all of `flutter test`, and the rules tests in the emulator: `firebase emulators:exec --only firestore --project
+   demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 25, no secrets). Isaac pushes and
+   **checks the ✅ on GitHub (Actions tab, or the tick beside the commit) before any deploy**. A ❌ is fixed first.
 
    **The web app deploys to DEV by itself** (Isaac, 23 Dec 2026): the `deploy-web` job in `checks.yml` runs only on a
    push to `main` and only when both checks pass: `flutter build web --release --dart-define=USE_EMULATORS=false`, then
