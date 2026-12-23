@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/startup_gate.dart';
 import 'package:gedfa_connect/app/startup_screen.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/loading.dart';
 import 'package:gedfa_connect/features/auth/presentation/widgets/auth_widgets.dart';
 
 /// R-a2 / SO-b: the start-up keeps the splash's logo size, rises, breathes,
@@ -179,6 +180,84 @@ void main() {
 
     await tester.pumpWidget(app(const StartupView(entrance: false)));
     expect(logoBox(tester).width, splashLogoWidth);
+  });
+
+  group('S11a one welcome per app open', () {
+    testWidgets('the greeting shows once, then the lines, never again', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const StartupView()));
+      final greeting = greetingFor(DateTime.now().hour);
+      expect(find.text(greeting), findsOneWidget);
+      // A new line every 2 s; each fades in over the next frames
+      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < startupLines.length; i++) {
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(greeting), findsNothing);
+        expect(find.text(startupLines[i]), findsOneWidget);
+      }
+    });
+
+    testWidgets('carries on after the line the web ball showed last', (
+      tester,
+    ) async {
+      // The web showed "Warming up…" and "Pumping the balls…"
+      await tester.pumpWidget(app(const StartupView(carryOnAfter: 1)));
+      expect(find.text(greetingFor(DateTime.now().hour)), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(startupLines[2]), findsOneWidget);
+      expect(find.text(startupLines[0]), findsNothing);
+    });
+
+    testWidgets('after Log in: no greeting, no lines, the ball and '
+        '"Signing you in" under the logo in the middle', (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        app(const StartupView(entrance: false, signingIn: true)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Signing you in'), findsOneWidget);
+      expect(find.byType(RollingBall), findsOneWidget);
+      expect(logoCenterY(logoBox(tester)), closeTo(740 / 2, 0.5));
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(greetingFor(DateTime.now().hour)), findsNothing);
+      for (final line in startupLines) {
+        expect(find.text(line), findsNothing);
+      }
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    testWidgets('after Log in with no answer: the same trouble card', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          const StartupView(
+            entrance: false,
+            signingIn: true,
+            trouble: StartupTrouble.noInternet,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('No internet connection'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Signing you in'), findsNothing);
+    });
+
+    test('the web start rolls the same lines as the app', () {
+      final html = File('web/index.html').readAsStringSync();
+      for (final line in startupLines) {
+        final escaped = line.replaceAll('…', r'\u2026');
+        expect(html.contains('"$escaped"'), isTrue, reason: line);
+      }
+    });
   });
 
   group('S3 no internet', () {

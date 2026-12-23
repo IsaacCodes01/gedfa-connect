@@ -387,6 +387,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11a One welcome per app open**
+- [ ] Web / bookmark, slow network: under the ball the lines roll ("Warming up…", "Pumping the balls…" …); the app then says "Good morning/afternoon/evening!" once and goes on with the NEXT line, not "Warming up…" again
+- [ ] First time on the phone: intro → Log in → after pressing Log in only the logo in the middle, the small rolling ball and "Signing you in" (no greeting, no gold bar), then Home
+- [ ] Sign up the same: "Signing you in", no greeting
+- [ ] After Log in with Wi-Fi off: after 8 s the "No internet connection" card with Try again
+- [ ] Phone set to less motion (reduce motion): only "Warming up…" under the web ball, no rolling
+- [ ] Wi-Fi off, signed out: the intro or Log in comes after the normal start (no 6 s wait for fonts)
+- [ ] Intro page 1: the team crest sits inside its white circle with room all round
+- [ ] Android app: the start as before (greeting, lines), and "Signing you in" after Log in
+
 **MD-fix Who may see a match's sheets**
 - [ ] Chairman: open a played match: the official sheet (PDF), both sheets and the players check show. Log out
 - [ ] Same browser, log in as the referee who was its commissioner: Matches › the played match: Both team sheets (with IDs), Players check (Closed · N checked, View), Official team sheet PDF all show, no "No sheet saved" unless a team really saved none

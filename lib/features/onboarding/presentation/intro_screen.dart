@@ -371,6 +371,9 @@ class _IconBadge extends StatelessWidget {
     return Container(
       width: 54,
       height: 54,
+      // S11a (Isaac): the crest in the middle at its own size; it was
+      // stretched to the whole circle and poked out of it
+      alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
@@ -382,7 +385,7 @@ class _IconBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: AppIcon(icon, size: 30, color: AppColors.deepBlue),
+      child: AppIcon(icon, size: 28, color: AppColors.deepBlue),
     );
   }
 }

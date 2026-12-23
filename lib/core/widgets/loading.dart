@@ -54,9 +54,21 @@ class _SlowNoteState extends State<SlowNote> {
 
 /// L2a: a rolling football with a ring around it.
 class RollingBall extends StatefulWidget {
-  const RollingBall({super.key, this.size = 44});
+  const RollingBall({
+    super.key,
+    this.size = 44,
+    this.color,
+    this.ringColor,
+    this.trackColor,
+  });
 
   final double size;
+
+  /// The ball (default: the theme's blue). S11a: white on the navy
+  /// start-up screen, with a gold ring, like the web start.
+  final Color? color;
+  final Color? ringColor;
+  final Color? trackColor;
 
   @override
   State<RollingBall> createState() => _RollingBallState();
@@ -89,8 +101,9 @@ class _RollingBallState extends State<RollingBall>
             dimension: size,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: scheme.primary,
-              backgroundColor: scheme.surfaceContainerHighest,
+              color: widget.ringColor ?? widget.color ?? scheme.primary,
+              backgroundColor:
+                  widget.trackColor ?? scheme.surfaceContainerHighest,
             ),
           ),
           RotationTransition(
@@ -98,7 +111,7 @@ class _RollingBallState extends State<RollingBall>
             child: Icon(
               Icons.sports_soccer_rounded,
               size: size * 0.6,
-              color: scheme.primary,
+              color: widget.color ?? scheme.primary,
             ),
           ),
         ],

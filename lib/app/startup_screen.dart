@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/startup_gate.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/app/web_start_line.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
+import 'package:gedfa_connect/core/widgets/loading.dart';
 import 'package:gedfa_connect/core/widgets/pitch_lines_painter.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
@@ -123,9 +125,13 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
 
   Future<void> _getReady() async {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // S11a: with no internet the fonts can't come: don't wait for them
+    // (up to 6 s); the next screen draws them when they arrive
+    final online = ref.read(isOnlineProvider).value ?? true;
+    final assets = _loadFontsAndPictures();
     await Future.wait([
       Future<void>.delayed(reduceMotion ? Duration.zero : startupMinimum),
-      _loadFontsAndPictures(),
+      if (online) assets,
     ]);
     if (!mounted) return;
     _ready = true;
@@ -209,6 +215,10 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
       onRetry: _tryAgain,
       attempt: _attempt,
       entrance: _opening,
+      // S11a: after Log in / Sign up only "Signing you in"; when the app
+      // opens, the greeting once, then the lines after the web's last one
+      signingIn: !_opening,
+      carryOnAfter: _opening ? webStartLine() : -1,
       glideToLogin: _gliding,
       onGlided: _glided,
     );
@@ -258,7 +268,19 @@ class StartupView extends StatefulWidget {
     this.entrance = true,
     this.glideToLogin = false,
     this.onGlided,
+    this.signingIn = false,
+    this.carryOnAfter = -1,
   });
+
+  /// S11a: shown after Log in / Sign up while your role loads: the logo in
+  /// the middle, the rolling ball and "Signing you in"; no greeting, no
+  /// friendly lines, no gold bar. After 8 s, [trouble] as usual.
+  final bool signingIn;
+
+  /// S11a: the friendly line (index in [startupLines]) the web page's start
+  /// screen showed last: after the greeting the lines carry on from the
+  /// next one, not from the start. -1: from the start.
+  final int carryOnAfter;
 
   /// S3: what is wrong (no internet, connection dropped), shown with Try
   /// again in place of the friendly lines. Null while all is well.
@@ -295,7 +317,12 @@ class _StartupViewState extends State<StartupView>
   );
   late final AnimationController _glide;
 
-  List<String> _lines = [greetingFor(DateTime.now().hour), ...startupLines];
+  late List<String> _lines = [
+    greetingFor(DateTime.now().hour),
+    ...startupLines.skip(
+      (widget.carryOnAfter + 1).clamp(0, startupLines.length - 1),
+    ),
+  ];
   int _line = 0;
   Timer? _timer;
   bool _reduceMotion = false;
@@ -319,7 +346,7 @@ class _StartupViewState extends State<StartupView>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _startLines();
+    if (!widget.signingIn) _startLines();
   }
 
   void _startLines() {
@@ -350,7 +377,7 @@ class _StartupViewState extends State<StartupView>
     if (widget.glideToLogin && !old.glideToLogin) _startGlide();
     if (widget.trouble != null) _restBreath();
     if (widget.trouble == null && old.trouble != null) _startBreathing();
-    if (widget.attempt != old.attempt) {
+    if (widget.attempt != old.attempt && !widget.signingIn) {
       // Try again: the lines start over (no greeting this time)
       _lines = [...startupLines];
       _line = 0;
@@ -421,8 +448,10 @@ class _StartupViewState extends State<StartupView>
               AuthScaffold.loginLogoWidth,
               glide,
             )!;
+            // S11a: signing in, the logo stays in the middle
+            final restCenter = widget.signingIn ? h / 2 : h * 0.40;
             final logoCenter = lerpDouble(
-              lerpDouble(h / 2, h * 0.40, rise),
+              lerpDouble(h / 2, restCenter, rise),
               AuthScaffold.heroCenterY(top, AuthScaffold.loginHeroHeight),
               glide,
             )!;
@@ -442,14 +471,18 @@ class _StartupViewState extends State<StartupView>
                   ((_rise.value - 0.4) / 0.6).clamp(0, 1),
                 ) *
                 (1 - glide);
-            final wordsTop = h * 0.40 + _logoHeight(restWidth) / 2 + 26;
+            final wordsTop =
+                restCenter +
+                _logoHeight(restWidth) / 2 +
+                (widget.signingIn ? 22 : 26);
 
             return Stack(
               children: [
                 // The blue gradient fades in over the splash's navy
                 Positioned.fill(
                   child: Opacity(
-                    opacity: rise * (1 - glide),
+                    // S11a: signing in stays on the plain navy
+                    opacity: widget.signingIn ? 0 : rise * (1 - glide),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -508,12 +541,17 @@ class _StartupViewState extends State<StartupView>
                     opacity: wordsShown,
                     child: Transform.translate(
                       offset: Offset(0, 10 * (1 - rise)),
-                      child: _Words(
-                        trouble: widget.trouble,
-                        line: _lines[_line],
-                        lineKey: '${widget.attempt}-$_line',
-                        onRetry: widget.onRetry,
-                      ),
+                      child: widget.signingIn
+                          ? _SigningIn(
+                              trouble: widget.trouble,
+                              onRetry: widget.onRetry,
+                            )
+                          : _Words(
+                              trouble: widget.trouble,
+                              line: _lines[_line],
+                              lineKey: '${widget.attempt}-$_line',
+                              onRetry: widget.onRetry,
+                            ),
                     ),
                   ),
                 ),
@@ -522,7 +560,7 @@ class _StartupViewState extends State<StartupView>
                   left: 0,
                   right: 0,
                   child: Opacity(
-                    opacity: rise * (1 - glide),
+                    opacity: widget.signingIn ? 0 : rise * (1 - glide),
                     child: Text(
                       'Season ${Season.label(Season.current)}',
                       textAlign: TextAlign.center,
@@ -657,6 +695,58 @@ class _Words extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// S11a: after Log in / Sign up, while your role loads: the rolling ball
+/// (white, gold ring, like the web start) and "Signing you in"; or, after
+/// 8 s, what is wrong with Try again.
+class _SigningIn extends StatelessWidget {
+  const _SigningIn({required this.trouble, required this.onRetry});
+
+  final StartupTrouble? trouble;
+  final VoidCallback? onRetry;
+
+  static const words = 'Signing you in';
+
+  @override
+  Widget build(BuildContext context) {
+    final trouble = this.trouble;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      child: trouble == null
+          ? const Column(
+              key: ValueKey('signing-in'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RollingBall(
+                  size: 32,
+                  color: Colors.white,
+                  ringColor: AppColors.ghanaGold,
+                  trackColor: AppColors.glassWhite,
+                ),
+                SizedBox(height: 10),
+                Text(
+                  words,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            )
+          : _Trouble(
+              key: ValueKey(trouble),
+              trouble: trouble,
+              onRetry: onRetry,
+            ),
     );
   }
 }
