@@ -5,6 +5,7 @@ import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/utils/phone.dart';
 import 'package:gedfa_connect/core/utils/validators.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// One official while the club fills in the form. The text lives in
 /// controllers, so it survives moving between steps.
@@ -15,18 +16,18 @@ class OfficialDraft {
     String phone = '',
     String title = '',
     String licence = '',
-  })  : name = TextEditingController(text: name),
-        phone = TextEditingController(text: phone),
-        title = TextEditingController(text: title),
-        licence = TextEditingController(text: licence);
+  }) : name = TextEditingController(text: name),
+       phone = TextEditingController(text: phone),
+       title = TextEditingController(text: title),
+       licence = TextEditingController(text: licence);
 
   factory OfficialDraft.fromOfficial(Official official) => OfficialDraft(
-        official.role,
-        name: official.name,
-        phone: official.phone,
-        title: official.title ?? '',
-        licence: official.licence ?? '',
-      );
+    official.role,
+    name: official.name,
+    phone: official.phone,
+    title: official.title ?? '',
+    licence: official.licence ?? '',
+  );
 
   final OfficialRole role;
   final TextEditingController name;
@@ -109,8 +110,9 @@ class OfficialsEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     // Every role except Other can be used once
     final taken = {for (final d in drafts) d.role}..remove(OfficialRole.other);
-    final roles =
-        OfficialRole.addable.where((role) => !taken.contains(role)).toList();
+    final roles = OfficialRole.addable
+        .where((role) => !taken.contains(role))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,8 +143,8 @@ class OfficialsEditor extends StatelessWidget {
               'add someone else.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
       ],
@@ -179,8 +181,8 @@ class _OfficialRow extends StatelessWidget {
     final (String? chip, Color? bg, Color? ink) = draft.role.isRequired
         ? ('Required', redBg, scheme.error)
         : draft.role == OfficialRole.other
-            ? ('Other', chipBg, chipInk)
-            : (null, null, null);
+        ? ('Other', chipBg, chipInk)
+        : (null, null, null);
 
     return Material(
       color: scheme.surface,
@@ -233,8 +235,8 @@ class _OfficialRow extends StatelessWidget {
                               phone,
                             ].join(' · ')
                           : name.isEmpty
-                              ? 'Tap to add their name and phone'
-                              : '${draft.roleText} · tap to finish',
+                          ? 'Tap to add their name and phone'
+                          : '${draft.roleText} · tap to finish',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(
@@ -250,8 +252,10 @@ class _OfficialRow extends StatelessWidget {
               if (chip != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: bg,
                     borderRadius: BorderRadius.circular(999),
@@ -314,9 +318,8 @@ class _Fields extends StatelessWidget {
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
             inputFormatters: [LengthLimitingTextInputFormatter(40)],
-            validator: (value) => (value?.trim().length ?? 0) < 2
-                ? 'Type their role'
-                : null,
+            validator: (value) =>
+                (value?.trim().length ?? 0) < 2 ? 'Type their role' : null,
           ),
           gap,
         ],
@@ -338,8 +341,9 @@ class _Fields extends StatelessWidget {
             hintText: 'e.g. 024 123 4567',
           ),
           keyboardType: TextInputType.phone,
-          textInputAction:
-              licence == null ? TextInputAction.done : TextInputAction.next,
+          textInputAction: licence == null
+              ? TextInputAction.done
+              : TextInputAction.next,
           validator: Validators.ghanaPhone,
         ),
         if (licence != null) ...[
@@ -427,14 +431,18 @@ class _AddOfficialPanelState extends State<_AddOfficialPanel> {
           children: [
             Text(
               'Add an official (${widget.number} of $maxOfficials)',
-              style: textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700, fontSize: 15),
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
               'Role',
-              style: textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+              style: textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -499,8 +507,7 @@ class _EditSheetState extends State<_EditSheet> {
   late final _title = TextEditingController(text: widget.draft.title.text);
   late final _name = TextEditingController(text: widget.draft.name.text);
   late final _phone = TextEditingController(text: widget.draft.phone.text);
-  late final _licence =
-      TextEditingController(text: widget.draft.licence.text);
+  late final _licence = TextEditingController(text: widget.draft.licence.text);
 
   @override
   void dispose() {
@@ -527,11 +534,8 @@ class _EditSheetState extends State<_EditSheet> {
     final scheme = Theme.of(context).colorScheme;
     final role = widget.draft.role;
 
-    return Padding(
+    return SheetKeyboardSpace(
       // Stays above the keyboard
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -545,9 +549,12 @@ class _EditSheetState extends State<_EditSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      role == OfficialRole.other ? 'Other official' : role.label,
-                      style: textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      role == OfficialRole.other
+                          ? 'Other official'
+                          : role.label,
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     _Fields(
@@ -555,8 +562,7 @@ class _EditSheetState extends State<_EditSheet> {
                       title: _title,
                       name: _name,
                       phone: _phone,
-                      licence:
-                          role == OfficialRole.headCoach ? _licence : null,
+                      licence: role == OfficialRole.headCoach ? _licence : null,
                       enabled: true,
                     ),
                     const SizedBox(height: 18),
@@ -566,8 +572,9 @@ class _EditSheetState extends State<_EditSheet> {
                       TextButton(
                         onPressed: () =>
                             Navigator.pop(context, _EditResult.removed),
-                        style:
-                            TextButton.styleFrom(foregroundColor: scheme.error),
+                        style: TextButton.styleFrom(
+                          foregroundColor: scheme.error,
+                        ),
                         child: const Text('Remove this official'),
                       ),
                     ],

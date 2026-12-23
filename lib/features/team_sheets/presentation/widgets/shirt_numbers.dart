@@ -5,6 +5,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_roles.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// Shirt numbers for this match (3.1b, mockup MS4b): every picked player
 /// with the number they wear today. A changed number shows "usual 17" and
@@ -417,13 +418,8 @@ class _ShirtPickerState extends State<_ShirtPicker> {
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -493,7 +489,9 @@ class _ShirtPickerState extends State<_ShirtPicker> {
                       onPressed: chosen == null || taken != null
                           ? null
                           : () => Navigator.pop(context, chosen),
-                      child: OneLine(Text(chosen == null ? 'Wear …' : 'Wear $chosen')),
+                      child: OneLine(
+                        Text(chosen == null ? 'Wear …' : 'Wear $chosen'),
+                      ),
                     ),
                   ),
                 ],

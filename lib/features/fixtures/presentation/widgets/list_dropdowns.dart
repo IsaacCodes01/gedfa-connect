@@ -228,6 +228,13 @@ class FixtureListDropdowns extends StatelessWidget {
   }
 }
 
+/// Every dropdown menu is this wide (S11f: the list menu matches the
+/// matchday one, on the FA's, the teams' and the referee's Fixtures).
+const dropdownMenuWidth = 260.0;
+
+/// One line of a menu: the menu's width less its 6 px padding each side.
+const _menuLineWidth = dropdownMenuWidth - 12;
+
 /// The look of every Fixtures dropdown menu (MT-f; S11d's too).
 MenuStyle dropdownMenuStyle(BuildContext context, {double? maxHeight}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -238,8 +245,11 @@ MenuStyle dropdownMenuStyle(BuildContext context, {double? maxHeight}) {
     elevation: const WidgetStatePropertyAll(10),
     shadowColor: const WidgetStatePropertyAll(AppColors.deepShadow),
     padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+    // S11f: a fixed width, so no line can push the menu wider (and get
+    // cut at the screen's edge)
+    minimumSize: const WidgetStatePropertyAll(Size(dropdownMenuWidth, 0)),
     maximumSize: WidgetStatePropertyAll(
-      Size(260, maxHeight ?? double.infinity),
+      Size(dropdownMenuWidth, maxHeight ?? double.infinity),
     ),
     shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(
@@ -362,12 +372,16 @@ class DropdownMenuLine extends StatelessWidget {
     final count = this.count;
     return MenuItemButton(
       onPressed: onPressed,
+      // S11f: the name and its grey line wrap inside the line instead of
+      // running under the count
+      overflowAxis: Axis.vertical,
       style: MenuItemButton.styleFrom(
         backgroundColor: on
             ? (dark ? AppColors.darkNavPill : AppColors.navPill)
             : null,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        minimumSize: const Size(230, 48),
+        minimumSize: const Size(_menuLineWidth, 52),
+        maximumSize: const Size(_menuLineWidth, double.infinity),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       leadingIcon: leading,

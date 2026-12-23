@@ -18,8 +18,11 @@
   <!-- S10 (Isaac, 22 Dec 2026): the page is as wide as the phone from the
        first moment. Without this line Safari draws the start screen as a
        980-wide desktop page, so the logo came out about 69 wide on an
-       iPhone 8, then jumped to 182 when Flutter started. Zoom stays allowed. -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+       iPhone 8, then jumped to 182 when Flutter started. Zoom stays allowed.
+       S11g (23 Dec 2026): interactive-widget=resizes-content makes Android
+       Chrome shrink the page for the keyboard, so a sheet you type in is
+       lifted once (by Flutter), not pushed past the top. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Gedfa Connect, the Gomoa East District Football Association app.">
 

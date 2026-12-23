@@ -7,6 +7,7 @@ import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/features/league/domain/ghana_banks.dart';
 import 'package:gedfa_connect/features/league/domain/pay_account.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// The bank's logo on a white 3:2 tile (white in dark mode too: the logos
 /// are drawn for white). No logo file: the bank's colour with its initials
@@ -469,10 +470,8 @@ class _BankPickerState extends State<_BankPicker> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hits = searchBanks(_query);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
+    return SheetKeyboardSpace(
       child: SizedBox(
         // Tall enough for most of the list; the list scrolls inside
         height: MediaQuery.sizeOf(context).height * 0.78,
@@ -509,7 +508,9 @@ class _BankPickerState extends State<_BankPicker> {
                   hintText: 'Search banks',
                   prefixIcon: const Icon(Icons.search_rounded),
                   filled: true,
-                  fillColor: isDark ? AppColors.darkField : AppColors.background,
+                  fillColor: isDark
+                      ? AppColors.darkField
+                      : AppColors.background,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(99),
                     borderSide: BorderSide.none,
@@ -601,7 +602,10 @@ class _BankPickerState extends State<_BankPicker> {
                 "${ghanaBanks.length} banks · a missing logo shows the bank's "
                 'initials instead',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -652,7 +656,10 @@ class PayAccountBeforeNow extends StatelessWidget {
             if (account == null)
               Text(
                 'Not set',
-                style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               )
             else ...[
               Row(
@@ -711,7 +718,9 @@ class PayAccountBeforeNow extends StatelessWidget {
                 heading: 'Now',
                 account: change.after,
                 bg: isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
-                ink: isDark ? AppColors.darkApprovedText : AppColors.approvedText,
+                ink: isDark
+                    ? AppColors.darkApprovedText
+                    : AppColors.approvedText,
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// Pieces shared by the FA review screens (team requests and players):
 /// check lines, detail rows, the Reject / Approve bar and the reason sheet.
@@ -9,8 +10,8 @@ import 'package:gedfa_connect/core/widgets/one_line.dart';
 /// The FA's "approve" green (a bit lighter in dark mode).
 Color approveGreen(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? AppColors.approvedLine
-        : AppColors.ghanaGreen;
+    ? AppColors.approvedLine
+    : AppColors.ghanaGreen;
 
 // ── Check line ───────────────────────────────────────────────────────────
 
@@ -40,10 +41,10 @@ class CheckLine extends StatelessWidget {
       true => (Icons.check_circle_rounded, green, okText),
       false => (Icons.warning_amber_rounded, scheme.error, badText),
       null => (
-          Icons.hourglass_empty_rounded,
-          scheme.onSurfaceVariant,
-          waitingText
-        ),
+        Icons.hourglass_empty_rounded,
+        scheme.onSurfaceVariant,
+        waitingText,
+      ),
     };
 
     return Padding(
@@ -88,8 +89,9 @@ class DetailRow extends StatelessWidget {
             width: 118,
             child: Text(
               label,
-              style:
-                  textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
@@ -196,8 +198,9 @@ class ReviewActionsBar extends StatelessWidget {
                             backgroundColor: approveGreen(context),
                             foregroundColor: Colors.white,
                             // Greyed out = the same green, faded
-                            disabledBackgroundColor:
-                                approveGreen(context).withValues(alpha: 0.45),
+                            disabledBackgroundColor: approveGreen(
+                              context,
+                            ).withValues(alpha: 0.45),
                             disabledForegroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(50),
                           ),
@@ -308,11 +311,10 @@ class _ReasonSheetState extends State<ReasonSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
+    return SheetKeyboardSpace(
       // Keeps the text box above the keyboard
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -322,14 +324,16 @@ class _ReasonSheetState extends State<ReasonSheet> {
             children: [
               Text(
                 widget.title,
-                style:
-                    textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 widget.message,
-                style: textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 14),
               Text(
@@ -362,7 +366,8 @@ class _ReasonSheetState extends State<ReasonSheet> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   labelText: widget.fieldLabel,
-                  helperText: 'At least 10 characters. Be specific so they '
+                  helperText:
+                      'At least 10 characters. Be specific so they '
                       'know what to correct.',
                   helperMaxLines: 2,
                   alignLabelWithHint: true,
@@ -392,8 +397,8 @@ class _ReasonSheetState extends State<ReasonSheet> {
                       style: FilledButton.styleFrom(
                         backgroundColor:
                             Theme.of(context).brightness == Brightness.dark
-                                ? AppColors.darkDangerFill
-                                : scheme.error,
+                            ? AppColors.darkDangerFill
+                            : scheme.error,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(50),
                       ),

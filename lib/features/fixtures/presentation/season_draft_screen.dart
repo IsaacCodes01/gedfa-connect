@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/fixtures/domain/season_plan.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// FA: the draft season (3.0b, mockup G2). The summary, anything to look
 /// at, then every matchday. Tap a match to swap home and away or change
@@ -502,13 +503,8 @@ class _EditMatchSheetState extends State<_EditMatchSheet> {
   Widget build(BuildContext context) {
     final home = widget.session.team(_m.homeId)?.side.name ?? '';
     final away = widget.session.team(_m.awayId)?.side.name ?? '';
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

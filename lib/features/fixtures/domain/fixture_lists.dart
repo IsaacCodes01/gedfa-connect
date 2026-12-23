@@ -5,7 +5,7 @@ import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 /// and the team's Fixtures tab. It opens on [coming] every time.
 enum FixtureList {
   /// Not played yet (a match still on counts), soonest first.
-  coming('Coming up', 'Coming up', 'Not played yet, soonest first'),
+  coming('Coming up', 'Coming up', 'Soonest first'),
 
   /// Played, newest first, by matchday.
   results('Results', 'Results', 'Played, newest first'),

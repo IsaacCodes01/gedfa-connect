@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/settings_wi
 import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
 import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// The suspension red: background and ink, light and dark.
 (Color, Color) banColours(BuildContext context) =>
@@ -198,11 +199,10 @@ class _LiftBanSheetState extends State<_LiftBanSheet> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final isOther = _reason == BanLiftReason.other;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,

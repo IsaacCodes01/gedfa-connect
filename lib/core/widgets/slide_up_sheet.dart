@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gedfa_connect/app/theme.dart';
@@ -19,11 +21,7 @@ Future<T?> showSlideUpSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (sheetContext) => Padding(
-      // Sit on top of the keyboard
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-      ),
+    builder: (_) => SheetKeyboardSpace(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Builder(builder: builder),
@@ -31,6 +29,59 @@ Future<T?> showSlideUpSheet<T>(
     ),
   );
 }
+
+/// S11g (Isaac, 23 Dec 2026): what a sheet you type in sits in. Tapping a
+/// box on a phone browser used to send the sheet past the top of the
+/// screen. Now it is lifted over the keyboard **once** (by the keyboard's
+/// height, on every platform), and it is never taller than what you can
+/// see: the screen less the keyboard, the status bar and [sheetTopGap].
+/// The [child] (usually a scroll view) scrolls inside when it is longer.
+///
+/// [padding] is the sheet's own space around its content; the keyboard's
+/// height is added to its bottom here, so a sheet never adds it itself.
+class SheetKeyboardSpace extends StatelessWidget {
+  const SheetKeyboardSpace({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    required this.child,
+  });
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: padding.copyWith(bottom: padding.bottom + keyboard),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: sheetMaxHeight(
+            MediaQuery.sizeOf(context).height,
+            keyboard: keyboard,
+            top: MediaQuery.paddingOf(context).top,
+            padding: padding.vertical,
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The room above a sheet: its drag handle (48) and a margin, so its top
+/// always stays in sight.
+const sheetTopGap = 72.0;
+
+/// How tall a sheet's content may be (S11g): the screen less the keyboard,
+/// the status bar, [sheetTopGap] and the sheet's own padding; never under
+/// 120, so a tiny phone still shows a line or two to scroll.
+double sheetMaxHeight(
+  double screen, {
+  required double keyboard,
+  double top = 0,
+  double padding = 0,
+}) => math.max(120, screen - keyboard - top - sheetTopGap - padding);
 
 /// The sheet's top: a coloured icon square, the bold title and a grey line
 /// under it ("Royal Unique FC v Ojobi Rangers").
@@ -236,9 +287,36 @@ class _TextSheet extends StatefulWidget {
 
 class _TextSheetState extends State<_TextSheet> {
   late final _text = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
+  Animation<double>? _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    // S11g: the keyboard opens once the sheet has finished sliding up, not
+    // during the slide (that made phone browsers move the page as well)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final slide = ModalRoute.of(context)?.animation;
+      if (slide == null || slide.isCompleted) {
+        _focus.requestFocus();
+      } else {
+        _slide = slide..addStatusListener(_slid);
+      }
+    });
+  }
+
+  void _slid(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _slide?.removeStatusListener(_slid);
+    _slide = null;
+    if (mounted) _focus.requestFocus();
+  }
 
   @override
   void dispose() {
+    _slide?.removeStatusListener(_slid);
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -277,7 +355,9 @@ class _TextSheetState extends State<_TextSheet> {
         ),
         TextField(
           controller: _text,
-          autofocus: true,
+          focusNode: _focus,
+          // Room for the buttons under the box when it scrolls into view
+          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
           keyboardType: widget.keyboard,
           textCapitalization: widget.capitalization,
           // The box grows with the words, so all of it stays in sight

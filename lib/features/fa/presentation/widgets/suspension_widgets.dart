@@ -8,6 +8,7 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/settings_wi
 import 'package:gedfa_connect/features/teams/data/suspension_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/suspension.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 // Suspensions (2.11c, mockups C1–C5). Chairman only.
 
@@ -189,11 +190,10 @@ class _SuspendSheetState extends State<_SuspendSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final lastDay = _lastDay;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -381,11 +381,10 @@ class _LiftSheetState extends State<_LiftSheet> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final isOther = _reason == LiftReason.other;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,

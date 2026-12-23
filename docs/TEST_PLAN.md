@@ -387,6 +387,17 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11f Dropdowns alike**
+- [ ] FA and team Fixtures, on a 360 phone: open "Coming up ▾" and "All matchdays ▾": both menus are the same width, the lines the same height; the counts (12, 24, 3) sit fully inside; "Postponed and cancelled" wraps onto two lines neatly; Coming up's grey line says "Soonest first"
+- [ ] Referee › Matches: "Coming up ▾" and the filter menu have the same look
+- [ ] Light and dark
+
+**S11g Typing in a slide-up sheet**
+- [ ] Android Chrome (and its home-screen app): Can't make it, cancel a match, a check note, Email / Office / Directions (League settings): tap the box: the sheet sits just on the keyboard, its top in sight, never past the top of the screen; type 8 lines: the box grows and scrolls inside the sheet; the buttons stay reachable by scrolling
+- [ ] iPhone 8 Safari (and its home-screen app): the same sheets: the keyboard opens once the sheet has slid up; the sheet is not pushed off the top; after closing the keyboard the page sits where it was
+- [ ] The other sheets you type in: FA corrections (Save this correction?, name fix), reject / ask with a reason, suspend / lift a team, lift a player's suspension, postpone / new date, an edited season match, bank account (and Choose the bank's search), appoint an official (search), team officials editor, shirt number: none goes past the top with the keyboard open
+- [ ] Android app: the same, unchanged
+
 **S11e Pull to refresh**
 - [ ] On each main page, pull down from the top: FA Home, Teams, Players, Fixtures; team Home, Squad, Fixtures, Profiles; referee Home, Matches; Notifications (any role). The ball comes down with your finger ("Pull to refresh", then "Release to refresh"), spins, then "Up to date · just now" at the bottom for 2 s
 - [ ] A short page (e.g. Notifications with 1 note) can be pulled too

@@ -10,6 +10,7 @@ import 'package:gedfa_connect/features/league/data/league_settings_repository.da
 import 'package:gedfa_connect/features/league/domain/ghana_banks.dart';
 import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/league/presentation/widgets/bank_widgets.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 /// BK1 + BK3: the chairman's "Where clubs pay" form, pulled up from the
 /// bottom (Isaac, 22 Dec 2026: no small pop-up where you can't see what you
@@ -107,7 +108,6 @@ class _PayAccountSheetState extends ConsumerState<PayAccountSheet> {
   @override
   Widget build(BuildContext context) {
     final typed = _typed;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
       // The phone's Back on the check goes back to the form first
@@ -115,8 +115,7 @@ class _PayAccountSheetState extends ConsumerState<PayAccountSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) setState(() => _checking = false);
       },
-      child: Padding(
-        padding: EdgeInsets.only(bottom: keyboard),
+      child: SheetKeyboardSpace(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           // The sheet grows and shrinks with what it shows
@@ -421,7 +420,9 @@ class _Check extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  before == null ? 'GEDFA’s first payment account' : 'You are changing',
+                  before == null
+                      ? 'GEDFA’s first payment account'
+                      : 'You are changing',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

@@ -114,6 +114,84 @@ void main() {
     }
   });
 
+  group('S11g typing on a phone', () {
+    test('a sheet is never taller than what you can see', () {
+      // 640 tall, a 300 keyboard, a 24 status bar: 640 - 300 - 24 - 72
+      expect(sheetMaxHeight(640, keyboard: 300, top: 24), 244);
+      expect(sheetMaxHeight(640, keyboard: 0), 568);
+      // A tiny space still leaves a little to scroll
+      expect(sheetMaxHeight(400, keyboard: 350), 120);
+    });
+
+    testWidgets('the box gets the keyboard only after the slide', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showTextSheet(
+                  context,
+                  icon: Icons.sports_rounded,
+                  title: "Can't make it?",
+                  label: 'Why? *',
+                  action: 'Tell the FA',
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      bool focused() => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode
+          .hasFocus;
+      expect(focused(), isFalse); // still sliding up
+      await tester.pumpAndSettle();
+      expect(focused(), isTrue);
+    });
+
+    testWidgets('a long sheet over the keyboard stays below the top', (
+      tester,
+    ) async {
+      await pumpButton(tester, (context) async {
+        await showTextSheet(
+          context,
+          icon: Icons.sports_rounded,
+          title: "Can't make it?",
+          message: List.filled(40, 'A long explanation line.').join(' '),
+          label: 'Why? *',
+          action: 'Tell the FA',
+        );
+      });
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // The sheet's top stays in sight (the words scroll inside it, so
+      // the box you type in shows)
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      expect(sheet.top, greaterThan(0));
+      expect(
+        tester.getRect(find.byType(TextField)).bottom,
+        lessThan(640 - 300),
+      );
+      expect(sheet.bottom, lessThanOrEqualTo(640));
+      expect(
+        tester.getRect(find.byType(SingleChildScrollView).last).bottom,
+        lessThanOrEqualTo(640 - 300),
+      );
+    });
+  });
+
   group('Log out sheet', () {
     for (final dark in [false, true]) {
       testWidgets(

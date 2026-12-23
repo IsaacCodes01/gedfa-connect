@@ -10,6 +10,7 @@ import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_correction_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team_correction.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
 
 // FA corrections (2.11a, mockups A1, A2b, A4).
 
@@ -63,10 +64,9 @@ class _ReasonSheetState extends State<_ReasonSheet> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -76,8 +76,9 @@ class _ReasonSheetState extends State<_ReasonSheet> {
             children: [
               Text(
                 'Save this correction?',
-                style:
-                    textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 10),
               for (final line in widget.lines) _LogLine(line),
@@ -259,18 +260,17 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final checked = _checked;
     final check = checked == null
         ? null
         : ref
-            .watch(nameCheckProvider((teamId: widget.teamId, name: checked)))
-            .value;
+              .watch(nameCheckProvider((teamId: widget.teamId, name: checked)))
+              .value;
     // Save only once the app has checked THIS name and no club holds it
     final canSave = _changed && checked == _typed && check?.taken == false;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -280,15 +280,17 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
             children: [
               Text(
                 'Correct the club name',
-                style:
-                    textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 'For spelling mistakes. A new name is the team\'s to ask for '
                 '(Team profile › Ask to change).',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -343,18 +345,18 @@ class _NameCheckBox extends StatelessWidget {
             'Another club holds this name. It can\'t be used.',
           )
         : similarTo != null
-            ? (
-                isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
-                isDark ? AppColors.darkPendingText : AppColors.pendingText,
-                'Very close to $similarTo. Check it is not the same club. '
-                    "Every player's team name follows.",
-              )
-            : (
-                isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
-                isDark ? AppColors.darkApprovedText : AppColors.approvedText,
-                "✓ Free. Every player's team name follows; player IDs "
-                    "don't change.",
-              );
+        ? (
+            isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
+            isDark ? AppColors.darkPendingText : AppColors.pendingText,
+            'Very close to $similarTo. Check it is not the same club. '
+                "Every player's team name follows.",
+          )
+        : (
+            isDark ? AppColors.darkApprovedBg : AppColors.approvedBg,
+            isDark ? AppColors.darkApprovedText : AppColors.approvedText,
+            "✓ Free. Every player's team name follows; player IDs "
+                "don't change.",
+          );
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -379,20 +381,22 @@ class WasLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        );
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     final value = this.value;
 
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Text.rich(
-        TextSpan(children: [
-          const TextSpan(text: 'Was: '),
-          TextSpan(
-            text: value == null || value.isEmpty ? 'nothing' : value,
-            style: const TextStyle(decoration: TextDecoration.lineThrough),
-          ),
-        ]),
+        TextSpan(
+          children: [
+            const TextSpan(text: 'Was: '),
+            TextSpan(
+              text: value == null || value.isEmpty ? 'nothing' : value,
+              style: const TextStyle(decoration: TextDecoration.lineThrough),
+            ),
+          ],
+        ),
         style: style,
       ),
     );
@@ -491,8 +495,9 @@ class _LogEntry extends StatelessWidget {
               ?correction.byName,
               if (when != null) formatDayMonth(when),
             ].join(' · '),
-            style:
-                textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -514,13 +519,15 @@ class _LogLine extends StatelessWidget {
       child: Text.rich(
         colon < 0
             ? TextSpan(text: line)
-            : TextSpan(children: [
-                TextSpan(
-                  text: line.substring(0, colon),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                TextSpan(text: line.substring(colon)),
-              ]),
+            : TextSpan(
+                children: [
+                  TextSpan(
+                    text: line.substring(0, colon),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: line.substring(colon)),
+                ],
+              ),
         style: Theme.of(context).textTheme.bodyMedium,
       ),
     );

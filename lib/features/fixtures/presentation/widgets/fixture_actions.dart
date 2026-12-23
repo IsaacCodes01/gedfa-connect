@@ -21,12 +21,19 @@ Future<void> showFixtureActions(
 ) {
   final scheme = Theme.of(context).colorScheme;
 
-  Widget item(IconData icon, String title, String detail, VoidCallback onTap,
-      {Color? color}) {
+  Widget item(
+    IconData icon,
+    String title,
+    String detail,
+    VoidCallback onTap, {
+    Color? color,
+  }) {
     return ListTile(
       leading: Icon(icon, color: color),
-      title: Text(title,
-          style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+      title: Text(
+        title,
+        style: TextStyle(fontWeight: FontWeight.w600, color: color),
+      ),
       subtitle: Text(detail),
       onTap: onTap,
     );
@@ -45,8 +52,10 @@ Future<void> showFixtureActions(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
                 '${f.home.name} v ${f.away.name}',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             if (f.isCancelled)
@@ -59,34 +68,55 @@ Future<void> showFixtureActions(
                 ),
               ),
             if (!f.isCancelled && f.kickoffAt != null)
-              item(Icons.edit_calendar_outlined, 'Change the match',
-                  'Teams, date, time, venue, matchday', () {
+              item(
+                Icons.edit_calendar_outlined,
+                'Change the match',
+                'Teams, date, time, venue, matchday',
+                () {
+                  Navigator.pop(sheet);
+                  context.push(Routes.adminEditFixture(f.id));
+                },
+              ),
+            item(
+              Icons.checkroom_outlined,
+              'Kits for this match',
+              'What each team and goalkeeper wears',
+              () {
                 Navigator.pop(sheet);
-                context.push(Routes.adminEditFixture(f.id));
-              }),
-            item(Icons.checkroom_outlined, 'Kits for this match',
-                'What each team and goalkeeper wears', () {
-              Navigator.pop(sheet);
-              context.push(Routes.adminFixtureKits(f.id));
-            }),
+                context.push(Routes.adminFixtureKits(f.id));
+              },
+            ),
             if (f.isScheduled)
-              item(Icons.pause_circle_outline, 'Postpone',
-                  'With a reason; the new date now or later', () {
-                Navigator.pop(sheet);
-                showPostponeSheet(context, ref, f);
-              }),
+              item(
+                Icons.pause_circle_outline,
+                'Postpone',
+                'With a reason; the new date now or later',
+                () {
+                  Navigator.pop(sheet);
+                  showPostponeSheet(context, ref, f);
+                },
+              ),
             if (f.isPostponed)
-              item(Icons.event_available_outlined, 'Set the new date',
-                  'Both teams are told', () {
-                Navigator.pop(sheet);
-                showPostponeSheet(context, ref, f, newDateOnly: true);
-              }),
+              item(
+                Icons.event_available_outlined,
+                'Set the new date',
+                'Both teams are told',
+                () {
+                  Navigator.pop(sheet);
+                  showPostponeSheet(context, ref, f, newDateOnly: true);
+                },
+              ),
             if (!f.isCancelled)
-              item(Icons.cancel_outlined, 'Cancel the match', 'With a reason',
-                  () {
-                Navigator.pop(sheet);
-                _cancel(context, ref, f);
-              }, color: scheme.error),
+              item(
+                Icons.cancel_outlined,
+                'Cancel the match',
+                'With a reason',
+                () {
+                  Navigator.pop(sheet);
+                  _cancel(context, ref, f);
+                },
+                color: scheme.error,
+              ),
             const SizedBox(height: 8),
           ],
         ),
@@ -217,13 +247,8 @@ class _PostponeSheetState extends ConsumerState<_PostponeSheet> {
     final kickoff = _kickoff;
     final due = kickoff?.subtract(Fixture.sheetLead);
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -264,9 +289,11 @@ class _PostponeSheetState extends ConsumerState<_PostponeSheet> {
                     child: OutlinedButton.icon(
                       onPressed: _pickDate,
                       icon: const Icon(Icons.calendar_today_outlined),
-                      label: OneLine(Text(_date == null
-                          ? 'New date'
-                          : formatShortDate(_date!))),
+                      label: OneLine(
+                        Text(
+                          _date == null ? 'New date' : formatShortDate(_date!),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -284,8 +311,10 @@ class _PostponeSheetState extends ConsumerState<_PostponeSheet> {
                 Text(
                   'Team sheets move with it: now due '
                   '${formatShortDate(due)}, ${formatTime(due)}.',
-                  style:
-                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ] else
@@ -297,9 +326,11 @@ class _PostponeSheetState extends ConsumerState<_PostponeSheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(widget.newDateOnly
-                  ? 'Save and tell both teams'
-                  : 'Postpone and tell both teams'),
+              child: Text(
+                widget.newDateOnly
+                    ? 'Save and tell both teams'
+                    : 'Postpone and tell both teams',
+              ),
             ),
           ],
         ),

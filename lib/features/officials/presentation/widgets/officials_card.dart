@@ -389,10 +389,9 @@ class _PickerState extends ConsumerState<_Picker> {
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final picked = _picked ?? current;
     final pickedName = people.where((m) => m.uid == picked).firstOrNull?.name;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboard),
+    return SheetKeyboardSpace(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * .8,
