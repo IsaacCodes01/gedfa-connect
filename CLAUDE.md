@@ -29,9 +29,15 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
    | `firestore.rules` / `storage.rules`, and before any deploy | Also `cd test/rules && npm test` → **all** rules tests pass (486 after MD-fix); otherwise skip it (slow) and say so (Isaac, 18 Dec 2026) |
 
    When unsure whether a change can reach other screens, run the full set.
+
+   **The full suite runs on GitHub after every push** (Isaac, 23 Dec 2026): `.github/workflows/checks.yml` runs
+   `flutter analyze`, `flutter test` and the rules tests in the emulator (`firebase emulators:exec --only firestore
+   --project demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 21, no secrets). So locally run
+   only the checks for what changed (the table above); after pushing, **check the ✅ on GitHub (Actions tab, or the tick
+   beside the commit) before any deploy**. A ❌ is fixed first.
 6. **Commit after each step** with a clear message, e.g.
    `feat(teams): change requests for name, short name, logo and competitions; 250 rules tests; docs v2.12`
-7. **Deploy rules only after the tests pass**, and only to the dev project:
+7. **Deploy rules only after the tests pass** (locally, and the ✅ on GitHub), and only to the dev project:
    `firebase deploy --only firestore:rules` (and `storage` when `storage.rules` changed).
    Ask Isaac first. Never deploy to production without him saying so.
 8. Update `docs/ROADMAP.md` (tick the step, add a log line) and `docs/DATA_MODEL.md`
