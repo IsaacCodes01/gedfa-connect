@@ -112,13 +112,21 @@ class NextMatchHero extends StatelessWidget {
         ? (
             saved ? 'Locked' : 'Closed',
             saved ? 'view sheet ›' : 'no sheet',
-            _Tone.glass,
+            HeroGlassTone.glass,
           )
         : today
-        ? (formatTime(due), 'sheet locks ›', saved ? _Tone.green : _Tone.gold)
+        ? (
+            formatTime(due),
+            'sheet locks ›',
+            saved ? HeroGlassTone.green : HeroGlassTone.gold,
+          )
         : saved
-        ? ('Saved', 'team sheet ›', _Tone.green)
-        : (formatShortDate(due).substring(0, 3), 'sheet due ›', _Tone.gold);
+        ? ('Saved', 'team sheet ›', HeroGlassTone.green)
+        : (
+            formatShortDate(due).substring(0, 3),
+            'sheet due ›',
+            HeroGlassTone.gold,
+          );
 
     final card = Container(
       clipBehavior: Clip.antiAlias,
@@ -236,14 +244,14 @@ class NextMatchHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: _Glass(
+                        child: HeroGlass(
                           top: KitMini(kit: kit.kit),
                           word: kit.slot.label.toLowerCase(),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _Glass(
+                        child: HeroGlass(
                           key: const ValueKey('heroSheet'),
                           top: Text(sheetTop),
                           word: sheetWord,
@@ -254,7 +262,7 @@ class NextMatchHero extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: today
-                            ? _Glass(
+                            ? HeroGlass(
                                 top: Text(
                                   '${officials?.count ?? 0} of '
                                   '${OfficialPlace.values.length}',
@@ -262,7 +270,7 @@ class NextMatchHero extends StatelessWidget {
                                 word: 'officials ›',
                                 onTap: onOfficials,
                               )
-                            : _Glass(top: Text(f.venue), word: 'ground'),
+                            : HeroGlass(top: Text(f.venue), word: 'ground'),
                       ),
                     ],
                   ),
@@ -285,39 +293,43 @@ class NextMatchHero extends StatelessWidget {
   }
 }
 
-enum _Tone { glass, gold, green }
+enum HeroGlassTone { glass, gold, green }
 
 /// One glass box on the next-match card: something on top, a small word
-/// under it.
-class _Glass extends StatelessWidget {
-  const _Glass({
+/// under it (S11d: the referee's next-match card too).
+class HeroGlass extends StatelessWidget {
+  const HeroGlass({
     super.key,
     required this.top,
     required this.word,
-    this.tone = _Tone.glass,
+    this.tone = HeroGlassTone.glass,
     this.onTap,
   });
 
   final Widget top;
   final String word;
-  final _Tone tone;
+  final HeroGlassTone tone;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final (background, ink, wordInk) = switch (tone) {
-      _Tone.gold => (
+      HeroGlassTone.gold => (
         dark ? AppColors.darkGoldGlass : AppColors.goldBg,
         dark ? AppColors.darkGoldGlassInk : AppColors.pendingText,
         dark ? AppColors.darkGoldGlassInk : AppColors.pendingText,
       ),
-      _Tone.green => (
+      HeroGlassTone.green => (
         AppColors.glassGreen,
         AppColors.glassGreenInk,
         AppColors.glassGreenInk,
       ),
-      _Tone.glass => (AppColors.glassWhite, Colors.white, Colors.white70),
+      HeroGlassTone.glass => (
+        AppColors.glassWhite,
+        Colors.white,
+        Colors.white70,
+      ),
     };
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),

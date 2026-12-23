@@ -4,7 +4,6 @@ import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
-import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/renamed_pill.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -12,7 +11,9 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.
 
 /// One match as its own card (MT-d, mockup MT4): both crests big with the
 /// names under them, the kick-off in the middle with the day under it, and
-/// at the bottom the ground and how the officials stand. A postponed match
+/// at the bottom the ground. S11d (Isaac, 23 Dec 2026): the main referee's
+/// name on a line under the teams ([RefereeLine]), instead of the officials
+/// pill ("Officials set", "2 of 5 officials"). A postponed match
 /// has a red edge, a red TBC and its reason; a cancelled one is faded.
 /// Juvenile lists add the match length and who may play up.
 class MatchCard extends StatefulWidget {
@@ -26,6 +27,7 @@ class MatchCard extends StatefulWidget {
     this.onTap,
     this.tag,
     this.status,
+    this.refereeLine,
   });
 
   final Fixture fixture;
@@ -33,8 +35,13 @@ class MatchCard extends StatefulWidget {
   /// Before the ground (MT-j, the team's cards: HOME or AWAY).
   final Widget? tag;
 
-  /// In place of the officials pill (MT-j: the team sheet).
+  /// On the right of the ground (MT-j: the team sheet; S11d: "You:
+  /// Referee").
   final Widget? status;
+
+  /// S11d: the line under the teams. Without it, a card given [officials]
+  /// (the FA's) draws the referee's name, or "No referee yet".
+  final Widget? refereeLine;
 
   /// The match's appointments (null = none yet).
   final MatchOfficials? officials;
@@ -105,25 +112,16 @@ class _MatchCardState extends State<MatchCard> {
       );
     }
 
-    final state = officialsStateOf(widget.officials);
-    final officialsPill = switch (state) {
-      OfficialsState.set => const TonePill(
-        'Officials set',
-        PillTone.green,
-        icon: Icons.sports_rounded,
-      ),
-      OfficialsState.part => TonePill(
-        '${widget.officials!.count} of ${OfficialPlace.values.length} '
-        'officials',
-        PillTone.gold,
-        icon: Icons.sports_outlined,
-      ),
-      OfficialsState.noReferee => const TonePill(
-        'No referee yet',
-        PillTone.gold,
-        icon: Icons.sports_outlined,
-      ),
-    };
+    // S11d: the main referee's name (the FA's cards work it out here)
+    final referee = widget.officials?[OfficialPlace.referee];
+    final refereeLine = off
+        ? null
+        : widget.refereeLine ??
+              (!widget.showOfficials
+                  ? null
+                  : referee == null
+                  ? const RefereeLine.none()
+                  : RefereeLine(referee.name));
 
     final card = EdgeCard(
       edge: f.isPostponed ? CardEdge.bad : null,
@@ -179,6 +177,7 @@ class _MatchCardState extends State<MatchCard> {
               ),
             ],
           ),
+          if (refereeLine != null) ...[const SizedBox(height: 8), refereeLine],
           if (off && why.isNotEmpty) ...[
             const SizedBox(height: 6),
             Row(
@@ -225,11 +224,7 @@ class _MatchCardState extends State<MatchCard> {
                     ? const TonePill('Postponed', PillTone.red)
                     : f.isCancelled
                     ? const TonePill('Cancelled', PillTone.red)
-                    : widget.status != null
-                    ? widget.status!
-                    : widget.showOfficials
-                    ? officialsPill
-                    : const SizedBox.shrink(),
+                    : widget.status ?? const SizedBox.shrink(),
               ),
             ],
           ),
@@ -270,6 +265,78 @@ class _MatchCardState extends State<MatchCard> {
     );
   }
 }
+
+/// S11d (Isaac, 23 Dec 2026): the main referee on a match card, under the
+/// teams: a violet whistle, "Referee Kwame Addo". Gold "No referee yet"
+/// while nobody is appointed; grey "Referee named the day before" for a
+/// club, which sees the officials only from 24 hours before kick-off.
+class RefereeLine extends StatelessWidget {
+  const RefereeLine(String this.name, {super.key}) : _kind = _RefKind.named;
+
+  const RefereeLine.none({super.key}) : name = null, _kind = _RefKind.none;
+
+  const RefereeLine.later({super.key}) : name = null, _kind = _RefKind.later;
+
+  final String? name;
+  final _RefKind _kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = scheme.onSurfaceVariant;
+    final gold = dark ? AppColors.darkPendingText : AppColors.pendingText;
+    final violet = dark ? AppColors.darkVioletInk : AppColors.violetInk;
+    final (icon, iconColour, words) = switch (_kind) {
+      _RefKind.named => (Icons.sports_rounded, violet, null),
+      _RefKind.none => (Icons.sports_outlined, gold, 'No referee yet'),
+      _RefKind.later => (
+        Icons.sports_outlined,
+        muted,
+        'Referee named the day before',
+      ),
+    };
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 15, color: iconColour),
+        const SizedBox(width: 5),
+        Flexible(
+          child: words != null
+              ? Text(
+                  words,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _kind == _RefKind.none ? gold : muted,
+                    fontWeight: _kind == _RefKind.none ? FontWeight.w600 : null,
+                  ),
+                )
+              : Text.rich(
+                  TextSpan(
+                    text: 'Referee ',
+                    children: [
+                      TextSpan(
+                        text: name,
+                        style: TextStyle(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: muted),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _RefKind { named, none, later }
 
 class _TimeBox extends StatelessWidget {
   const _TimeBox({required this.colour, required this.child});
@@ -358,6 +425,8 @@ class MatchdayHeading extends StatelessWidget {
     required this.title,
     this.dates,
     this.count,
+    this.chip,
+    this.trailing,
     this.toSet = 0,
     this.onOfficials,
   });
@@ -368,9 +437,22 @@ class MatchdayHeading extends StatelessWidget {
   /// A small grey number after the title ("Postponed 1").
   final int? count;
 
+  /// Words in the same small pill after the title (S11d: "Division ·
+  /// Matchday 4").
+  final String? chip;
+
+  /// On the right (S11d: the grey "Played" tag).
+  final Widget? trailing;
+
   /// Matches of the round whose officials aren't all set.
   final int toSet;
   final VoidCallback? onOfficials;
+
+  Widget _title() => Text(
+    title,
+    maxLines: chip == null ? null : 1,
+    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -394,33 +476,31 @@ class MatchdayHeading extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    if (count != null) ...[
+                    // With a chip the title keeps its size and the chip
+                    // shortens (S11d: "Wed 16 Dec" beside a long chip)
+                    if (chip == null) Flexible(child: _title()) else _title(),
+                    if ((count?.toString() ?? chip) case final words?) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: dashboardBorder(context)),
-                        ),
-                        child: Text(
-                          '$count',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurfaceVariant,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surface,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: dashboardBorder(context)),
+                          ),
+                          child: Text(
+                            words,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -439,6 +519,10 @@ class MatchdayHeading extends StatelessWidget {
               ],
             ),
           ),
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: 8),
+            trailing,
+          ],
           if (onOfficials != null)
             Flexible(
               child: Material(

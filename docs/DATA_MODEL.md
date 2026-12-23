@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.85, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.86, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1043,6 +1043,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 23 Dec 2026 | v2.86 (S11d): referee Matches dashboard; the main referee's name on match cards (clubs from 24 h before, as `fixtureOfficials` already allows); no data or rules change. |
 | 23 Dec 2026 | v2.85 (S11c): referee colours drawn as referee kits; no data or rules change. |
 | 23 Dec 2026 | v2.84 (S11b): Try again really reconnects; no data or rules change. |
 | 23 Dec 2026 | v2.83 (S11a): one welcome per app open; no data or rules change. |

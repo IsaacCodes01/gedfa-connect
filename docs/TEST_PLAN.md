@@ -387,6 +387,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11d Referee Matches dashboard**
+- [ ] Referee › Matches: the deep blue card with your next match (crests, time, date, the ground in the middle), boxes: your place (tap: Match details), this week, done this season (tap: Played)
+- [ ] On match day the card is teal with "Match day today" and the time to kick-off
+- [ ] Coming up ▾: Coming up / Played / All my matches with counts; Played cards are dimmed with a grey "Played" by the date
+- [ ] Filter ▾ ("Any match"): Competition (Both / Division / Juvenile) only for a referee with both; My place only lists the places you were given; choosing one turns the pill navy with its name; "Any place" / "Both" clears it
+- [ ] 📅: the month with a violet R / A1 / A2 / 4th / C on your match days (grey when played); tap a day: the match; ☰ goes back
+- [ ] 🔍: type a team or a ground: the matches float under the box; tap one: Match details
+- [ ] On a match where you are not the referee: "Referee <name>" under the teams
+- [ ] FA › Fixtures: each card shows "Referee <name>" under the teams (gold "No referee yet" when none); no "Officials set" / "2 of 5 officials"
+- [ ] Team › Fixtures: a match more than 24 h away says "Referee named the day before"; within 24 h the referee's name shows
+- [ ] Light and dark, a small phone (360) and a laptop
+
 **S11c Referee colours as kits**
 - [ ] FA or an official: Match details › Officials: under the card "Referee colour for this match:", then small kits (shirt in the colour, black shorts) with the name under each and "or" between them
 - [ ] Referee Home, Your next match: "Kits:" shows the two teams' kits as small kits (a club with photo kits: a small photo of its shirt); "You wear:" shows two referee kits beside "black or" "yellow" (or the colours that fit)

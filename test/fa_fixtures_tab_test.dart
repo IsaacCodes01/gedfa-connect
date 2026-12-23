@@ -264,8 +264,11 @@ void main() {
     await _pump(tester);
     // Coming up: a, b (today) and d
     expect(find.byType(MatchCard), findsNWidgets(3));
-    expect(find.text('Officials set'), findsWidgets);
-    expect(find.text('2 of 5 officials'), findsOneWidget);
+    // S11d: the main referee's name instead of "Officials set" / "2 of 5"
+    expect(find.text('Officials set'), findsNothing);
+    expect(find.text('2 of 5 officials'), findsNothing);
+    expect(find.text('Referee R', findRichText: true), findsNWidgets(2));
+    expect(find.byType(RefereeLine), findsNWidgets(3));
     expect(find.text('No referee yet'), findsWidgets);
     // The heading: matchday 4 has one match still to set (b)
     expect(find.text('Officials · 1 to set'), findsWidgets);

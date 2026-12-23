@@ -442,6 +442,8 @@ void main() {
         expect(find.textContaining('Next match ·'), findsOneWidget);
         expect(find.byKey(const ValueKey('heroSheet')), findsOneWidget);
         expect(find.text('HOME'), findsWidgets);
+        // S11d: a club learns the referee 24 h before (m2 is in 9 days)
+        expect(find.text('Referee named the day before'), findsWidgets);
         // MT-g: Results, with the last results as circles (m3 is played)
         await tester.tap(find.byKey(const ValueKey('listPill')));
         await tester.pumpAndSettle();

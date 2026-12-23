@@ -18,6 +18,7 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/widgets/referee_kits.dart';
+import 'package:gedfa_connect/features/officials/presentation/widgets/referee_matches_widgets.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -279,14 +280,109 @@ void main() {
         expect(find.text('black or'), findsOneWidget);
       });
 
-      testWidgets('RD2 Matches, $width wide, ${b.name}', (tester) async {
-        await pump(tester, const RefereeMatchesScreen(), Size(width, 1200), b);
-        expect(find.text('Coming up'), findsOneWidget);
-        expect(find.text('Played'), findsOneWidget);
+      testWidgets('RD2 Matches (S11d), $width wide, ${b.name}', (tester) async {
+        await pump(tester, const RefereeMatchesScreen(), Size(width, 1600), b);
+        // The summary card: my next match (m1), my place, the counts
+        expect(find.textContaining('Your next match'), findsOneWidget);
+        expect(find.text('your place ›'), findsOneWidget);
+        expect(find.text('done this season ›'), findsOneWidget);
+        // The dropdowns, then the match after it (m2, Assistant 1)
+        expect(find.byKey(const ValueKey('refListPill')), findsOneWidget);
+        expect(find.text('Any match'), findsOneWidget);
+        expect(find.text('You: Assistant 1'), findsOneWidget);
+        expect(find.text('You: 4th official'), findsNothing);
+        // "done this season ›" opens Played: dimmed, with its tag
+        await tester.tap(find.byKey(const ValueKey('heroDone')));
+        await tester.pumpAndSettle();
         expect(find.text('You: 4th official'), findsOneWidget);
+        expect(find.text('Played'), findsWidgets);
+        expect(tester.takeException(), isNull);
       });
     }
   }
+
+  group('S11d Matches dashboard', () {
+    testWidgets('the filter: my place', (tester) async {
+      await pump(
+        tester,
+        const RefereeMatchesScreen(),
+        const Size(360, 1600),
+        Brightness.light,
+      );
+      await tester.tap(find.byKey(const ValueKey('refListPill')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('refList-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('You: 4th official'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('refFilterPill')));
+      await tester.pumpAndSettle();
+      // Only Division matches: no Competition part; only my places
+      expect(find.text('COMPETITION'), findsNothing);
+      expect(find.byKey(const ValueKey('refPlace-commissioner')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('refPlace-assistant')));
+      await tester.pumpAndSettle();
+      expect(find.text('Assistant'), findsOneWidget); // the pill's name
+      expect(find.text('You: Assistant 1'), findsOneWidget);
+      expect(find.text('You: Referee'), findsNothing);
+      expect(find.text('You: 4th official'), findsNothing);
+    });
+
+    testWidgets('the search: a team or a ground', (tester) async {
+      await pump(
+        tester,
+        const RefereeMatchesScreen(),
+        const Size(360, 1600),
+        Brightness.light,
+      );
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'NYA');
+      await tester.pumpAndSettle();
+      // The summary card steps aside; only m2 is found
+      expect(find.textContaining('Your next match'), findsNothing);
+      expect(find.text('You: Assistant 1'), findsOneWidget);
+      expect(find.text('You: Referee'), findsNothing);
+    });
+
+    testWidgets('the calendar marks my place', (tester) async {
+      await pump(
+        tester,
+        const RefereeMatchesScreen(),
+        const Size(360, 1600),
+        Brightness.dark,
+      );
+      await tester.tap(find.byTooltip('Calendar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceMark), findsWidgets);
+      expect(find.byType(PlaceMarkLegend), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("the main referee's name when it isn't me", (tester) async {
+      await pump(
+        tester,
+        const RefereeMatchesScreen(),
+        const Size(360, 1600),
+        Brightness.light,
+        officials: {
+          ...mine,
+          'm2': const MatchOfficials(
+            fixtureId: 'm2',
+            places: {
+              OfficialPlace.referee: AppointedOfficial(
+                uid: 'r9',
+                name: 'Yaw Darko',
+              ),
+              OfficialPlace.assistant1: me,
+            },
+          ),
+        },
+      );
+      expect(find.text('Referee Yaw Darko', findRichText: true), findsOne);
+      // Never my own name on my own match
+      expect(find.text('Referee Kwame Addo', findRichText: true), findsNothing);
+    });
+  });
 
   testWidgets("RD3: a match for its official, Can't make it", (tester) async {
     await pump(

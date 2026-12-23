@@ -21,6 +21,10 @@ Color matchKindColour(MatchKind kind) => switch (kind) {
 /// trophy for a Gala) with a blue (League), gold (Cup) or purple (Gala)
 /// line, today is circled. A day with one match opens it; a day with
 /// several shows them under the calendar.
+///
+/// S11d: the referee's calendar draws [mark] on a match day instead of the
+/// opponent's crest and line, its own [legend], and its own [dayList] for
+/// a day with several matches.
 class MatchCalendarCard extends StatefulWidget {
   const MatchCalendarCard({
     super.key,
@@ -30,6 +34,10 @@ class MatchCalendarCard extends StatefulWidget {
     required this.startMonth,
     required this.onOpen,
     this.now,
+    this.mark,
+    this.legend,
+    this.dayList,
+    this.describe,
   });
 
   /// The matches the switch shows.
@@ -41,6 +49,19 @@ class MatchCalendarCard extends StatefulWidget {
 
   /// For tests; default: now.
   final DateTime? now;
+
+  /// What a match day shows (S11d: "R", "A1"…); default: the opponent's
+  /// crest over the competition's line.
+  final Widget Function(Fixture first)? mark;
+
+  /// Under the days; default: League, Cup, Gala.
+  final Widget? legend;
+
+  /// The matches of a day with several; default: the team's list.
+  final Widget Function(List<Fixture> matches)? dayList;
+
+  /// A match in words, for screen readers; default: the opponent.
+  final String Function(Fixture f)? describe;
 
   @override
   State<MatchCalendarCard> createState() => _MatchCalendarCardState();
@@ -109,8 +130,11 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
         ),
       );
 
+      final mark = widget.mark;
       final crest = first == null
           ? null
+          : mark != null
+          ? mark(first)
           : kind == MatchKind.gala
           ? Container(
               width: 22,
@@ -153,7 +177,7 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
                   ),
               ],
             ),
-          if (kind != null) ...[
+          if (kind != null && mark == null) ...[
             const SizedBox(height: 2),
             Container(
               width: 18,
@@ -177,7 +201,7 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
         button: true,
         label:
             '$d ${monthTitle(_month)}: '
-            '${[for (final f in matches) '${f.opponentOf(widget.teamId).name}, ${MatchKind.of(f, widget.cups).label}'].join('; ')}',
+            '${[for (final f in matches) widget.describe?.call(f) ?? '${f.opponentOf(widget.teamId).name}, ${MatchKind.of(f, widget.cups).label}'].join('; ')}',
         excludeSemantics: true,
         child: Material(
           color: d == _selected ? scheme.primaryContainer : Colors.transparent,
@@ -277,34 +301,38 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
                   const SizedBox(height: 6),
                   Divider(height: 1, color: dashboardBorder(context)),
                   const SizedBox(height: 8),
-                  ExcludeSemantics(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 14,
-                      runSpacing: 4,
-                      children: [
-                        for (final k in MatchKind.values)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 12,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: matchKindColour(k),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
+                  widget.legend ??
+                      ExcludeSemantics(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 14,
+                          runSpacing: 4,
+                          children: [
+                            for (final k in MatchKind.values)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 12,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      color: matchKindColour(k),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    k.label,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                k.label,
-                                style: TextStyle(fontSize: 11, color: muted),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
+                          ],
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -315,11 +343,12 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
             title: formatShortDate(picked.first.kickoffAt!),
             trailing: '${picked.length} matches',
           ),
-          ComingUpCard(
-            fixtures: picked,
-            teamId: widget.teamId,
-            onTap: widget.onOpen,
-          ),
+          widget.dayList?.call(picked) ??
+              ComingUpCard(
+                fixtures: picked,
+                teamId: widget.teamId,
+                onTap: widget.onOpen,
+              ),
         ],
       ],
     );

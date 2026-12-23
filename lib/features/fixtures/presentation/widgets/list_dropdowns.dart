@@ -37,14 +37,14 @@ class FixtureListDropdowns extends StatelessWidget {
     final round = this.round;
 
     final listMenu = MenuAnchor(
-      style: _menuStyle(context),
+      style: dropdownMenuStyle(context),
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
         for (final l in FixtureList.values)
-          _MenuLine(
+          DropdownMenuLine(
             key: ValueKey('list-${l.name}'),
             on: l == list,
-            leading: _Square(
+            leading: MenuSquare(
               colour: switch (l) {
                 FixtureList.coming => AppColors.deepBlue,
                 FixtureList.results => AppColors.greenInk,
@@ -66,7 +66,7 @@ class FixtureListDropdowns extends StatelessWidget {
             onPressed: () => onList(l),
           ),
       ],
-      builder: (context, menu, _) => _Pill(
+      builder: (context, menu, _) => DropdownPill(
         key: const ValueKey('listPill'),
         open: menu.isOpen,
         onTap: () => menu.isOpen ? menu.close() : menu.open(),
@@ -118,14 +118,14 @@ class FixtureListDropdowns extends StatelessWidget {
             dark ? AppColors.darkCardBorder : AppColors.cardBorder,
           );
     final matchdayMenu = MenuAnchor(
-      style: _menuStyle(context, maxHeight: 330),
+      style: dropdownMenuStyle(context, maxHeight: 330),
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
-        _MenuLine(
+        DropdownMenuLine(
           key: const ValueKey('matchday-all'),
           on: !set,
-          leading: _Square(
-            colour: _squareGrey(dark),
+          leading: MenuSquare(
+            colour: menuSquareGrey(dark),
             child: Icon(
               Icons.select_all_rounded,
               size: 18,
@@ -137,15 +137,15 @@ class FixtureListDropdowns extends StatelessWidget {
           onPressed: () => onRound(null),
         ),
         for (final m in matchdays)
-          _MenuLine(
+          DropdownMenuLine(
             key: ValueKey('matchday-${m.round}'),
             on: m.round == round,
-            leading: _Square(
+            leading: MenuSquare(
               colour: switch (m.state) {
                 MatchdayState.played =>
                   dark ? AppColors.darkApprovedBg : AppColors.approvedBg,
                 MatchdayState.next => AppColors.deepBlue,
-                MatchdayState.later => _squareGrey(dark),
+                MatchdayState.later => menuSquareGrey(dark),
               },
               child: Text(
                 '${m.round}',
@@ -170,7 +170,7 @@ class FixtureListDropdowns extends StatelessWidget {
             onPressed: () => onRound(m.round),
           ),
       ],
-      builder: (context, menu, _) => _Pill(
+      builder: (context, menu, _) => DropdownPill(
         key: const ValueKey('matchdayPill'),
         open: menu.isOpen,
         onTap: () => menu.isOpen ? menu.close() : menu.open(),
@@ -226,37 +226,39 @@ class FixtureListDropdowns extends StatelessWidget {
       ],
     );
   }
+}
 
-  static MenuStyle _menuStyle(BuildContext context, {double? maxHeight}) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return MenuStyle(
-      backgroundColor: WidgetStatePropertyAll(
-        Theme.of(context).colorScheme.surface,
-      ),
-      elevation: const WidgetStatePropertyAll(10),
-      shadowColor: const WidgetStatePropertyAll(AppColors.deepShadow),
-      padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
-      maximumSize: WidgetStatePropertyAll(
-        Size(260, maxHeight ?? double.infinity),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
-          ),
+/// The look of every Fixtures dropdown menu (MT-f; S11d's too).
+MenuStyle dropdownMenuStyle(BuildContext context, {double? maxHeight}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(
+      Theme.of(context).colorScheme.surface,
+    ),
+    elevation: const WidgetStatePropertyAll(10),
+    shadowColor: const WidgetStatePropertyAll(AppColors.deepShadow),
+    padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+    maximumSize: WidgetStatePropertyAll(
+      Size(260, maxHeight ?? double.infinity),
+    ),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: dark ? AppColors.darkCardBorder : AppColors.cardBorder,
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// The grey number square of a matchday still to come.
-Color _squareGrey(bool dark) => dark ? AppColors.darkTrack : AppColors.track;
+Color menuSquareGrey(bool dark) => dark ? AppColors.darkTrack : AppColors.track;
 
-/// A round pill with an arrow that turns when its menu is open.
-class _Pill extends StatelessWidget {
-  const _Pill({
+/// A round pill with an arrow that turns when its menu is open (MT-f;
+/// S11d's dropdowns too).
+class DropdownPill extends StatelessWidget {
+  const DropdownPill({
     super.key,
     required this.open,
     required this.onTap,
@@ -314,8 +316,8 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _Square extends StatelessWidget {
-  const _Square({required this.colour, required this.child});
+class MenuSquare extends StatelessWidget {
+  const MenuSquare({super.key, required this.colour, required this.child});
 
   final Color colour;
   final Widget child;
@@ -333,22 +335,23 @@ class _Square extends StatelessWidget {
   );
 }
 
-/// One line of a dropdown: a square, the name over a short line, a count.
-class _MenuLine extends StatelessWidget {
-  const _MenuLine({
+/// One line of a dropdown: a square, the name over a short line, a count
+/// (or a tick when it is the chosen line and has no count).
+class DropdownMenuLine extends StatelessWidget {
+  const DropdownMenuLine({
     super.key,
     required this.on,
-    required this.leading,
     required this.title,
-    required this.line,
     required this.onPressed,
+    this.leading,
+    this.line,
     this.count,
   });
 
   final bool on;
-  final Widget leading;
+  final Widget? leading;
   final String title;
-  final String line;
+  final String? line;
   final int? count;
   final VoidCallback onPressed;
 
@@ -369,11 +372,13 @@ class _MenuLine extends StatelessWidget {
       ),
       leadingIcon: leading,
       trailingIcon: count == null
-          ? null
+          ? (on
+                ? Icon(Icons.check_rounded, size: 18, color: scheme.primary)
+                : null)
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
               decoration: BoxDecoration(
-                color: _squareGrey(dark),
+                color: menuSquareGrey(dark),
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
@@ -398,10 +403,14 @@ class _MenuLine extends StatelessWidget {
                 color: on ? scheme.primary : scheme.onSurface,
               ),
             ),
-            Text(
-              line,
-              style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
-            ),
+            if (line case final line?)
+              Text(
+                line,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
           ],
         ),
       ),
@@ -411,6 +420,27 @@ class _MenuLine extends StatelessWidget {
 
 /// A list with nothing in it for this matchday (MT4b): the picture with a
 /// calendar note, or a tick when nothing is postponed.
+/// A small grey title between the lines of a dropdown ("MY PLACE", S11d).
+class DropdownGroupTitle extends StatelessWidget {
+  const DropdownGroupTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.6,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
 class ListEmptyArt extends StatelessWidget {
   const ListEmptyArt({
     super.key,

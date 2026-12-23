@@ -28,6 +28,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/next_match_hero.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
@@ -213,6 +214,23 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
             );
           }
 
+          /// S11d: the main referee's name, which a club may read from
+          /// 24 hours before kick-off (the rules too); "named the day
+          /// before" until then.
+          Widget? refereeLine(Fixture f) {
+            if (!f.isScheduled) return null;
+            if (!MatchOfficials.clubsMaySee(f, now)) {
+              return const RefereeLine.later();
+            }
+            final officials = ref.watch(matchOfficialsProvider(f.id));
+            // Not readable yet (a phone clock a little fast) or loading
+            if (!officials.hasValue) return const RefereeLine.later();
+            final referee = officials.requireValue[OfficialPlace.referee];
+            return referee == null
+                ? const RefereeLine.none()
+                : RefereeLine(referee.name);
+          }
+
           /// One match: the MT4 card with Home / Away and the team sheet.
           Widget card(Fixture f) {
             final home = f.isHome(teamId);
@@ -224,6 +242,7 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
               fixture: f,
               showOfficials: false,
               showJuvenileRules: true,
+              refereeLine: refereeLine(f),
               tag: TonePill(
                 home ? 'HOME' : 'AWAY',
                 home ? PillTone.blue : PillTone.grey,
