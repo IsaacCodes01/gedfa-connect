@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/kit_clash.dart';
+import 'package:gedfa_connect/features/teams/domain/kit.dart';
 
 /// The five places of a match's officials (3.5, mockup MO1). Must match
 /// the rules. Only the referee is required (Isaac, 11 Nov 2026).
@@ -165,7 +166,10 @@ class MatchOfficials {
     final former = data?['formerOfficialIds'];
     return MatchOfficials(
       fixtureId: id,
-      formerIds: {if (former is List) for (final id in former) id.toString()},
+      formerIds: {
+        if (former is List)
+          for (final id in former) id.toString(),
+      },
       cantMake: {
         if (cant is Map)
           for (final e in cant.entries)
@@ -236,6 +240,14 @@ List<(String, Color)> refereeColoursFor(Fixture f) {
       if (!shirts.any((s) => coloursClash(s, c.$2))) c,
   ];
 }
+
+/// S11c (Isaac, 23 Dec 2026): a referee colour drawn as a referee kit:
+/// the shirt in [shirt], black shorts (a black shirt too) and black socks.
+Kit refereeKit(Color shirt) =>
+    Kit(primary: shirt, shorts: refereeShorts, socks: refereeShorts);
+
+/// The referee's shorts: always black.
+const refereeShorts = Color(0xFF111111);
 
 /// "Royal Unique FC v Asebu Stars, Sat 14 Nov, 3:00 pm, Apam Park"
 String appointmentLine(Fixture f) {

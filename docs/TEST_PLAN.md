@@ -387,6 +387,12 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11c Referee colours as kits**
+- [ ] FA or an official: Match details › Officials: under the card "Referee colour for this match:", then small kits (shirt in the colour, black shorts) with the name under each and "or" between them
+- [ ] Referee Home, Your next match: "Kits:" shows the two teams' kits as small kits (a club with photo kits: a small photo of its shirt); "You wear:" shows two referee kits beside "black or" "yellow" (or the colours that fit)
+- [ ] Dark mode: the black kit still shows (thin outline)
+- [ ] A small phone (360 wide): the kits wrap neatly, nothing cut
+
 **S11b Try again really tries again**
 - [ ] Signed in, Wi-Fi off, log out and in (or a phone that never opened the app since 21 Dec): after 8 s the card "No internet connection"; Wi-Fi on: within a few seconds it goes on to Home by itself (no tap)
 - [ ] The same card, Wi-Fi on but no internet (router unplugged / phone hotspot with no data): "Connection dropped"; get internet back, press Try again: Home comes within a few seconds, without closing the app

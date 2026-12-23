@@ -106,6 +106,17 @@ void main() {
     expect(names, isNot(contains('green')));
   });
 
+  test('S11c: a referee colour as a kit: the shirt in it, black shorts', () {
+    const yellow = Color(0xFFFCD116);
+    final kit = refereeKit(yellow);
+    expect(kit.primary, yellow);
+    expect(kit.shorts, refereeShorts);
+    expect(kit.isPhotos, isFalse);
+    // a black shirt gets black shorts too
+    final black = refereeKit(refereeColours.first.$2);
+    expect(black.primary, black.shorts);
+  });
+
   test('the clubs see the officials from 24 hours before kick-off', () {
     final f = match('m1', kickoff);
     expect(

@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/officials/data/officials_repository.dart'
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
+import 'package:gedfa_connect/features/officials/presentation/widgets/referee_kits.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -270,6 +271,12 @@ void main() {
         );
         expect(find.text('You: Assistant 1'), findsOneWidget); // coming up
         expect(find.text('2 appointments'), findsOneWidget);
+        // S11c: the kits beside the words (teams, then the referee's)
+        expect(find.text('Kits:'), findsOneWidget);
+        expect(find.byType(SmallTeamKit), findsNWidgets(2));
+        expect(find.text('You wear:'), findsOneWidget);
+        expect(find.byType(RefereeKit), findsNWidgets(2));
+        expect(find.text('black or'), findsOneWidget);
       });
 
       testWidgets('RD2 Matches, $width wide, ${b.name}', (tester) async {
@@ -291,6 +298,10 @@ void main() {
     expect(find.text('Kwame Addo (you)'), findsOneWidget);
     expect(find.text('Esi Owusu'), findsOneWidget);
     expect(find.textContaining('They open to you at'), findsOneWidget);
+    // S11c: every colour that fits, as a kit with its name under it
+    expect(find.text('Referee colour for this match:'), findsOneWidget);
+    expect(find.byType(RefereeKit), findsWidgets);
+    expect(find.text('black'), findsOneWidget);
     // 3.3: no official sheet before the lock
     expect(find.text('Official team sheet'), findsNothing);
     await tester.tap(find.text("Can't make it"));

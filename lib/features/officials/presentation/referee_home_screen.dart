@@ -6,6 +6,7 @@ import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/features/officials/presentation/widgets/referee_kits.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_header.dart';
@@ -264,23 +265,38 @@ class NextAppointmentCard extends StatelessWidget {
           const SizedBox(height: 6),
           Divider(height: 14, color: dashboardBorder(context)),
           fact(Icons.location_on_outlined, Text(f.venue)),
+          // S11c: the teams' kits and the referee's as small kits
           fact(
             Icons.checkroom_outlined,
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 4,
+              runSpacing: 4,
               children: [
                 const Text('Kits:'),
-                _Kit(f.kits.home.kit.primary),
+                SmallTeamKit(kit: f.kits.home.kit),
                 const Text('v'),
-                _Kit(f.kits.away.kit.primary),
-                if (colours.isNotEmpty)
-                  Text(
-                    '· wear ${[for (final c in colours.take(2)) c.$1].join(' or ')}',
-                  ),
+                SmallTeamKit(kit: f.kits.away.kit),
               ],
             ),
           ),
+          if (colours.isNotEmpty)
+            fact(
+              Icons.sports_outlined,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  const Text('You wear:'),
+                  for (final (i, (name, colour))
+                      in colours.take(2).indexed) ...[
+                    RefereeKit(name: name, colour: colour, width: homeKitWidth),
+                    Text(i == 0 && colours.length > 1 ? '$name or' : name),
+                  ],
+                ],
+              ),
+            ),
           if (others.isNotEmpty)
             fact(Icons.groups_outlined, Text('With: $others')),
           if (f.sheetDueAt case final due?)
@@ -297,23 +313,6 @@ class NextAppointmentCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Kit extends StatelessWidget {
-  const _Kit(this.colour);
-
-  final Color colour;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 16,
-    height: 18,
-    decoration: BoxDecoration(
-      color: colour,
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: Colors.black26),
-    ),
-  );
 }
 
 class _NoAppointment extends StatelessWidget {

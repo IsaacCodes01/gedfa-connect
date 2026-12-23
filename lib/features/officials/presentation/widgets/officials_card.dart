@@ -6,6 +6,7 @@ import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/features/officials/presentation/widgets/referee_kits.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
@@ -128,26 +129,8 @@ class OfficialsSection extends ConsumerWidget {
           ),
         if ((isFa || isOfficial) && colours.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-            child: Wrap(
-              spacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Referee colour for this match:',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                for (final (i, (name, colour)) in colours.indexed) ...[
-                  _Swatch(colour),
-                  Text(
-                    '$name${i == colours.length - 1 ? '' : ' or'}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+            child: RefereeKitsLine(colours: colours),
           ),
       ],
     );
@@ -345,23 +328,6 @@ class _CantMakeIt extends ConsumerWidget {
     helper: 'The FA reads it and appoints someone else.',
     minLength: 3,
     action: 'Tell the FA',
-  );
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.colour);
-
-  final Color colour;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 16,
-    height: 18,
-    decoration: BoxDecoration(
-      color: colour,
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: Colors.black26),
-    ),
   );
 }
 
