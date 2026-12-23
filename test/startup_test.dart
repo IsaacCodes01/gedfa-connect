@@ -221,7 +221,7 @@ void main() {
         app(const StartupView(entrance: false, signingIn: true)),
       );
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Signing you in'), findsOneWidget);
+      expect(find.text('Signing you in...'), findsOneWidget);
       expect(find.byType(RollingBall), findsOneWidget);
       expect(logoCenterY(logoBox(tester)), closeTo(740 / 2, 0.5));
 
@@ -248,7 +248,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('No internet connection'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
-      expect(find.text('Signing you in'), findsNothing);
+      expect(find.text('Signing you in...'), findsNothing);
     });
 
     test('the web start rolls the same lines as the app', () {

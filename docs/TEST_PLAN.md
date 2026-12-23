@@ -387,6 +387,13 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11b Try again really tries again**
+- [ ] Signed in, Wi-Fi off, log out and in (or a phone that never opened the app since 21 Dec): after 8 s the card "No internet connection"; Wi-Fi on: within a few seconds it goes on to Home by itself (no tap)
+- [ ] The same card, Wi-Fi on but no internet (router unplugged / phone hotspot with no data): "Connection dropped"; get internet back, press Try again: Home comes within a few seconds, without closing the app
+- [ ] Press Try again with Wi-Fi still off: the lines start again, and after 8 s the card comes back (never stuck)
+- [ ] Signed in before, Wi-Fi off, open the app: your Home opens from the phone's copy (FA, club and referee)
+- [ ] Signed out, Wi-Fi off: intro or Log in as normal
+
 **S11a One welcome per app open**
 - [ ] Web / bookmark, slow network: under the ball the lines roll ("Warming up…", "Pumping the balls…" …); the app then says "Good morning/afternoon/evening!" once and goes on with the NEXT line, not "Warming up…" again
 - [ ] First time on the phone: intro → Log in → after pressing Log in only the logo in the middle, the small rolling ball and "Signing you in" (no greeting, no gold bar), then Home

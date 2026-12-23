@@ -8,6 +8,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/web_start_line.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
+import 'package:gedfa_connect/core/firebase/reconnect.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
 import 'package:gedfa_connect/core/widgets/loading.dart';
@@ -113,14 +114,16 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
   }
 
   /// Try again: the lines start over, your account is asked for again, and
-  /// the wait starts again.
-  void _tryAgain() {
+  /// the wait starts again. S11b: Firestore is made to reconnect NOW first
+  /// (it may be waiting out its back-off and would do nothing for a while).
+  Future<void> _tryAgain() async {
     setState(() {
       _attempt++;
       _waitedTooLong = false;
     });
     _startWaiting();
-    ref.invalidate(appUserProvider);
+    await reconnectFirestore(ref.read(firestoreProvider));
+    if (mounted) ref.invalidate(appUserProvider);
   }
 
   Future<void> _getReady() async {
@@ -205,6 +208,10 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
     final trouble = failed || _waitedTooLong
         ? StartupTrouble.of(online: online)
         : null;
+    // S11b: the internet came back while we wait: try again by itself
+    ref.listen(isOnlineProvider, (before, now) {
+      if (cameBackOnline(before?.value, now.value)) unawaited(_tryAgain());
+    });
     if (_opening) {
       ref.listen(authStateProvider, (_, _) => _leaveIfReady());
       _warmUp(appUser.value?.role);
@@ -708,7 +715,7 @@ class _SigningIn extends StatelessWidget {
   final StartupTrouble? trouble;
   final VoidCallback? onRetry;
 
-  static const words = 'Signing you in';
+  static const words = 'Signing you in...';
 
   @override
   Widget build(BuildContext context) {
