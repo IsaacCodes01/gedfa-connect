@@ -2,8 +2,15 @@
 # 23 Dec 2026). Locally, run only the checks for what changed (CLAUDE.md
 # rule 5); here everything runs. Check the green tick before deploying.
 #
-# No secrets: the rules tests use the Firestore emulator with a demo
-# project (demo-gedfa-rules), which needs no login.
+# The checks need no secrets: the rules tests use the Firestore emulator
+# with a demo project (demo-gedfa-rules), which needs no login.
+#
+# deploy-web (Isaac, 23 Dec 2026): after BOTH checks pass on a push to
+# main, the web app goes to Firebase Hosting on DEV (gedfa-connect-dev)
+# by itself. Hosting only: never the Firestore / Storage rules (Isaac
+# deploys those by hand after the rules tests pass), never production.
+# The key is the GitHub secret FIREBASE_SERVICE_ACCOUNT_GEDFA_CONNECT_DEV;
+# it is never printed or kept in the repo.
 
 name: Checks
 
@@ -81,3 +88,34 @@ jobs:
         run: >
           firebase emulators:exec --only firestore --project demo-gedfa-rules
           "cd test/rules && npm test"
+
+  deploy-web:
+    name: Deploy the web app to DEV (Hosting only)
+    needs: [flutter, rules] # only when both checks pass
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.44
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build the web app
+        run: flutter build web --release --dart-define=USE_EMULATORS=false
+
+      # The action runs "firebase deploy --only hosting": the rules in
+      # firebase.json are never deployed from here.
+      - name: Deploy to Firebase Hosting (gedfa-connect-dev, live)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GEDFA_CONNECT_DEV }}
+          projectId: gedfa-connect-dev
+          channelId: live

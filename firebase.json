@@ -86,7 +86,7 @@
           }
         ]
       },
-            {
+      {
         "source": "**/*.@(js|json|wasm|mjs|otf|ttf)",
         "headers": [
           {

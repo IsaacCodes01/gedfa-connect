@@ -32,14 +32,20 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
 
    **The full suite runs on GitHub after every push** (Isaac, 23 Dec 2026): `.github/workflows/checks.yml` runs
    `flutter analyze`, `flutter test` and the rules tests in the emulator (`firebase emulators:exec --only firestore
-   --project demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 21, no secrets). So locally run
+   --project demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 25, no secrets). So locally run
    only the checks for what changed (the table above); after pushing, **check the ✅ on GitHub (Actions tab, or the tick
    beside the commit) before any deploy**. A ❌ is fixed first.
+
+   **The web app deploys to DEV by itself** (Isaac, 23 Dec 2026): the `deploy-web` job in `checks.yml` runs only on a
+   push to `main` and only when both checks pass: `flutter build web --release --dart-define=USE_EMULATORS=false`, then
+   `FirebaseExtended/action-hosting-deploy` (Hosting only, `gedfa-connect-dev`, channel `live`, key = the GitHub secret
+   `FIREBASE_SERVICE_ACCOUNT_GEDFA_CONNECT_DEV`; never print or commit it). It never deploys rules and never production.
+   So don't deploy Hosting to dev by hand after a push; a ❌ means nothing was deployed. Isaac does every push himself.
 6. **Commit after each step** with a clear message, e.g.
    `feat(teams): change requests for name, short name, logo and competitions; 250 rules tests; docs v2.12`
 7. **Deploy rules only after the tests pass** (locally, and the ✅ on GitHub), and only to the dev project:
-   `firebase deploy --only firestore:rules` (and `storage` when `storage.rules` changed).
-   Ask Isaac first. Never deploy to production without him saying so.
+   `firebase deploy --only firestore:rules` (and `storage` when `storage.rules` changed). Rules are **always by hand**
+   (Isaac), never from GitHub. Ask Isaac first. Never deploy anything to production without him saying so.
 8. Update `docs/ROADMAP.md` (tick the step, add a log line) and `docs/DATA_MODEL.md`
    (bump the version, add a change-log line) in the same commit.
 
