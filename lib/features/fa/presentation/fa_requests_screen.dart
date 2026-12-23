@@ -26,6 +26,17 @@ import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_suggestion.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the FA Teams.
+final _refreshLists = <ProviderOrFamily>[
+  allTeamRequestsProvider,
+  allTeamsProvider,
+  allCorrectionRequestsProvider,
+  allTeamChangesProvider,
+];
 
 /// FA home, Teams tab (2.10b; new look MT-b, mockup MT2):
 /// - a navy summary card: teams in the league, and glass boxes for new
@@ -95,25 +106,29 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
         leading: widget.fromHome ? const BackToHomeButton() : null,
         actions: [
           SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
-      body: FloatingSearchLayout(
-        open: _searching,
-        hint: 'Search by team, short name or town',
-        onChanged: (value) => setState(() {
-          _search = value;
-          _changes = false;
-        }),
-        onClose: _toggleSearch,
-        suggestions: _found,
-        noMatchHint: 'Search by team, short name or town.',
-        child: requestsAsync.when(
-          data: _body,
-          loading: () => const SkeletonList(message: 'Getting the requests…'),
-          error: (error, _) => ErrorView(
-            message: appErrorMessage(error),
-            onRetry: () => ref.invalidate(allTeamRequestsProvider),
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          open: _searching,
+          hint: 'Search by team, short name or town',
+          onChanged: (value) => setState(() {
+            _search = value;
+            _changes = false;
+          }),
+          onClose: _toggleSearch,
+          suggestions: _found,
+          noMatchHint: 'Search by team, short name or town.',
+          child: requestsAsync.when(
+            data: _body,
+            loading: () => const SkeletonList(message: 'Getting the requests…'),
+            error: (error, _) => ErrorView(
+              message: appErrorMessage(error),
+              onRetry: () => ref.invalidate(allTeamRequestsProvider),
+            ),
           ),
         ),
       ),

@@ -18,6 +18,17 @@ import 'package:gedfa_connect/features/notifications/data/notifications_reposito
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the referee Home.
+final _refreshLists = <ProviderOrFamily>[
+  myAppointmentsProvider,
+  seasonFixturesProvider,
+  myNotificationsProvider,
+  myAnnouncementsProvider,
+  readMarkProvider,
+];
 
 /// RD1 (3.5b): the referee's Home. Next appointment (my place, kick-off,
 /// venue, kits and a referee colour that doesn't clash, the other
@@ -111,48 +122,52 @@ class RefereeHomeScreen extends ConsumerWidget {
     ];
 
     return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          DashboardHeader(
-            wide: wide,
-            label: 'GEDFA CONNECT · REFEREE',
-            crest: CircleAvatar(
-              radius: 26,
-              backgroundColor: AppColors.ink,
-              child: Text(
-                name.isEmpty ? 'R' : initialsFor(name),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DashboardHeader(
+              wide: wide,
+              refreshLists: _refreshLists,
+              label: 'GEDFA CONNECT · REFEREE',
+              crest: CircleAvatar(
+                radius: 26,
+                backgroundColor: AppColors.ink,
+                child: Text(
+                  name.isEmpty ? 'R' : initialsFor(name),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              subtitle: 'Referee · GEDFA · ${formatShortDate(now)}',
+              tags: [
+                HeaderTag(label: 'Season ${Season.label(Season.current)}'),
+                HeaderTag(
+                  open: list.upcoming.isNotEmpty,
+                  label: list.upcoming.length == 1
+                      ? '1 appointment'
+                      : '${list.upcoming.length} appointments',
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(14, wide ? 22 : 16, 14, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: content,
+                  ),
                 ),
               ),
             ),
-            subtitle: 'Referee · GEDFA · ${formatShortDate(now)}',
-            tags: [
-              HeaderTag(label: 'Season ${Season.label(Season.current)}'),
-              HeaderTag(
-                open: list.upcoming.isNotEmpty,
-                label: list.upcoming.length == 1
-                    ? '1 appointment'
-                    : '${list.upcoming.length} appointments',
-              ),
-            ],
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(14, wide ? 22 : 16, 14, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: content,
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

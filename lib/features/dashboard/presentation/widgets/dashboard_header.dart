@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/flag_stripe.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
@@ -24,6 +27,7 @@ class DashboardHeader extends ConsumerWidget {
     this.crest,
     this.subtitle,
     this.tags,
+    this.refreshLists,
   });
 
   /// Tablet or laptop: more room and a bigger greeting.
@@ -40,6 +44,10 @@ class DashboardHeader extends ConsumerWidget {
 
   /// Default: the FA's (season, team and player registration).
   final List<HeaderTag>? tags;
+
+  /// S11e: the page's live lists; on a laptop a ↻ beside the bell
+  /// fetches them again ([RefreshButton] shows nothing on a phone).
+  final List<ProviderOrFamily>? refreshLists;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,7 +126,18 @@ class DashboardHeader extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            child: const NotificationBell(),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (refreshLists case final lists?) ...[
+                                  RefreshButton(lists: lists),
+                                  if (screenSizeOf(context) ==
+                                      ScreenSize.expanded)
+                                    const SizedBox(width: 6),
+                                ],
+                                const NotificationBell(),
+                              ],
+                            ),
                           ),
                         ],
                       ),

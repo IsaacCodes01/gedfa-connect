@@ -15,6 +15,25 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/player_cha
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
+import 'package:gedfa_connect/features/players/data/player_repository.dart';
+import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
+import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
+import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:gedfa_connect/features/teams/data/team_request_repository.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the FA Home.
+final _refreshLists = <ProviderOrFamily>[
+  allPlayersProvider,
+  allTeamsProvider,
+  seasonTotalsProvider,
+  allCorrectionRequestsProvider,
+  allTeamChangesProvider,
+  allTeamRequestsProvider,
+  waitingPaymentsProvider,
+];
 
 /// FA: the Home tab, the first screen after signing in (2.12, mockup
 /// 2.12-fa-dashboard).
@@ -129,26 +148,29 @@ class FaDashboardScreen extends ConsumerWidget {
       // White status bar icons over the blue header
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            DashboardHeader(wide: wide),
-            Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Padding(
-                  padding: wide
-                      ? const EdgeInsets.fromLTRB(28, 22, 28, 30)
-                      : const EdgeInsets.fromLTRB(14, 16, 14, 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: content,
+        body: PullToRefresh(
+          lists: _refreshLists,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DashboardHeader(wide: wide, refreshLists: _refreshLists),
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Padding(
+                    padding: wide
+                        ? const EdgeInsets.fromLTRB(28, 22, 28, 30)
+                        : const EdgeInsets.fromLTRB(14, 16, 14, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: content,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

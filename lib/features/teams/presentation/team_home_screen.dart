@@ -35,6 +35,18 @@ import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/correction_banner.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the Squad.
+final _refreshLists = <ProviderOrFamily>[
+  teamPlayersProvider,
+  myCorrectionRequestProvider,
+  mySuspensionsProvider,
+  myFixturesProvider,
+  teamProfilesProvider,
+];
 
 /// Which players the summary card's boxes show (MT-i): tap a box to show
 /// only those, tap it again to show everyone.
@@ -230,6 +242,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
         actions: [
           if (squadCount > 0)
             SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
@@ -249,42 +262,48 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
               label: suspension == null ? 'Registration closed' : addLabel,
               onPressed: add,
             ),
-      body: FloatingSearchLayout(
-        open: _searching,
-        hint: 'Name, player ID or #number',
-        onChanged: (value) => setState(() => _search = value),
-        onClose: _toggleSearch,
-        suggestions: found,
-        noMatchHint: 'Search by name, player ID or #number.',
-        child: _SquadBody(
-          team: team,
-          competition: competition,
-          top: [
-            // FA's pinned announcement (2.7), if any
-            const PinnedAnnouncementCard(),
-            // Suspended by the chairman (2.11c, C2)
-            if (suspension != null) ...[
-              SuspendedBanner(
-                title: '${team.name} is suspended',
-                suspension: suspension,
-                message: 'Contact the FA.',
-              ),
-              const SizedBox(height: 12),
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          open: _searching,
+          hint: 'Name, player ID or #number',
+          onChanged: (value) => setState(() => _search = value),
+          onClose: _toggleSearch,
+          suggestions: found,
+          noMatchHint: 'Search by name, player ID or #number.',
+          child: _SquadBody(
+            team: team,
+            competition: competition,
+            top: [
+              // FA's pinned announcement (2.7), if any
+              const PinnedAnnouncementCard(),
+              // Suspended by the chairman (2.11c, C2)
+              if (suspension != null) ...[
+                SuspendedBanner(
+                  title: '${team.name} is suspended',
+                  suspension: suspension,
+                  message: 'Contact the FA.',
+                ),
+                const SizedBox(height: 12),
+              ],
+              // The FA asked for a correction (2.11b)
+              const _CorrectionSlot(),
+              if (viewSwitch != null) ...[
+                viewSwitch,
+                const SizedBox(height: 12),
+              ],
             ],
-            // The FA asked for a correction (2.11b)
-            const _CorrectionSlot(),
-            if (viewSwitch != null) ...[viewSwitch, const SizedBox(height: 12)],
-          ],
-          ageGroup: _ageGroup,
-          onAgeGroupChanged: (group) => setState(() {
-            _ageGroup = group;
-            _filter = null;
-          }),
-          filter: _filter,
-          onFilterChanged: (filter) => setState(() => _filter = filter),
-          search: _search,
-          closed: !registrationOpen && suspension == null,
-          onAddPlayer: add,
+            ageGroup: _ageGroup,
+            onAgeGroupChanged: (group) => setState(() {
+              _ageGroup = group;
+              _filter = null;
+            }),
+            filter: _filter,
+            onFilterChanged: (filter) => setState(() => _filter = filter),
+            search: _search,
+            closed: !registrationOpen && suspension == null,
+            onAddPlayer: add,
+          ),
         ),
       ),
     );

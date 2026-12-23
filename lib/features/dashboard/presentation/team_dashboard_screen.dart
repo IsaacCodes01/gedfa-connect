@@ -44,6 +44,23 @@ import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the team Home.
+final _refreshLists = <ProviderOrFamily>[
+  myFixturesProvider,
+  myTeamSheetsProvider,
+  teamPlayersProvider,
+  clubPaymentsProvider,
+  myCorrectionRequestProvider,
+  myTeamChangesProvider,
+  seasonCupsProvider,
+  upcomingScreeningsProvider,
+  myNotificationsProvider,
+  myAnnouncementsProvider,
+  readMarkProvider,
+];
 
 /// Team: the Home tab, the first screen after signing in (TDa, mockup
 /// td-team-dashboard TD1–TD3). The blue header, the Division | Juvenile
@@ -83,22 +100,25 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
       // White status bar icons over the blue header
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: teamAsync.when(
-          loading: () =>
-              const LoadingView(message: "Getting your team's news…"),
-          error: (error, _) => ErrorView(
-            message: appErrorMessage(error),
-            onRetry: () => ref.invalidate(myTeamProvider),
+        body: PullToRefresh(
+          lists: _refreshLists,
+          child: teamAsync.when(
+            loading: () =>
+                const LoadingView(message: "Getting your team's news…"),
+            error: (error, _) => ErrorView(
+              message: appErrorMessage(error),
+              onRetry: () => ref.invalidate(myTeamProvider),
+            ),
+            data: (team) => team == null
+                ? const EmptyView(
+                    icon: AppIcons.teamCrest,
+                    title: 'No team linked',
+                    message:
+                        'Your account is not linked to a team yet. '
+                        'Please contact the FA.',
+                  )
+                : _body(team),
           ),
-          data: (team) => team == null
-              ? const EmptyView(
-                  icon: AppIcons.teamCrest,
-                  title: 'No team linked',
-                  message:
-                      'Your account is not linked to a team yet. '
-                      'Please contact the FA.',
-                )
-              : _body(team),
         ),
       ),
     );
@@ -125,6 +145,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
     String matchCount(int n) => n == 1 ? '1 match' : '$n matches';
 
     final header = DashboardHeader(
+      refreshLists: _refreshLists,
       wide: wide,
       label: 'GEDFA CONNECT · TEAM',
       crest: TeamLogo(

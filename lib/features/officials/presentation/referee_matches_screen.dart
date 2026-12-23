@@ -25,6 +25,15 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/officials/domain/referee_matches.dart';
 import 'package:gedfa_connect/features/officials/presentation/widgets/referee_matches_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the referee Matches.
+final _refreshLists = <ProviderOrFamily>[
+  myAppointmentsProvider,
+  seasonFixturesProvider,
+  seasonCupsProvider,
+];
 
 /// RD2 (3.5b): Matches, only my appointments, each with my place. A match
 /// I'm taken off leaves the list (I'm told).
@@ -169,17 +178,21 @@ class _RefereeMatchesScreenState extends ConsumerState<RefereeMatchesScreen> {
             ),
           ),
           SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
-      body: FloatingSearchLayout(
-        open: _searching,
-        hint: 'A team or a ground',
-        onChanged: (value) => setState(() => _search = value),
-        onClose: _toggleSearch,
-        suggestions: found,
-        noMatchHint: "None of your matches has that team or ground.",
-        child: content,
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          open: _searching,
+          hint: 'A team or a ground',
+          onChanged: (value) => setState(() => _search = value),
+          onClose: _toggleSearch,
+          suggestions: found,
+          noMatchHint: "None of your matches has that team or ground.",
+          child: content,
+        ),
       ),
     );
   }

@@ -27,6 +27,11 @@ import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_suggestion.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the FA Players.
+final _refreshLists = <ProviderOrFamily>[allPlayersProvider, allTeamsProvider];
 
 /// FA, Players tab: every team with how many players it has, how many are
 /// approved and how many are waiting. Teams with players to review come
@@ -145,23 +150,27 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         leading: widget.fromHome ? const BackToHomeButton() : null,
         actions: [
           SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
-      body: FloatingSearchLayout(
-        // A new box (and new words) for each side
-        key: ValueKey(widget.juvenile),
-        open: _searching,
-        hint: widget.juvenile
-            ? 'Search a team, child or ID'
-            : 'Team, player name, ID or #number',
-        onChanged: (value) => setState(() => _search = value),
-        onClose: _toggleSearch,
-        suggestions: _found,
-        noMatchHint: widget.juvenile
-            ? 'Search by team, child or player ID.'
-            : 'Search by team, player name, ID or #number.',
-        child: body,
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          // A new box (and new words) for each side
+          key: ValueKey(widget.juvenile),
+          open: _searching,
+          hint: widget.juvenile
+              ? 'Search a team, child or ID'
+              : 'Team, player name, ID or #number',
+          onChanged: (value) => setState(() => _search = value),
+          onClose: _toggleSearch,
+          suggestions: _found,
+          noMatchHint: widget.juvenile
+              ? 'Search by team, child or player ID.'
+              : 'Search by team, player name, ID or #number.',
+          child: body,
+        ),
       ),
     );
   }

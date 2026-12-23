@@ -387,6 +387,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team Home, Squad at a glance: Division players (bar), Match-ready (gold / green / red), Juvenile with U13 · U15 · U17 pills, Matches this season (your calendar picture, bar); each opens the same page
 - [ ] Light and dark, a small phone and a laptop (4 tiles in a row)
 
+**S11e Pull to refresh**
+- [ ] On each main page, pull down from the top: FA Home, Teams, Players, Fixtures; team Home, Squad, Fixtures, Profiles; referee Home, Matches; Notifications (any role). The ball comes down with your finger ("Pull to refresh", then "Release to refresh"), spins, then "Up to date · just now" at the bottom for 2 s
+- [ ] A short page (e.g. Notifications with 1 note) can be pulled too
+- [ ] Change something on another device (approve a player, add a match), pull on the first: it shows without leaving the page; the page never goes blank (no skeleton) while it refreshes
+- [ ] Wi-Fi and data off, pull: no spinning; a dark pill "You're offline · showing what you saw last" at the top; what you saw stays
+- [ ] Wi-Fi on but no internet (router unplugged): the ball spins at most about 8 s, then "Couldn't refresh. Check the internet."
+- [ ] Android app, Android Chrome home-screen app, iPhone home-screen app (Safari): the pull works with a finger in all three; it pulls only from the top (scrolled down, it scrolls)
+- [ ] Laptop (wide window): a ↻ beside the bell on those pages (white on the Homes' blue header); click: it turns, then a toast "Up to date · just now"; a phone or tablet shows no ↻
+- [ ] Light and dark (the disc is dark in dark mode)
+
 **S11d Referee Matches dashboard**
 - [ ] Referee › Matches: the deep blue card with your next match (crests, time, date, the ground in the middle), boxes: your place (tap: Match details), this week, done this season (tap: Played)
 - [ ] On match day the card is teal with "Match day today" and the time to kick-off

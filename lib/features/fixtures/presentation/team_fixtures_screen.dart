@@ -36,6 +36,16 @@ import 'package:gedfa_connect/features/team_sheets/domain/sheet_status.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the team Fixtures.
+final _refreshLists = <ProviderOrFamily>[
+  myFixturesProvider,
+  myTeamSheetsProvider,
+  seasonCupsProvider,
+  matchOfficialsProvider,
+];
 
 /// Team: the Fixtures tab (3.0a; new look MT-j, mockup MT6). Division |
 /// Juvenile (and the age pills), the list and matchday dropdowns (MT-f),
@@ -106,348 +116,358 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
                   : Icons.calendar_month_rounded,
             ),
           ),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
-      body: fixturesAsync.when(
-        loading: () => const SkeletonList(message: 'Loading your fixtures…'),
-        error: (error, _) => ErrorView(
-          message: appErrorMessage(error),
-          onRetry: () => ref.invalidate(myFixturesProvider),
-        ),
-        data: (everything) {
-          if (everything.isEmpty) {
-            return const EmptyView(
-              icon: Icons.calendar_month_outlined,
-              title: 'No matches yet',
-              message: 'Your matches show here as soon as the FA adds them.',
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: fixturesAsync.when(
+          loading: () => const SkeletonList(message: 'Loading your fixtures…'),
+          error: (error, _) => ErrorView(
+            message: appErrorMessage(error),
+            onRetry: () => ref.invalidate(myFixturesProvider),
+          ),
+          data: (everything) {
+            if (everything.isEmpty) {
+              return const EmptyView(
+                icon: Icons.calendar_month_outlined,
+                title: 'No matches yet',
+                message: 'Your matches show here as soon as the FA adds them.',
+              );
+            }
+            // TDc: only the competition (and age group) on the switch
+            final allShown = team == null
+                ? everything
+                : view.filter(everything, team.categories);
+            // MT-f: a chosen matchday filters all three lists
+            final round = _round;
+            final all = [
+              for (final f in allShown)
+                if (round == null || f.round == round) f,
+            ];
+            final groups = juvenileGroupsOf(everything);
+            // Still on (kicked off less than 2 hours ago) counts as coming
+            final coming = [
+              for (final f in all)
+                if (f.isScheduled && !f.isPlayed(now)) f,
+            ]..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!));
+            final played = [
+              for (final f in all)
+                if (f.isPlayed(now)) f,
+            ]..sort((a, b) => b.kickoffAt!.compareTo(a.kickoffAt!));
+            final postponed = all.where((f) => f.isPostponed).toList();
+            final cancelled = all.where((f) => f.isCancelled).toList();
+
+            final controls = <Widget>[
+              if (team != null && team.hasBoth) ...[
+                PillSwitch<Competition>(
+                  options: const [
+                    PillSwitchOption(
+                      Competition.division,
+                      'Division',
+                      icon: AppIcons.teamCrest,
+                    ),
+                    PillSwitchOption(
+                      Competition.juvenile,
+                      'Juvenile',
+                      icon: Icons.child_care_rounded,
+                      color: AppColors.violetInk,
+                    ),
+                  ],
+                  selected: shown,
+                  onChanged: (c) {
+                    ref.read(matchViewProvider.notifier).setCompetition(c);
+                    setState(() => _round = null);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (shown == Competition.juvenile && groups.length > 1) ...[
+                FilterPills<AgeGroup?>(
+                  pills: [
+                    const FilterPill(null, 'All'),
+                    for (final g in groups) FilterPill(g, g.label),
+                  ],
+                  selected: view.ageGroup,
+                  onChanged: (g) {
+                    ref.read(matchViewProvider.notifier).setAgeGroup(g);
+                    setState(() => _round = null);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+            ];
+
+            if (_calendar) {
+              return ResponsiveCenter(
+                maxWidth: 720,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                  children: [
+                    ...controls,
+                    MatchCalendarCard(
+                      key: ValueKey('${shown.name}-${view.ageGroup?.label}'),
+                      // The calendar shows every matchday
+                      fixtures: allShown,
+                      teamId: teamId,
+                      cups: {
+                        for (final c
+                            in ref.watch(seasonCupsProvider).value ?? const [])
+                          c.id: c,
+                      },
+                      startMonth: startMonth(
+                        FixtureList.coming.pick(allShown, now).firstOrNull,
+                        now,
+                      ),
+                      onOpen: (f) => context.push(Routes.teamMatch(f.id)),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            /// S11d: the main referee's name, which a club may read from
+            /// 24 hours before kick-off (the rules too); "named the day
+            /// before" until then.
+            Widget? refereeLine(Fixture f) {
+              if (!f.isScheduled) return null;
+              if (!MatchOfficials.clubsMaySee(f, now)) {
+                return const RefereeLine.later();
+              }
+              final officials = ref.watch(matchOfficialsProvider(f.id));
+              // Not readable yet (a phone clock a little fast) or loading
+              if (!officials.hasValue) return const RefereeLine.later();
+              final referee = officials.requireValue[OfficialPlace.referee];
+              return referee == null
+                  ? const RefereeLine.none()
+                  : RefereeLine(referee.name);
+            }
+
+            /// One match: the MT4 card with Home / Away and the team sheet.
+            Widget card(Fixture f) {
+              final home = f.isHome(teamId);
+              final sheet = SheetStatus.of(f, sheets[f.id], now);
+              final due = sheet.due;
+              final today =
+                  due != null && formatShortDate(due) == formatShortDate(now);
+              return MatchCard(
+                fixture: f,
+                showOfficials: false,
+                showJuvenileRules: true,
+                refereeLine: refereeLine(f),
+                tag: TonePill(
+                  home ? 'HOME' : 'AWAY',
+                  home ? PillTone.blue : PillTone.grey,
+                ),
+                status: switch (sheet.state) {
+                  SheetState.saved => const TonePill(
+                    'Sheet saved',
+                    PillTone.green,
+                    icon: Icons.assignment_turned_in_rounded,
+                  ),
+                  SheetState.locked => const TonePill(
+                    'Sheet locked',
+                    PillTone.grey,
+                    icon: Icons.lock_outline_rounded,
+                  ),
+                  SheetState.notStarted
+                      when due != null && due.difference(now).inDays < 7 =>
+                    TonePill(
+                      today
+                          ? 'Sheet locks ${formatTime(due)}'
+                          : 'Sheet due ${formatShortDate(due).substring(0, 3)}',
+                      PillTone.gold,
+                      icon: Icons.assignment_outlined,
+                    ),
+                  SheetState.notStarted => const TonePill(
+                    'Sheet opens soon',
+                    PillTone.grey,
+                  ),
+                  SheetState.missed => null,
+                },
+                onTap: () => context.push(Routes.teamMatch(f.id)),
+              );
+            }
+
+            Widget headed(Fixture f) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MatchdayHeading(
+                  title: 'Matchday ${f.round}',
+                  dates: formatShortDate(f.kickoffAt!),
+                ),
+                card(f),
+              ],
             );
-          }
-          // TDc: only the competition (and age group) on the switch
-          final allShown = team == null
-              ? everything
-              : view.filter(everything, team.categories);
-          // MT-f: a chosen matchday filters all three lists
-          final round = _round;
-          final all = [
-            for (final f in allShown)
-              if (round == null || f.round == round) f,
-          ];
-          final groups = juvenileGroupsOf(everything);
-          // Still on (kicked off less than 2 hours ago) counts as coming
-          final coming = [
-            for (final f in all)
-              if (f.isScheduled && !f.isPlayed(now)) f,
-          ]..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!));
-          final played = [
-            for (final f in all)
-              if (f.isPlayed(now)) f,
-          ]..sort((a, b) => b.kickoffAt!.compareTo(a.kickoffAt!));
-          final postponed = all.where((f) => f.isPostponed).toList();
-          final cancelled = all.where((f) => f.isCancelled).toList();
 
-          final controls = <Widget>[
-            if (team != null && team.hasBoth) ...[
-              PillSwitch<Competition>(
-                options: const [
-                  PillSwitchOption(
-                    Competition.division,
-                    'Division',
-                    icon: AppIcons.teamCrest,
+            // The swipe pair: only on Coming up with every matchday
+            final next = _list == FixtureList.coming && round == null
+                ? coming.firstOrNull
+                : null;
+            Widget? pair;
+            if (next != null) {
+              final kickoff = next.kickoffAt!;
+              final today = formatShortDate(kickoff) == formatShortDate(now);
+              final officials = today
+                  ? ref.watch(matchOfficialsProvider(next.id)).value
+                  : null;
+              final nextSheet = SheetStatus.of(next, sheets[next.id], now);
+              final season = FixtureList.results.pick(allShown, now);
+              final rounds = allShown.fold(
+                0,
+                (m, f) => f.round > m ? f.round : m,
+              );
+              final group = view.ageGroup;
+              pair = SwipeCards(
+                children: [
+                  NextMatchHero(
+                    key: const ValueKey('nextMatch'),
+                    fixture: next,
+                    teamId: teamId,
+                    now: now,
+                    sheet: sheets[next.id],
+                    officials: officials,
+                    onTap: () => context.push(Routes.teamMatch(next.id)),
+                    onSheet: switch (nextSheet.state) {
+                      SheetState.notStarted || SheetState.saved =>
+                        () => context.open(Routes.teamSheet(next.id)),
+                      SheetState.locked => () => context.open(
+                        Routes.teamSheet(next.id, check: true),
+                      ),
+                      SheetState.missed => null,
+                    },
+                    onOfficials: () => context.push(Routes.teamMatch(next.id)),
                   ),
-                  PillSwitchOption(
-                    Competition.juvenile,
-                    'Juvenile',
-                    icon: Icons.child_care_rounded,
-                    color: AppColors.violetInk,
+                  SeasonGlanceCard(
+                    label: [
+                      ?team?.sideName(shown),
+                      shown == Competition.division
+                          ? 'Division League'
+                          : group == null
+                          ? 'Juvenile League'
+                          : 'Juvenile ${group.label}',
+                    ].join(' · '),
+                    round: next.round,
+                    rounds: rounds,
+                    played: season.length,
+                    toPlay: allShown
+                        .where((f) => f.isScheduled && !f.isPlayed(now))
+                        .length,
+                    postponed: allShown.where((f) => f.isPostponed).length,
+                    last: season.take(3).toList().reversed.toList(),
+                    teamId: teamId,
+                    violet: shown == Competition.juvenile,
+                    onPostponed: () => setState(() => _list = FixtureList.off),
                   ),
                 ],
-                selected: shown,
-                onChanged: (c) {
-                  ref.read(matchViewProvider.notifier).setCompetition(c);
-                  setState(() => _round = null);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (shown == Competition.juvenile && groups.length > 1) ...[
-              FilterPills<AgeGroup?>(
-                pills: [
-                  const FilterPill(null, 'All'),
-                  for (final g in groups) FilterPill(g, g.label),
-                ],
-                selected: view.ageGroup,
-                onChanged: (g) {
-                  ref.read(matchViewProvider.notifier).setAgeGroup(g);
-                  setState(() => _round = null);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-          ];
+              );
+            }
 
-          if (_calendar) {
+            final empty = switch (_list) {
+              FixtureList.coming => coming.isEmpty,
+              FixtureList.results => played.isEmpty,
+              FixtureList.off => postponed.isEmpty && cancelled.isEmpty,
+            };
             return ResponsiveCenter(
               maxWidth: 720,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: [
                   ...controls,
-                  MatchCalendarCard(
-                    key: ValueKey('${shown.name}-${view.ageGroup?.label}'),
-                    // The calendar shows every matchday
-                    fixtures: allShown,
-                    teamId: teamId,
-                    cups: {
-                      for (final c
-                          in ref.watch(seasonCupsProvider).value ?? const [])
-                        c.id: c,
-                    },
-                    startMonth: startMonth(
-                      FixtureList.coming.pick(allShown, now).firstOrNull,
-                      now,
+                  if (allShown.isEmpty)
+                    NoMatchCard(anyMatches: everything.isNotEmpty)
+                  else ...[
+                    FixtureListDropdowns(
+                      list: _list,
+                      counts: {
+                        FixtureList.coming: coming.length,
+                        FixtureList.results: played.length,
+                        FixtureList.off: postponed.length + cancelled.length,
+                      },
+                      onList: (l) => setState(() => _list = l),
+                      matchdays: MatchdayChoice.of(allShown, now),
+                      round: round,
+                      onRound: (r) => setState(() => _round = r),
                     ),
-                    onOpen: (f) => context.push(Routes.teamMatch(f.id)),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          /// S11d: the main referee's name, which a club may read from
-          /// 24 hours before kick-off (the rules too); "named the day
-          /// before" until then.
-          Widget? refereeLine(Fixture f) {
-            if (!f.isScheduled) return null;
-            if (!MatchOfficials.clubsMaySee(f, now)) {
-              return const RefereeLine.later();
-            }
-            final officials = ref.watch(matchOfficialsProvider(f.id));
-            // Not readable yet (a phone clock a little fast) or loading
-            if (!officials.hasValue) return const RefereeLine.later();
-            final referee = officials.requireValue[OfficialPlace.referee];
-            return referee == null
-                ? const RefereeLine.none()
-                : RefereeLine(referee.name);
-          }
-
-          /// One match: the MT4 card with Home / Away and the team sheet.
-          Widget card(Fixture f) {
-            final home = f.isHome(teamId);
-            final sheet = SheetStatus.of(f, sheets[f.id], now);
-            final due = sheet.due;
-            final today =
-                due != null && formatShortDate(due) == formatShortDate(now);
-            return MatchCard(
-              fixture: f,
-              showOfficials: false,
-              showJuvenileRules: true,
-              refereeLine: refereeLine(f),
-              tag: TonePill(
-                home ? 'HOME' : 'AWAY',
-                home ? PillTone.blue : PillTone.grey,
-              ),
-              status: switch (sheet.state) {
-                SheetState.saved => const TonePill(
-                  'Sheet saved',
-                  PillTone.green,
-                  icon: Icons.assignment_turned_in_rounded,
-                ),
-                SheetState.locked => const TonePill(
-                  'Sheet locked',
-                  PillTone.grey,
-                  icon: Icons.lock_outline_rounded,
-                ),
-                SheetState.notStarted
-                    when due != null && due.difference(now).inDays < 7 =>
-                  TonePill(
-                    today
-                        ? 'Sheet locks ${formatTime(due)}'
-                        : 'Sheet due ${formatShortDate(due).substring(0, 3)}',
-                    PillTone.gold,
-                    icon: Icons.assignment_outlined,
-                  ),
-                SheetState.notStarted => const TonePill(
-                  'Sheet opens soon',
-                  PillTone.grey,
-                ),
-                SheetState.missed => null,
-              },
-              onTap: () => context.push(Routes.teamMatch(f.id)),
-            );
-          }
-
-          Widget headed(Fixture f) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MatchdayHeading(
-                title: 'Matchday ${f.round}',
-                dates: formatShortDate(f.kickoffAt!),
-              ),
-              card(f),
-            ],
-          );
-
-          // The swipe pair: only on Coming up with every matchday
-          final next = _list == FixtureList.coming && round == null
-              ? coming.firstOrNull
-              : null;
-          Widget? pair;
-          if (next != null) {
-            final kickoff = next.kickoffAt!;
-            final today = formatShortDate(kickoff) == formatShortDate(now);
-            final officials = today
-                ? ref.watch(matchOfficialsProvider(next.id)).value
-                : null;
-            final nextSheet = SheetStatus.of(next, sheets[next.id], now);
-            final season = FixtureList.results.pick(allShown, now);
-            final rounds = allShown.fold(
-              0,
-              (m, f) => f.round > m ? f.round : m,
-            );
-            final group = view.ageGroup;
-            pair = SwipeCards(
-              children: [
-                NextMatchHero(
-                  key: const ValueKey('nextMatch'),
-                  fixture: next,
-                  teamId: teamId,
-                  now: now,
-                  sheet: sheets[next.id],
-                  officials: officials,
-                  onTap: () => context.push(Routes.teamMatch(next.id)),
-                  onSheet: switch (nextSheet.state) {
-                    SheetState.notStarted || SheetState.saved =>
-                      () => context.open(Routes.teamSheet(next.id)),
-                    SheetState.locked => () => context.open(
-                      Routes.teamSheet(next.id, check: true),
-                    ),
-                    SheetState.missed => null,
-                  },
-                  onOfficials: () => context.push(Routes.teamMatch(next.id)),
-                ),
-                SeasonGlanceCard(
-                  label: [
-                    ?team?.sideName(shown),
-                    shown == Competition.division
-                        ? 'Division League'
-                        : group == null
-                        ? 'Juvenile League'
-                        : 'Juvenile ${group.label}',
-                  ].join(' · '),
-                  round: next.round,
-                  rounds: rounds,
-                  played: season.length,
-                  toPlay: allShown
-                      .where((f) => f.isScheduled && !f.isPlayed(now))
-                      .length,
-                  postponed: allShown.where((f) => f.isPostponed).length,
-                  last: season.take(3).toList().reversed.toList(),
-                  teamId: teamId,
-                  violet: shown == Competition.juvenile,
-                  onPostponed: () => setState(() => _list = FixtureList.off),
-                ),
-              ],
-            );
-          }
-
-          final empty = switch (_list) {
-            FixtureList.coming => coming.isEmpty,
-            FixtureList.results => played.isEmpty,
-            FixtureList.off => postponed.isEmpty && cancelled.isEmpty,
-          };
-          return ResponsiveCenter(
-            maxWidth: 720,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-              children: [
-                ...controls,
-                if (allShown.isEmpty)
-                  NoMatchCard(anyMatches: everything.isNotEmpty)
-                else ...[
-                  FixtureListDropdowns(
-                    list: _list,
-                    counts: {
-                      FixtureList.coming: coming.length,
-                      FixtureList.results: played.length,
-                      FixtureList.off: postponed.length + cancelled.length,
-                    },
-                    onList: (l) => setState(() => _list = l),
-                    matchdays: MatchdayChoice.of(allShown, now),
-                    round: round,
-                    onRound: (r) => setState(() => _round = r),
-                  ),
-                  const SizedBox(height: 6),
-                  if (empty)
-                    switch (_list) {
-                      FixtureList.coming => ListEmptyArt(
-                        title: round == null
-                            ? 'Nothing coming up'
-                            : 'Nothing coming up on this matchday',
-                        message: round == null
-                            ? 'All your matches are played. Choose Results '
-                                  'to see them.'
-                            : 'It has been played. Choose Results to see '
-                                  'the score.',
-                      ),
-                      FixtureList.results => ListEmptyArt(
-                        title: round == null
-                            ? 'No results yet'
-                            : 'No results on this matchday yet',
-                        message: round == null
-                            ? 'Your played matches show here, newest first.'
-                            : "It hasn't been played. Choose Coming up to "
-                                  'see your match.',
-                      ),
-                      FixtureList.off => const ListEmptyArt(
-                        allGood: true,
-                        title: 'Nothing postponed',
-                        message: 'All your matches are on their dates.',
-                      ),
-                    },
-                ],
-                // Coming up: the swipe pair, then the matches after it
-                if (_list == FixtureList.coming) ...[
-                  if (pair != null) ...[
-                    pair,
-                    if (coming.length > 1) const LineTitle('After that'),
+                    const SizedBox(height: 6),
+                    if (empty)
+                      switch (_list) {
+                        FixtureList.coming => ListEmptyArt(
+                          title: round == null
+                              ? 'Nothing coming up'
+                              : 'Nothing coming up on this matchday',
+                          message: round == null
+                              ? 'All your matches are played. Choose Results '
+                                    'to see them.'
+                              : 'It has been played. Choose Results to see '
+                                    'the score.',
+                        ),
+                        FixtureList.results => ListEmptyArt(
+                          title: round == null
+                              ? 'No results yet'
+                              : 'No results on this matchday yet',
+                          message: round == null
+                              ? 'Your played matches show here, newest first.'
+                              : "It hasn't been played. Choose Coming up to "
+                                    'see your match.',
+                        ),
+                        FixtureList.off => const ListEmptyArt(
+                          allGood: true,
+                          title: 'Nothing postponed',
+                          message: 'All your matches are on their dates.',
+                        ),
+                      },
                   ],
-                  for (final f in pair == null ? coming : coming.skip(1))
-                    headed(f),
-                ],
-                if (_list == FixtureList.off && postponed.isNotEmpty) ...[
-                  MatchdayHeading(title: 'Postponed', count: postponed.length),
-                  for (final f in postponed) card(f),
-                ],
-                if (_list == FixtureList.off && cancelled.isNotEmpty) ...[
-                  MatchdayHeading(title: 'Cancelled', count: cancelled.length),
-                  for (final f in cancelled) card(f),
-                ],
-                // MT-g: the last results as circles, then a card per match
-                if (_list == FixtureList.results && played.isNotEmpty) ...[
-                  _FormCard(
-                    label: team == null
-                        ? shown.label
-                        : '${team.sideName(shown)} · ${shown.label}',
-                    played: FixtureList.results.pick(allShown, now),
-                    teamId: teamId,
-                  ),
-                  for (final f in played) ...[
+                  // Coming up: the swipe pair, then the matches after it
+                  if (_list == FixtureList.coming) ...[
+                    if (pair != null) ...[
+                      pair,
+                      if (coming.length > 1) const LineTitle('After that'),
+                    ],
+                    for (final f in pair == null ? coming : coming.skip(1))
+                      headed(f),
+                  ],
+                  if (_list == FixtureList.off && postponed.isNotEmpty) ...[
                     MatchdayHeading(
-                      title: 'Matchday ${f.round}',
-                      dates: formatShortDate(f.kickoffAt!),
+                      title: 'Postponed',
+                      count: postponed.length,
                     ),
-                    ResultCard(
-                      fixture: f,
+                    for (final f in postponed) card(f),
+                  ],
+                  if (_list == FixtureList.off && cancelled.isNotEmpty) ...[
+                    MatchdayHeading(
+                      title: 'Cancelled',
+                      count: cancelled.length,
+                    ),
+                    for (final f in cancelled) card(f),
+                  ],
+                  // MT-g: the last results as circles, then a card per match
+                  if (_list == FixtureList.results && played.isNotEmpty) ...[
+                    _FormCard(
+                      label: team == null
+                          ? shown.label
+                          : '${team.sideName(shown)} · ${shown.label}',
+                      played: FixtureList.results.pick(allShown, now),
                       teamId: teamId,
-                      onTap: () => context.push(Routes.teamMatchResult(f.id)),
                     ),
+                    for (final f in played) ...[
+                      MatchdayHeading(
+                        title: 'Matchday ${f.round}',
+                        dates: formatShortDate(f.kickoffAt!),
+                      ),
+                      ResultCard(
+                        fixture: f,
+                        teamId: teamId,
+                        onTap: () => context.push(Routes.teamMatchResult(f.id)),
+                      ),
+                    ],
                   ],
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }

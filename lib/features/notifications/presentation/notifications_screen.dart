@@ -16,6 +16,15 @@ import 'package:gedfa_connect/features/notifications/domain/announcement.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/notifications/presentation/widgets/note_look.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the Notifications.
+final _refreshLists = <ProviderOrFamily>[
+  myNotificationsProvider,
+  myAnnouncementsProvider,
+  readMarkProvider,
+];
 
 enum _Tab { all, fromFa }
 
@@ -97,6 +106,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         title: 'Notifications',
         leading: const BellBackButton(),
         actions: [
+          RefreshButton(lists: _refreshLists),
           if (unread > 0)
             TextButton(
               onPressed: _markAllRead,
@@ -109,7 +119,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ),
         ],
       ),
-      body: body,
+      body: PullToRefresh(lists: _refreshLists, child: body),
     );
   }
 
@@ -122,30 +132,29 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
-    final items = <_Item>[
-      for (final n in notifications) _fromNotification(n),
-      for (final a in announcements)
-        _Item(
-          id: a.id,
-          look: NoteLook.fa,
-          icon: announcementIcon,
-          title: a.title,
-          body: a.body,
-          time: a.createdAt,
-          important: a.important,
-          isAnnouncement: true,
-          onTap: () {
-            _markRead(a.id, a.createdAt);
-            // Full-screen above the bell, so ← comes back to it
-            context.open(
-              ref.read(bellPlacesProvider).announcement(a.id),
-            );
-          },
-        ),
-    ]..sort((a, b) {
-        final zero = DateTime.fromMillisecondsSinceEpoch(0);
-        return (b.time ?? zero).compareTo(a.time ?? zero);
-      });
+    final items =
+        <_Item>[
+          for (final n in notifications) _fromNotification(n),
+          for (final a in announcements)
+            _Item(
+              id: a.id,
+              look: NoteLook.fa,
+              icon: announcementIcon,
+              title: a.title,
+              body: a.body,
+              time: a.createdAt,
+              important: a.important,
+              isAnnouncement: true,
+              onTap: () {
+                _markRead(a.id, a.createdAt);
+                // Full-screen above the bell, so ← comes back to it
+                context.open(ref.read(bellPlacesProvider).announcement(a.id));
+              },
+            ),
+        ]..sort((a, b) {
+          final zero = DateTime.fromMillisecondsSinceEpoch(0);
+          return (b.time ?? zero).compareTo(a.time ?? zero);
+        });
 
     bool isNew(_Item i) =>
         mark.isUnread(i.id, i.time) && !(isFa && i.isAnnouncement);
@@ -204,7 +213,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   child: EmptyView(
                     icon: Icons.notifications_none_rounded,
                     title: 'Nothing yet',
-                    message: 'Approvals, rejections and FA announcements '
+                    message:
+                        'Approvals, rejections and FA announcements '
                         'will appear here.',
                   ),
                 )
@@ -232,8 +242,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 'notification, so approving 20 players is 1 notification, '
                 'not 20.',
                 textAlign: TextAlign.center,
-                style: textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -251,7 +262,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (!mark.isUnread(id, time)) return;
     ref
         .read(notificationsRepositoryProvider)
-        .markRead(uid, mark, id: id, time: time, keep: ref.read(bellIdsProvider))
+        .markRead(
+          uid,
+          mark,
+          id: id,
+          time: time,
+          keep: ref.read(bellIdsProvider),
+        )
         .catchError((_) {});
   }
 
@@ -266,9 +283,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       title: n.title,
       body: n.body,
       time: n.updatedAt,
-      onTap: () => context.open(
-        places.note(n.id),
-      ),
+      onTap: () => context.open(places.note(n.id)),
     );
   }
 }
@@ -323,15 +338,17 @@ class _ItemCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item.title,
-                            style: textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           _ago(item.time),
-                          style: textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),

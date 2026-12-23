@@ -24,6 +24,14 @@ import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the Profiles.
+final _refreshLists = <ProviderOrFamily>[
+  teamPlayersProvider,
+  teamProfilesProvider,
+];
 
 /// Team admin, Profiles tab: Player profiles, the team manager's view
 /// (2.3d; new look MT-k, mockup MT7).
@@ -169,17 +177,21 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
         actions: [
           if (hasPlayers)
             SearchToggleButton(open: _searching, onPressed: _toggleSearch),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
-      body: FloatingSearchLayout(
-        open: _searching,
-        hint: 'Name, player ID or #number',
-        onChanged: (value) => setState(() => _search = value),
-        onClose: _toggleSearch,
-        suggestions: _found,
-        noMatchHint: 'Search by name, player ID or #number.',
-        child: body,
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          open: _searching,
+          hint: 'Name, player ID or #number',
+          onChanged: (value) => setState(() => _search = value),
+          onClose: _toggleSearch,
+          suggestions: _found,
+          noMatchHint: 'Search by name, player ID or #number.',
+          child: body,
+        ),
       ),
     );
   }

@@ -29,6 +29,14 @@ import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
+import 'package:gedfa_connect/core/widgets/pull_to_refresh.dart';
+
+/// S11e: the live lists a pull (or the laptop ↻) fetches again on the FA Fixtures.
+final _refreshLists = <ProviderOrFamily>[
+  seasonFixturesProvider,
+  seasonOfficialsProvider,
+];
 
 /// FA: the Fixtures tab (3.0a, mockup F1 and F3). Division | Juvenile,
 /// U13 / U15 / U17 pills for juvenile, matches by matchday, then the
@@ -137,6 +145,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
               }
             },
           ),
+          RefreshButton(lists: _refreshLists),
           const NotificationBell(),
         ],
       ),
@@ -158,58 +167,61 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
           ).toString(),
         ),
       ),
-      body: FloatingSearchLayout(
-        open: _searching,
-        hint: "Find a team's matches",
-        onChanged: (value) => setState(() => _search = value),
-        onClose: _toggleSearch,
-        suggestions: _found,
-        noMatchHint: 'No match in this list has that team. Try another list.',
-        child: fixturesAsync.when(
-          loading: () => const SkeletonList(message: 'Loading fixtures…'),
-          error: (error, _) => ErrorView(
-            message: appErrorMessage(error),
-            onRetry: () => ref.invalidate(seasonFixturesProvider),
-          ),
-          data: (all) {
-            final league = [
-              for (final f in all)
-                if (f.category == _category &&
-                    (!juvenile || _group == null || f.ageGroup == _group))
-                  f,
-            ];
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
-              children: [
-                ResponsiveCenter(
-                  maxWidth: 720,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      viewSwitch,
-                      if (juvenile) ...[
+      body: PullToRefresh(
+        lists: _refreshLists,
+        child: FloatingSearchLayout(
+          open: _searching,
+          hint: "Find a team's matches",
+          onChanged: (value) => setState(() => _search = value),
+          onClose: _toggleSearch,
+          suggestions: _found,
+          noMatchHint: 'No match in this list has that team. Try another list.',
+          child: fixturesAsync.when(
+            loading: () => const SkeletonList(message: 'Loading fixtures…'),
+            error: (error, _) => ErrorView(
+              message: appErrorMessage(error),
+              onRetry: () => ref.invalidate(seasonFixturesProvider),
+            ),
+            data: (all) {
+              final league = [
+                for (final f in all)
+                  if (f.category == _category &&
+                      (!juvenile || _group == null || f.ageGroup == _group))
+                    f,
+              ];
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+                children: [
+                  ResponsiveCenter(
+                    maxWidth: 720,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        viewSwitch,
+                        if (juvenile) ...[
+                          const SizedBox(height: 12),
+                          FilterPills<AgeGroup?>(
+                            pills: [
+                              const FilterPill(null, 'All'),
+                              for (final g in AgeGroup.values)
+                                FilterPill(g, g.label),
+                            ],
+                            selected: _group,
+                            onChanged: (g) => setState(() {
+                              _group = g;
+                              _round = null;
+                            }),
+                          ),
+                        ],
                         const SizedBox(height: 12),
-                        FilterPills<AgeGroup?>(
-                          pills: [
-                            const FilterPill(null, 'All'),
-                            for (final g in AgeGroup.values)
-                              FilterPill(g, g.label),
-                          ],
-                          selected: _group,
-                          onChanged: (g) => setState(() {
-                            _group = g;
-                            _round = null;
-                          }),
-                        ),
+                        ..._content(league, officialsAsync.value),
                       ],
-                      const SizedBox(height: 12),
-                      ..._content(league, officialsAsync.value),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
