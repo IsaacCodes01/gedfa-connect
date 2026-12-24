@@ -7,12 +7,16 @@ import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/match_details_screen.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_screen.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
+import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -31,6 +35,8 @@ import 'package:gedfa_connect/features/player_checks/presentation/check_players_
 import 'package:gedfa_connect/features/players/data/player_photos.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_live_logs.dart';
 
 /// Records the commissioner's saves instead of writing (3.6b).
 class _FakeChecks implements PlayerCheckRepository {
@@ -190,6 +196,7 @@ void main() {
     Map<String, MatchOfficials>? officials,
     _FakeChecks? checks,
     MatchPlayerChecks? found,
+    LiveLog? log,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -201,6 +208,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          // 4a2: the live log so far (none), and a signal
+          liveLogRepositoryProvider.overrideWithValue(FakeLiveLogs(log)),
+          isOnlineProvider.overrideWith((ref) => Stream.value(true)),
           appUserProvider.overrideWith(
             (ref) => Stream.value(
               const AppUser(
@@ -451,27 +461,71 @@ void main() {
   testWidgets('4a1: only the main referee gets the report, from kick-off', (
     tester,
   ) async {
-    Future<void> open(String id, OfficialPlace place) => pump(
-      tester,
-      MatchDetailsScreen(
-        key: ValueKey('$id $place'),
-        fixtureId: id,
-        isOfficial: true,
-      ),
-      const Size(360, 3200),
-      Brightness.light,
-      officials: {
-        id: MatchOfficials(fixtureId: id, places: {place: me}),
-      },
-    );
+    Future<void> open(
+      String id,
+      OfficialPlace place, {
+      LiveLog? log,
+      bool isFa = false,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        MatchDetailsScreen(fixtureId: id, isOfficial: !isFa, isFa: isFa),
+        const Size(360, 3200),
+        Brightness.light,
+        officials: {
+          id: MatchOfficials(fixtureId: id, places: {place: me}),
+        },
+        log: log,
+      );
+    }
+
     await open('m0', OfficialPlace.referee); // played
     expect(find.text('Write the report'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
+    expect(
+      find.text('Nobody kept a live log. Fill it in from your notes.'),
+      findsOneWidget,
+    );
+    expect(find.text('Open the live log'), findsNothing);
+    await open(
+      'm0',
+      OfficialPlace.referee,
+      log: const LiveLog(
+        stage: LiveStage.finished,
+        byName: 'Nii Boateng',
+        events: {
+          1: MatchEvent(
+            id: 1,
+            type: MatchEventType.card,
+            teamId: 'kwa',
+            playerId: 'p1',
+            minute: 9,
+          ),
+        },
+      ),
+    );
+    expect(
+      find.text(
+        'Already filled from the live log. Check it against your notes; '
+        '1 card needs a reason.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Check the report'), findsOneWidget);
+
+    // 4a2: the 4th official, or the commissioner when there is none
     await open('m0', OfficialPlace.fourth);
     expect(find.text('Your match report'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
+    expect(find.text('You are the 4th official'), findsOneWidget);
+    expect(find.text('Open the live log'), findsOneWidget);
+    await open('m0', OfficialPlace.commissioner, isFa: true);
+    expect(find.text('You are the commissioner'), findsOneWidget);
+    await open('m0', OfficialPlace.assistant1);
+    expect(find.text('Open the live log'), findsNothing);
     await open('live', OfficialPlace.referee); // kicks off in 30 minutes
     expect(find.text('Your match report'), findsNothing);
+    await open('live', OfficialPlace.fourth);
+    expect(find.text('Open the live log'), findsNothing);
   });
 
   testWidgets('3.3: the PDF waits for the lock for an official', (

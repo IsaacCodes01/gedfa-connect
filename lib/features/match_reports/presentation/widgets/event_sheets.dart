@@ -18,6 +18,7 @@ class ReportContext {
     required this.report,
     required this.clock,
     required this.subsBase,
+    this.nowMinute,
   });
 
   final Fixture fixture;
@@ -26,6 +27,9 @@ class ReportContext {
 
   /// Substitutions allowed (League settings).
   final int subsBase;
+
+  /// Live log: the minute being played, to start the minute box on.
+  final int? nowMinute;
 
   FixtureSide side(String teamId) =>
       fixture.isHome(teamId) ? fixture.home : fixture.away;
@@ -551,7 +555,9 @@ class _EventSheetState extends State<_EventSheet> {
     super.initState();
     final e = widget.editing;
     final last = _report.timeline.lastOrNull;
-    _minute = TextEditingController(text: '${e?.minute ?? last?.minute ?? 1}');
+    _minute = TextEditingController(
+      text: '${e?.minute ?? widget.match.nowMinute ?? last?.minute ?? 1}',
+    );
     _added = TextEditingController(
       text: (e?.added ?? 0) > 0 ? '${e!.added}' : '',
     );
@@ -824,6 +830,8 @@ class _EventSheetState extends State<_EventSheet> {
                     ? 'Reason, only if there was one'
                     : second
                     ? 'Reason: second yellow card'
+                    : _report.live
+                    ? 'Reason (the referee can add it later)'
                     : 'Reason',
                 style: TextStyle(
                   fontSize: 12,
@@ -1047,7 +1055,7 @@ class _ViewSheet extends StatelessWidget {
         ? 'Second yellow card'
         : r.needsReason(e)
         ? 'Reason needed'
-        : e.reason ?? '';
+        : e.reason ?? (e.isCard ? 'No reason yet' : '');
 
     return _SheetFrame(
       glyph: glyph,

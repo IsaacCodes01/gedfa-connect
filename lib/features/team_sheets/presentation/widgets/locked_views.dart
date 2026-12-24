@@ -60,9 +60,13 @@ class LoadProblemLine extends StatelessWidget {
     required this.title,
     required this.onRetry,
     this.leading,
+    this.detail = message,
   });
 
   final String title;
+
+  /// The grey line: what may be wrong.
+  final String detail;
   final Widget? leading;
   final VoidCallback onRetry;
 
@@ -88,7 +92,7 @@ class LoadProblemLine extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  message,
+                  detail,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: scheme.onSurfaceVariant,

@@ -293,6 +293,8 @@ class EventText extends StatelessWidget {
 
     final reason = report.isSecondYellow(e)
         ? 'Second yellow card'
+        : (e.reason ?? '').trim().isEmpty && e.isCard
+        ? 'No reason yet' // the live log: the referee adds it
         : (e.reason ?? '').trim();
     return Column(
       crossAxisAlignment: alignEnd

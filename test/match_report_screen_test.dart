@@ -16,8 +16,11 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
@@ -31,6 +34,8 @@ import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_live_logs.dart';
 
 // 4a1: the referee's report on the screen (mockup 4a, option A)
 
@@ -104,6 +109,8 @@ TeamSheet _sheet(String team) => TeamSheet(
 
 void main() {
   late SharedPreferences prefs;
+  late FakeLiveLogs gedfa;
+  setUp(() => gedfa = FakeLiveLogs());
 
   Future<void> pump(
     WidgetTester tester, {
@@ -116,6 +123,7 @@ void main() {
     bool sheetsFail = false,
     bool calm = false,
     double textScale = 1,
+    bool live = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -126,6 +134,7 @@ void main() {
       retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        liveLogRepositoryProvider.overrideWithValue(gedfa),
         appUserProvider.overrideWith(
           (ref) => Stream.value(AppUser(uid: uid, role: UserRole.referee)),
         ),
@@ -183,10 +192,15 @@ void main() {
             routes: [
               GoRoute(
                 path: '/s',
-                builder: (_, _) => MatchReportScreen(
-                  fixtureId: 'm1',
-                  now: now ?? _kickoff.add(const Duration(hours: 3)),
-                ),
+                builder: (_, _) => live
+                    ? LiveLogScreen(
+                        fixtureId: 'm1',
+                        now: now ?? _kickoff.add(const Duration(minutes: 22)),
+                      )
+                    : MatchReportScreen(
+                        fixtureId: 'm1',
+                        now: now ?? _kickoff.add(const Duration(hours: 3)),
+                      ),
               ),
             ],
           ),
@@ -569,6 +583,248 @@ void main() {
     await tap(tester, find.text('Dissent by word or action'));
     await tap(tester, find.text("Add card · 90'"));
     expect(saved()!.events, hasLength(10));
+  });
+
+  // ---------- 4a2: the live log ----------
+
+  LiveLog logOf(
+    List<MatchEvent> events, {
+    Map<int, int> added = const {},
+    LiveStage stage = LiveStage.first,
+    DateTime? secondHalfAt,
+  }) => LiveLog(
+    events: {for (final e in events) e.id: e},
+    addedTime: added,
+    stage: stage,
+    secondHalfAt: secondHalfAt,
+    byName: 'Nii Boateng',
+  );
+  MatchEvent logged(
+    int id,
+    String who,
+    int minute, {
+    GoalKind goal = GoalKind.open,
+    String? reason,
+    bool card = false,
+  }) => MatchEvent(
+    id: id,
+    type: card ? MatchEventType.card : MatchEventType.goal,
+    teamId: who.substring(0, 3),
+    playerId: who,
+    minute: minute,
+    goal: goal,
+    reason: reason,
+  );
+
+  for (final b in Brightness.values) {
+    for (final size in const [
+      Size(320, 568),
+      Size(375, 667),
+      Size(1280, 760),
+    ]) {
+      testWidgets('the live log, ${size.width} wide, ${b.name}', (
+        tester,
+      ) async {
+        gedfa.server = logOf(
+          full.events.take(4).toList(),
+          added: {0: 2},
+          stage: LiveStage.second,
+          secondHalfAt: _kickoff.add(const Duration(minutes: 60)),
+        );
+        await pump(
+          tester,
+          live: true,
+          uid: 'r2',
+          size: size,
+          b: b,
+          now: _kickoff.add(const Duration(minutes: 81)),
+        );
+        expect(find.text("Second half · 67'"), findsOneWidget);
+        expect(find.text('4th official · Matchday 7'), findsOneWidget);
+        expect(
+          find.text(size.width < 360 ? 'Synced' : 'Saved and synced'),
+          findsOneWidget,
+        );
+        expect(find.text('No reason yet'), findsOneWidget);
+        expect(find.text('Reason needed'), findsNothing);
+        expect(find.text('Full time'), findsOneWidget);
+        await shot(tester, 'live_${size.width.toInt()}_${b.name}');
+      });
+    }
+  }
+
+  testWidgets('from the bench: a goal, a card, both halves, full time', (
+    tester,
+  ) async {
+    await pump(tester, live: true, uid: 'r2');
+    expect(find.text("First half · 23'"), findsOneWidget);
+    await tap(tester, find.text('Goal'));
+    await tap(tester, player('11 Yaw Sarpong'));
+    // It starts on the minute being played
+    await tap(tester, find.text("Add goal · 23'"));
+    expect(gedfa.server!.events.values.single.playerId, 'ruf11');
+    await tap(tester, find.text('Card'));
+    await tap(tester, player('4 Sam Arthur'));
+    expect(find.text('Reason (the referee can add it later)'), findsOneWidget);
+    await shot(tester, 'live_card');
+    await tap(tester, find.text("Add card · 23'"));
+    expect(gedfa.server!.events, hasLength(2));
+
+    await tap(tester, find.text('Half-time'));
+    await tap(tester, inSheet(find.byTooltip('One more')));
+    await tap(tester, find.text('Save · +1'));
+    expect(gedfa.server!.stage, LiveStage.halfTime);
+    expect(gedfa.server!.addedTime, {0: 1});
+    await tap(tester, find.text('Start the second half'));
+    expect(gedfa.server!.stage, LiveStage.second);
+    await tap(tester, find.text('Full time'));
+    await tap(tester, find.text('Save · +0'));
+    expect(gedfa.server!.isFinished, isTrue);
+    expect(find.text('Finished. The referee takes over'), findsOneWidget);
+    // A correction after the whistle still goes through
+    await tap(tester, find.text("23'").first);
+    await tap(tester, find.text('Remove'));
+    expect(gedfa.server!.events, hasLength(1));
+  });
+
+  testWidgets('no signal: saved on the phone, then synced by itself', (
+    tester,
+  ) async {
+    gedfa.loseSignal();
+    await pump(tester, live: true, uid: 'r2');
+    await tap(tester, find.text('Goal'));
+    await tap(tester, player('11 Yaw Sarpong'));
+    await tap(tester, find.text("Add goal · 23'"));
+    expect(find.text('Saved on this phone'), findsOneWidget);
+    expect(find.text('11 Y. Sarpong'), findsOneWidget);
+    gedfa.signalBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Saved and synced'), findsOneWidget);
+  });
+
+  testWidgets('GEDFA says no: it says so, and nothing is lost', (tester) async {
+    gedfa.refuse = true;
+    await pump(tester, live: true, uid: 'r2');
+    await tap(tester, find.text('Goal'));
+    await tap(tester, player('11 Yaw Sarpong'));
+    await tap(tester, find.text("Add goal · 23'"));
+    expect(find.text('Not sent'), findsOneWidget);
+    expect(find.text('11 Y. Sarpong'), findsOneWidget);
+    expect(find.text("The last entries weren't accepted"), findsOneWidget);
+    expect(find.textContaining('Check the internet'), findsNothing);
+    await shot(tester, 'live_refused');
+    gedfa.refuse = false;
+    await tap(tester, find.text('Try again'));
+    expect(find.text('Saved and synced'), findsOneWidget);
+  });
+
+  testWidgets('the live log: not the referee, not before kick-off', (
+    tester,
+  ) async {
+    await pump(tester, live: true);
+    expect(find.text('Only the 4th official'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      live: true,
+      uid: 'r2',
+      now: _kickoff.subtract(const Duration(minutes: 1)),
+    );
+    expect(find.text('Not yet'), findsOneWidget);
+  });
+
+  testWidgets('the report opens filled, and follows the log until touched', (
+    tester,
+  ) async {
+    gedfa.server = logOf(
+      [logged(1000, 'ruf9', 23), logged(1001, 'ojo4', 31, card: true)],
+      added: {0: 2},
+    );
+    await pump(tester);
+    expect(
+      find.textContaining(
+        'Filled from the live log of N. Boateng, 4th official. '
+        '1 card needs a reason.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('+2 added'), findsOneWidget);
+    await shot(tester, 'report_filled');
+    // Still being logged: it comes in by itself
+    gedfa.arrive(
+      logOf([...gedfa.server!.events.values, logged(1002, 'ojo10', 50)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('10 I. Donkor'), findsOneWidget);
+    expect(saved(), isNull);
+    // The first change makes it the referee's own
+    await tap(tester, find.text('Reason needed'));
+    await tap(tester, find.text('Persistent offences'));
+    await tap(tester, find.text("Save card · 31'"));
+    expect(saved()!.events, hasLength(3));
+    expect(find.textContaining('New from the live log'), findsNothing);
+  });
+
+  for (final (size, b) in const [
+    (Size(375, 667), Brightness.light),
+    (Size(320, 568), Brightness.dark),
+  ]) {
+    testWidgets('New from the live log: Add, Add all, ${size.width} wide', (
+      tester,
+    ) async {
+      final mine = MatchReport(
+        fixtureId: 'm1',
+        homeId: 'ruf',
+        awayId: 'ojo',
+        events: [logged(1, 'ruf11', 66)],
+      );
+      gedfa.server = logOf([
+        logged(2000, 'ruf11', 68),
+        logged(2001, 'ojo9', 77, goal: GoalKind.penalty),
+        logged(2002, 'ojo5', 83, goal: GoalKind.own),
+        logged(2003, 'ruf6', 85, card: true, reason: 'Delaying the restart'),
+      ]);
+      await pump(tester, draft: mine, size: size, b: b);
+      expect(find.text('New from the live log (4)'), findsOneWidget);
+      expect(find.text("You have this at 66'"), findsOneWidget);
+      expect(find.text('OJO · Penalty'), findsOneWidget);
+      expect(find.text('Own goal (OJO)'), findsOneWidget);
+      await shot(tester, 'news_${size.width.toInt()}');
+      await tap(tester, find.text('Add').at(1)); // the penalty
+      expect(saved()!.events, hasLength(2));
+      await tap(tester, find.text('Add all (2)'));
+      expect(saved()!.events, hasLength(4));
+      // What the referee has already is left for them to decide
+      expect(find.text('New from the live log (1)'), findsOneWidget);
+      expect(saved()!.events.first.minute, 66);
+      expect(tester.widget<FlipScoreBoard>(find.byType(FlipScoreBoard)).score, (
+        2,
+        1,
+      ));
+    });
+  }
+
+  testWidgets('corrected in the log: Use puts it in the place of the old one', (
+    tester,
+  ) async {
+    final first = logOf([logged(1000, 'ruf9', 23)]);
+    gedfa.server = logOf([logged(1000, 'ruf10', 23)]);
+    await pump(
+      tester,
+      draft: const MatchReport(
+        fixtureId: 'm1',
+        homeId: 'ruf',
+        awayId: 'ojo',
+      ).take(first.events.values),
+    );
+    expect(
+      find.text("Corrected in the log. You have 9 B. Mensah, 23'"),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Use'));
+    expect(saved()!.events.single.playerId, 'ruf10');
+    expect(find.textContaining('New from the live log'), findsNothing);
   });
 
   group('the number flips', () {

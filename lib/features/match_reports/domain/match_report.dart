@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
@@ -73,6 +75,25 @@ class MatchEvent {
     assistId: id,
     reason: reason,
   );
+
+  MatchEvent withId(int id) => MatchEvent(
+    id: id,
+    type: type,
+    teamId: teamId,
+    playerId: playerId,
+    minute: minute,
+    added: added,
+    goal: goal,
+    assistId: assistId,
+    card: card,
+    onId: onId,
+    reason: reason,
+    serious: serious,
+  );
+
+  /// Everything about it in one line: two events with the same
+  /// fingerprint are the same event, word for word (4a2).
+  String get fingerprint => jsonEncode(toMap());
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -268,6 +289,8 @@ class MatchReport {
     this.addedTime = const {},
     this.squads = const {},
     this.savedAt,
+    this.live = false,
+    this.fromLog = const {},
   });
 
   final String fixtureId;
@@ -284,6 +307,15 @@ class MatchReport {
   /// When the draft was last saved on this device; null = nothing written.
   final DateTime? savedAt;
 
+  /// This is the live log (4a2), not the report: a card's reason may wait.
+  final bool live;
+
+  /// What the referee took from the live log: the entry's ID → its
+  /// fingerprint then. So nothing comes twice, a removed one stays away,
+  /// and a later correction in the log is noticed. An event taken keeps
+  /// the log's ID.
+  final Map<int, String> fromLog;
+
   String otherTeam(String teamId) => teamId == homeId ? awayId : homeId;
   ReportSquad squad(String teamId) => squads[teamId] ?? const ReportSquad();
 
@@ -292,6 +324,7 @@ class MatchReport {
     Map<int, int>? addedTime,
     Map<String, ReportSquad>? squads,
     DateTime? savedAt,
+    Map<int, String>? fromLog,
   }) => MatchReport(
     fixtureId: fixtureId,
     homeId: homeId,
@@ -300,6 +333,8 @@ class MatchReport {
     addedTime: addedTime ?? this.addedTime,
     squads: squads ?? this.squads,
     savedAt: savedAt ?? this.savedAt,
+    live: live,
+    fromLog: fromLog ?? this.fromLog,
   );
 
   int get nextId => events.fold(0, (m, e) => e.id > m ? e.id : m) + 1;
@@ -401,7 +436,12 @@ class MatchReport {
           );
 
   bool needsReason(MatchEvent e) =>
-      e.isCard && (e.reason ?? '').trim().isEmpty && !isSecondYellow(e);
+      !live &&
+      e.isCard &&
+      (e.reason ?? '').trim().isEmpty &&
+      !isSecondYellow(e);
+
+  int get reasonsMissing => events.where(needsReason).length;
 
   /// Substitutions that count (head injuries don't).
   int subsUsed(String teamId, {int? without}) => events
@@ -502,6 +542,8 @@ class MatchReport {
     'addedTime': {for (final e in addedTime.entries) '${e.key}': e.value},
     'squads': {for (final e in squads.entries) e.key: e.value.toMap()},
     'savedAt': ?savedAt?.toIso8601String(),
+    if (fromLog.isNotEmpty)
+      'fromLog': {for (final e in fromLog.entries) '${e.key}': e.value},
   };
 
   static MatchReport? fromMap(Object? m) {
@@ -526,6 +568,10 @@ class MatchReport {
           '${e.key}': ReportSquad.fromMap(e.value),
       },
       savedAt: DateTime.tryParse('${m['savedAt']}'),
+      fromLog: {
+        for (final e in (m['fromLog'] as Map? ?? const {}).entries)
+          ?int.tryParse('${e.key}'): '${e.value}',
+      },
     );
   }
 }

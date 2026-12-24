@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -18,7 +19,11 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/renamed_pill.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
@@ -163,6 +168,9 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                   children: [
                     // The main referee's report, from kick-off (4a1)
                     if (widget.isOfficial) _MatchReportCard(fixture: f, now: now),
+                    // The live log from the bench (4a2)
+                    if (widget.isOfficial || widget.isFa)
+                      _LiveLogCard(fixture: f, now: now, isFa: widget.isFa),
                     const DashboardSectionTitle(title: 'Match info'),
                     _Info(fixture: f, now: now),
                     if (changes.isNotEmpty) ...[
@@ -1113,43 +1121,118 @@ class _MatchReportCard extends ConsumerWidget {
         !canWriteReport(f, now)) {
       return const SizedBox.shrink();
     }
-    final savedAt = ref.watch(reportDraftProvider(f.id)).report?.savedAt;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: DashboardCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Your match report',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              savedAt == null
-                  ? 'Write the goals, cards and substitutions from your '
-                        'notes. It works with no signal too.'
-                  : 'Draft saved on this device, '
-                        '${formatShortDate(savedAt)} at '
-                        '${formatTime(savedAt)}.',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => context.open(Routes.refereeMatchReport(f.id)),
-              child: Text(
-                savedAt == null ? 'Write the report' : 'Continue the report',
-              ),
-            ),
-          ],
-        ),
+    final draft = ref.watch(reportDraftProvider(f.id)).report;
+    final log = ref.watch(liveLogProvider(f.id)).value;
+    final savedAt = draft?.savedAt;
+    final String detail, button;
+    if (savedAt != null) {
+      final waiting = log == null ? 0 : newsFromLog(draft!, log).length;
+      detail =
+          'Draft saved on this device, ${formatShortDate(savedAt)} at '
+          '${formatTime(savedAt)}.'
+          '${waiting == 0 ? '' : ' $waiting new from the live log.'}';
+      button = 'Continue the report';
+    } else if (log != null && !log.isEmpty) {
+      final missing = log.startReport(f).reasonsMissing;
+      detail =
+          '${log.isFinished ? 'Already filled from the live log.' : 'The live log so far is in it.'}'
+          ' Check it against your notes'
+          '${missing == 0 ? '.' : '; ${reasonsMissingText(missing)}'}';
+      button = 'Check the report';
+    } else {
+      detail = f.isPlayed(now)
+          ? 'Nobody kept a live log. Fill it in from your notes.'
+          : 'Write the goals, cards and substitutions from your notes. '
+                'It works with no signal too.';
+      button = 'Write the report';
+    }
+    return _MatchDayTask(
+      title: 'Your match report',
+      detail: detail,
+      button: button,
+      onPressed: () => context.open(Routes.refereeMatchReport(f.id)),
+    );
+  }
+}
+
+/// The way into the live log (4a2): only for the 4th official, or the
+/// commissioner when there is none, from kick-off.
+class _LiveLogCard extends ConsumerWidget {
+  const _LiveLogCard({
+    required this.fixture,
+    required this.now,
+    required this.isFa,
+  });
+
+  final Fixture fixture;
+  final DateTime now;
+  final bool isFa;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = fixture;
+    final uid = ref.watch(appUserProvider).value?.uid;
+    final officials = ref.watch(matchOfficialsProvider(f.id)).value;
+    if (!isLiveLogger(officials, uid) || !canWriteReport(f, now)) {
+      return const SizedBox.shrink();
+    }
+    final state = ref.watch(liveLogWriterProvider(f.id));
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    return _MatchDayTask(
+      title: 'You are the ${liveLogPlace(officials) == OfficialPlace.fourth ? '4th official' : 'commissioner'}',
+      detail: !online || !state.isSynced
+          ? 'No signal. What you log is safe on this phone and syncs by '
+                'itself later.'
+          : 'Log goals, cards, substitutions and added time from the bench. '
+                'The referee checks it after the match.',
+      button: 'Open the live log',
+      onPressed: () => context.open(
+        isFa ? Routes.adminLiveLog(f.id) : Routes.refereeLiveLog(f.id),
       ),
     );
   }
+}
+
+/// Something to do on match day: what, why, and the button.
+class _MatchDayTask extends StatelessWidget {
+  const _MatchDayTask({
+    required this.title,
+    required this.detail,
+    required this.button,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String detail;
+  final String button;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: DashboardCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onPressed, child: Text(button)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Players check (3.6b, MC1): only for the match's commissioner. Before

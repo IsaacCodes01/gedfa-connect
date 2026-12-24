@@ -41,6 +41,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/season_draft_screen
 import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
@@ -432,7 +433,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                       viewer: SheetViewer.fa,
                     ),
                   ),
-                  // An FA official who is the commissioner (3.6b)
+                  // An FA official who is the commissioner (3.6b, 4a2)
+                  GoRoute(
+                    path: 'match/:id/live-log',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => LiveLogScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      isFa: true,
+                    ),
+                  ),
                   GoRoute(
                     path: 'match/:id/check',
                     parentNavigatorKey: rootNavigatorKey,
@@ -834,6 +843,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'match/:id/report',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => MatchReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  // The live log from the bench (4a2)
+                  GoRoute(
+                    path: 'match/:id/live-log',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => LiveLogScreen(
                       fixtureId: state.pathParameters['id']!,
                     ),
                   ),

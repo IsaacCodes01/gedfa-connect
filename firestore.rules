@@ -1700,6 +1700,98 @@ service cloud.firestore {
           && isValidPlayerCheck(fixtureId);
       }
 
+      // ---------- liveLogs/{fixtureId} (4a2) ----------
+      // Goals, cards, substitutions and added time, logged from the bench
+      // by the match's 4th official, or by the commissioner when no 4th
+      // official is appointed (Isaac, 24 Dec 2026). The referee's report
+      // is filled from it. ONE entry per write (`changed`): an event's ID,
+      // or 'period' for a half's added time and stage. From kick-off (5
+      // minutes early, for a phone whose clock runs ahead); it ends with
+      // the referee's Send (4b). Entries made offline arrive later.
+      function isLiveLogEvent(e, key, sheet) {
+        let players = sheet.get('starters', []).concat(sheet.get('bench', []));
+        return e.keys().hasOnly(['id', 'type', 'teamId', 'playerId', 'minute', 'added',
+                                 'goal', 'assistId', 'card', 'onId', 'reason', 'serious'])
+          && e.id is int
+          && string(e.id) == key
+          && e.minute is int && e.minute >= 1 && e.minute <= 120
+          && e.get('added', 0) is int && e.get('added', 0) >= 0 && e.get('added', 0) <= 20
+          && isText(e.get('reason', '-'), 1, 60)
+          && e.get('serious', false) is bool
+          && ((e.type == 'goal'
+                && e.playerId in players
+                && e.get('goal', '') in ['open', 'penalty', 'own']
+                && (!('assistId' in e)
+                    || (e.goal == 'open' && e.assistId in players && e.assistId != e.playerId))
+                && !('card' in e) && !('onId' in e))
+            || (e.type == 'card'
+                // A coach or manager: their place on the sheet
+                && (e.playerId in players || e.playerId.matches('official-[0-9]'))
+                && e.get('card', '') in ['yellow', 'red']
+                && !('goal' in e) && !('assistId' in e) && !('onId' in e))
+            || (e.type == 'sub'
+                && e.playerId in players
+                && e.get('onId', '') in sheet.get('bench', [])
+                && e.onId != e.playerId
+                && !('goal' in e) && !('assistId' in e) && !('card' in e)));
+      }
+
+      function isLiveLogPeriod(data) {
+        let added = data.get('addedTime', {});
+        return data.stage in ['first', 'halfTime', 'second', 'finished']
+          && (data.get('secondHalfAt', null) == null || data.secondHalfAt is timestamp)
+          && added is map
+          && added.keys().hasOnly(['0', '1', '2', '3'])
+          && added.get('0', 0) is int && added.get('0', 0) >= 0 && added.get('0', 0) <= 20
+          && added.get('1', 0) is int && added.get('1', 0) >= 0 && added.get('1', 0) <= 20
+          && added.get('2', 0) is int && added.get('2', 0) >= 0 && added.get('2', 0) <= 20
+          && added.get('3', 0) is int && added.get('3', 0) >= 0 && added.get('3', 0) <= 20;
+      }
+
+      function isValidLiveLog(fixtureId) {
+        let data = request.resource.data;
+        let before = resource == null ? {} : resource.data;
+        let events = data.get('events', {});
+        let old = before.get('events', {});
+        let key = data.changed;
+        let fixture = get(fixtureDoc(fixtureId)).data;
+        let officials = get(fixtureOfficialDoc(fixtureId)).data.get('officials', {});
+        let place = officials.get('fourth', null) != null ? 'fourth' : 'commissioner';
+        return officials.get(place, {}).get('uid', '') == request.auth.uid
+          && data.place == place
+          && data.keys().hasOnly(['fixtureId', 'events', 'addedTime', 'stage', 'secondHalfAt',
+                                  'changed', 'by', 'byName', 'place', 'updatedAt'])
+          && data.fixtureId == fixtureId
+          && data.by == request.auth.uid
+          && isText(data.byName, 1, 80)
+          && data.updatedAt == request.time
+          && fixture.status == 'scheduled'
+          && fixture.get('kickoffAt', null) != null
+          && request.time + duration.value(5, 'm') >= fixture.kickoffAt
+          && events is map
+          && events.size() <= 100
+          && (key == 'period'
+                ? events == old && isLiveLogPeriod(data)
+                : (key.matches('[0-9]{1,16}')
+                    && events.diff(old).affectedKeys().hasOnly([key])
+                    && data.get('addedTime', {}) == before.get('addedTime', {})
+                    && data.get('stage', '') == before.get('stage', '')
+                    && data.get('secondHalfAt', null) == before.get('secondHalfAt', null)
+                    // Not there any more = removed
+                    && (!(key in events)
+                        || (events[key].teamId in [fixture.home.id, fixture.away.id]
+                            && isLiveLogEvent(events[key], key,
+                                 get(/databases/$(database)/documents/districts/$(districtId)/teamSheets/$(fixtureId + '_' + events[key].teamId)).data)))));
+      }
+
+      match /liveLogs/{fixtureId} {
+        // The FA, and the match's officials (now, or taken off after the
+        // lock): the same people as the players check. Never the clubs:
+        // they see the result when the FA approves the report (4c).
+        allow get: if request.auth != null && mayReadPlayerCheck(fixtureId);
+        allow create, update: if request.auth != null && isValidLiveLog(fixtureId);
+      }
+
       // ---------- fixtureDrafts/{draftId} (3.0b) ----------
       // "Make the season": a draft the FA saved for later. FA only; nobody
       // else sees it. Each match is checked when it is published.

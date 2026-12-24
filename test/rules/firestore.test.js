@@ -19,6 +19,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  FieldPath,
   Timestamp,
   collection,
   deleteDoc,
@@ -5444,6 +5445,147 @@ describe('Players check (3.6b)', () => {
       await setDoc(doc(context.firestore(), `${D}/users/ref3`), { role: 'referee', name: 'Yaw Mensah' });
     });
     await assertFails(getDoc(ref(dbAs('ref3'))));
+  });
+});
+
+describe('Live log (4a2)', () => {
+  const ref = (db) => doc(db, `${D}/liveLogs/f1`);
+  const MIN = 60000;
+  const REF1 = { uid: 'ref1', name: 'Ebo Quaye' };
+  const REF2 = { uid: 'ref2', name: 'Esi Owusu' };
+  const REF3 = { uid: 'ref3', name: 'Yaw Mensah' };
+
+  /** f1 kicked off [minutes] ago; ref1 referees, ref2 is the 4th official,
+   *  ref3 the commissioner; ref4 has nothing to do with it. */
+  async function seedMatch({ minutes = 20, officials = { referee: REF1, fourth: REF2, commissioner: REF3 }, fixture = {} } = {}) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const uid of ['ref2', 'ref3', 'ref4']) {
+        await setDoc(doc(db, `${D}/users/${uid}`), { role: 'referee', name: uid });
+      }
+      await setDoc(doc(db, `${D}/fixtures/f1`),
+        fixtureData({ kickoffAt: Timestamp.fromMillis(Date.now() - minutes * MIN), ...fixture }));
+      await setDoc(doc(db, `${D}/fixtureOfficials/f1`), {
+        fixtureId: 'f1', season: '2026-27', officials,
+        officialIds: Object.values(officials).map((o) => o.uid), updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+      await setDoc(doc(db, `${D}/teamSheets/f1_royal`), {
+        fixtureId: 'f1', teamId: 'royal', starters: ['p1', 'p2'], bench: ['p3'], savedBy: 'admin1', savedAt: Timestamp.now(),
+      });
+    });
+  }
+
+  const goal = (changes = {}) => ({ id: 1000, type: 'goal', teamId: 'royal', playerId: 'p1', minute: 23, goal: 'open', ...changes });
+  const card = (changes = {}) => ({ id: 1001, type: 'card', teamId: 'royal', playerId: 'p2', minute: 31, card: 'yellow', ...changes });
+  const sub = (changes = {}) => ({ id: 1002, type: 'sub', teamId: 'royal', playerId: 'p1', onId: 'p3', minute: 58, ...changes });
+  const head = (by = 'ref2', place = 'fourth') => ({ fixtureId: 'f1', by, byName: 'Esi Owusu', place, updatedAt: serverTimestamp() });
+
+  /** The app's save of one event (null removes it): only its own fields. */
+  function log(db, e, { by = 'ref2', place = 'fourth', key = `${e.id}`, remove = false, extra = {} } = {}) {
+    const top = { ...head(by, place), changed: key, ...extra };
+    return setDoc(ref(db), { ...top, events: { [key]: remove ? deleteField() : e } },
+      { mergeFields: [...Object.keys(top), new FieldPath('events', key)] });
+  }
+  function period(db, stage, addedTime, { secondHalfAt } = {}) {
+    const data = { ...head(), changed: 'period', stage, addedTime, ...(secondHalfAt ? { secondHalfAt } : {}) };
+    return setDoc(ref(db), data, { mergeFields: Object.keys(data) });
+  }
+
+  it('the 4th official logs a goal, a card with no reason, a substitution; corrects and removes one', async () => {
+    await seedMatch();
+    const db = dbAs('ref2');
+    await assertSucceeds(log(db, goal()));
+    await assertSucceeds(log(db, card()));
+    await assertSucceeds(log(db, sub({ reason: 'Head injury', serious: true })));
+    await assertSucceeds(log(db, goal({ assistId: 'p2' })));
+    await assertSucceeds(log(db, goal({ minute: 45, added: 2, goal: 'penalty' }))); // the assist goes
+    await assertSucceeds(log(db, card({ id: 1004, playerId: 'official-1', reason: 'Dissent' })));
+    await assertSucceeds(log(db, card(), { remove: true }));
+    const saved = (await getDoc(ref(db))).data();
+    assert.deepEqual(Object.keys(saved.events).sort(), ['1000', '1002', '1004']);
+    assert.equal('assistId' in saved.events['1000'], false);
+  });
+
+  it('half-time with its added time, the second half, full time', async () => {
+    await seedMatch();
+    const db = dbAs('ref2');
+    await assertSucceeds(log(db, goal()));
+    await assertSucceeds(period(db, 'halfTime', { 0: 2 }));
+    await assertSucceeds(period(db, 'second', { 0: 2 }, { secondHalfAt: Timestamp.now() }));
+    await assertSucceeds(log(db, card())); // the period stays as it was
+    await assertSucceeds(period(db, 'finished', { 0: 2, 1: 5 }));
+    await assertFails(period(db, 'finished', { 0: 2, 1: 21 }));
+    await assertFails(period(db, 'finished', { 7: 1 }));
+    await assertFails(period(db, 'extra', { 0: 2 }));
+  });
+
+  it('only the 4th official: not the commissioner, the referee, the FA, a club or another referee', async () => {
+    await seedMatch();
+    await assertFails(log(dbAs('ref3'), goal(), { by: 'ref3', place: 'commissioner' }));
+    await assertFails(log(dbAs('ref3'), goal(), { by: 'ref3' }));
+    await assertFails(log(dbAs('ref1'), goal(), { by: 'ref1' }));
+    await assertFails(log(dbAs('fa1'), goal(), { by: 'fa1' }));
+    await assertFails(log(dbAs('admin1'), goal(), { by: 'admin1' }));
+    await assertFails(log(dbAs('ref4'), goal(), { by: 'ref4' }));
+    await assertFails(log(dbAs('ref2'), goal(), { by: 'ref1' })); // in someone else's name
+  });
+
+  it('no 4th official: the commissioner logs, an FA official too', async () => {
+    await seedMatch({ officials: { referee: REF1, commissioner: REF3 } });
+    await assertSucceeds(log(dbAs('ref3'), goal(), { by: 'ref3', place: 'commissioner' }));
+    await assertFails(log(dbAs('ref3'), card(), { by: 'ref3', place: 'fourth' }));
+    await seedMatch({ officials: { referee: REF1, commissioner: { uid: 'fa1', name: 'Ama Boateng' } } });
+    await assertSucceeds(log(dbAs('fa1'), card(), { by: 'fa1', place: 'commissioner' }));
+  });
+
+  it('from kick-off (5 minutes for a fast clock), and later when the signal is back; not for a postponed match', async () => {
+    await seedMatch({ minutes: -30 });
+    await assertFails(log(dbAs('ref2'), goal()));
+    await seedMatch({ minutes: -3 });
+    await assertSucceeds(log(dbAs('ref2'), goal()));
+    await seedMatch({ minutes: 600 });
+    await assertSucceeds(log(dbAs('ref2'), card()));
+    await seedMatch({ fixture: { status: 'postponed' } });
+    await assertFails(log(dbAs('ref2'), sub()));
+  });
+
+  it('a person on that team\'s sheet, a sensible minute, nothing else in the entry', async () => {
+    await seedMatch();
+    const db = dbAs('ref2');
+    await assertFails(log(db, goal({ playerId: 'p9' })));
+    await assertFails(log(db, goal({ teamId: 'other' })));
+    await assertFails(log(db, goal({ playerId: 'official-1' })));
+    await assertFails(log(db, goal({ minute: 0 })));
+    await assertFails(log(db, goal({ minute: 121 })));
+    await assertFails(log(db, goal({ added: 21 })));
+    await assertFails(log(db, goal({ goal: 'penalty', assistId: 'p2' })));
+    await assertFails(log(db, goal({ assistId: 'p1' })));
+    await assertFails(log(db, sub({ onId: 'p2' }))); // started
+    await assertFails(log(db, card({ card: 'blue' })));
+    await assertFails(log(db, card({ reason: 'x'.repeat(61) })));
+    await assertFails(log(db, goal({ photoUrl: 'x' })));
+    await assertFails(log(db, goal(), { extra: { score: '1-0' } }));
+    await assertFails(log(db, goal(), { key: '999' })); // under another ID
+  });
+
+  it('one entry per write: no second event, no period slipped in', async () => {
+    await seedMatch();
+    const db = dbAs('ref2');
+    await assertFails(setDoc(ref(db), { ...head(), changed: '1000', events: { 1000: goal(), 1001: card() } }));
+    await assertFails(setDoc(ref(db), { ...head(), changed: '1000', events: { 1000: goal() }, stage: 'finished' }));
+    await assertFails(setDoc(ref(db), { ...head(), changed: 'period', stage: 'first', addedTime: {}, events: { 1000: goal() } }));
+    await assertSucceeds(log(db, goal()));
+    await assertFails(setDoc(ref(db), { ...head(), changed: '1001', events: { 1001: card() } })); // drops the goal
+    await assertFails(deleteDoc(ref(db)));
+  });
+
+  it('read by the FA and the match officials, with nothing logged yet too; never by a club', async () => {
+    await seedMatch();
+    for (const uid of ['fa1', 'ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
+    await assertSucceeds(log(dbAs('ref2'), goal()));
+    for (const uid of ['fa1', 'ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
+    await assertFails(getDoc(ref(dbAs('admin1'))));
+    await assertFails(getDoc(ref(dbAs('ref4'))));
   });
 });
 

@@ -483,7 +483,21 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] A U15 match: the minutes stop at 80, added time after 40 and 80 (U13: 25 and 50)
 - [ ] iPhone 8, dark mode, and a laptop (players on the right: tap one, then say what happened)
 
+**4a2 The live log** (deploy the rules first; a match past kick-off with a referee, a 4th official and both sheets)
+- [ ] 4th official › the match: "You are the 4th official" › Open the live log. The referee and the commissioner don't have it. Take the 4th official off: now the commissioner has it
+- [ ] Goal: the minute box starts on the minute being played; Add: the score flips and the bar says "Saved and synced"
+- [ ] Card with no reason: allowed, "No reason yet"
+- [ ] Half-time asks for the added time; Start the second half; Full time; then "Finished. The referee takes over"
+- [ ] Internet off: add a goal: "Saved on this phone". Close the app, internet on, open the app: it syncs by itself
+- [ ] Referee › the match: "Already filled from the live log…" › Check the report: everything is there, the card says "Reason needed"
+- [ ] Referee changes something (it is theirs now); the 4th official adds two goals: they wait in "New from the live log"; Add takes one, Add all the rest
+- [ ] The referee writes a goal the 4th official also logs (within 3 minutes): "You have this at 66'", and Add all leaves it out
+- [ ] The 4th official corrects a scorer the referee already took: the box says "Corrected in the log", Use replaces it
+- [ ] Log in as a club: nothing about the live log anywhere
+
 ## Known and accepted
+
+- If the 4th official removes an entry the referee already took, the report keeps it: the referee removes it (4a2).
 
 - The match report's draft (4a1) is on one device: another phone or browser doesn't have it, and clearing the browser's data deletes it.
 - Safari's PDF preview is a picture of the page (3.3d), not Flutter's painting, which drew it white in Safari (3.3c).
