@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
@@ -29,6 +30,7 @@ import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 import 'package:gedfa_connect/features/player_checks/presentation/check_players_screen.dart';
 import 'package:gedfa_connect/features/players/data/player_photos.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records the commissioner's saves instead of writing (3.6b).
 class _FakeChecks implements PlayerCheckRepository {
@@ -192,9 +194,13 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // 4a1: the match report's draft is kept on the device
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           appUserProvider.overrideWith(
             (ref) => Stream.value(
               const AppUser(
@@ -440,6 +446,32 @@ void main() {
       Brightness.light,
     );
     expect(find.text('Open PDF'), findsOneWidget);
+  });
+
+  testWidgets('4a1: only the main referee gets the report, from kick-off', (
+    tester,
+  ) async {
+    Future<void> open(String id, OfficialPlace place) => pump(
+      tester,
+      MatchDetailsScreen(
+        key: ValueKey('$id $place'),
+        fixtureId: id,
+        isOfficial: true,
+      ),
+      const Size(360, 3200),
+      Brightness.light,
+      officials: {
+        id: MatchOfficials(fixtureId: id, places: {place: me}),
+      },
+    );
+    await open('m0', OfficialPlace.referee); // played
+    expect(find.text('Write the report'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open('m0', OfficialPlace.fourth);
+    expect(find.text('Your match report'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await open('live', OfficialPlace.referee); // kicks off in 30 minutes
+    expect(find.text('Your match report'), findsNothing);
   });
 
   testWidgets('3.3: the PDF waits for the lock for an official', (

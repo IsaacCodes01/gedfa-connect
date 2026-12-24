@@ -41,6 +41,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/season_draft_screen
 import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/appoint_round_screen.dart';
@@ -828,6 +829,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.refereeMatches,
                 builder: (_, _) => const RefereeMatchesScreen(),
                 routes: [
+                  // The main referee's match report (4a1)
+                  GoRoute(
+                    path: 'match/:id/report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => MatchReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
                   // The commissioner's players check (3.6b, MC2)
                   GoRoute(
                     path: 'match/:id/check',

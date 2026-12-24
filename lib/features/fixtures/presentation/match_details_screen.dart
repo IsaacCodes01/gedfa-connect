@@ -18,6 +18,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/renamed_pill.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
@@ -160,6 +161,8 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // The main referee's report, from kick-off (4a1)
+                    if (widget.isOfficial) _MatchReportCard(fixture: f, now: now),
                     const DashboardSectionTitle(title: 'Match info'),
                     _Info(fixture: f, now: now),
                     if (changes.isNotEmpty) ...[
@@ -1088,6 +1091,63 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
         const SizedBox(height: 10),
         _OfficialSheetCard(route: Routes.refereeMatchPdf(f.id), locked: true),
       ],
+    );
+  }
+}
+
+/// The way into the match report (4a1): only for the main referee, from
+/// kick-off, first on the page because it is what is left to do.
+class _MatchReportCard extends ConsumerWidget {
+  const _MatchReportCard({required this.fixture, required this.now});
+
+  final Fixture fixture;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = fixture;
+    final me = ref.watch(appUserProvider).value;
+    final officials = ref.watch(matchOfficialsProvider(f.id)).value;
+    if (me == null ||
+        officials?[OfficialPlace.referee]?.uid != me.uid ||
+        !canWriteReport(f, now)) {
+      return const SizedBox.shrink();
+    }
+    final savedAt = ref.watch(reportDraftProvider(f.id)).report?.savedAt;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: DashboardCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Your match report',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              savedAt == null
+                  ? 'Write the goals, cards and substitutions from your '
+                        'notes. It works with no signal too.'
+                  : 'Draft saved on this device, '
+                        '${formatShortDate(savedAt)} at '
+                        '${formatTime(savedAt)}.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () => context.open(Routes.refereeMatchReport(f.id)),
+              child: Text(
+                savedAt == null ? 'Write the report' : 'Continue the report',
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

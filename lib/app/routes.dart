@@ -159,6 +159,10 @@ class Routes {
   static String refereeMatchPdf(String id) =>
       '$refereeMatches/match/$id/official-sheet';
 
+  /// The main referee's match report (4a1), from kick-off.
+  static String refereeMatchReport(String id) =>
+      '$refereeMatches/match/$id/report';
+
   /// The commissioner's players check (3.6b, MC2): from the referee's
   /// area, or the FA's when an FA official is the commissioner.
   static String refereeMatchCheck(String id) =>

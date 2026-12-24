@@ -471,8 +471,21 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Short ones are still pop-ups: Record cash, approve / delete / publish questions, the officials picker
 - [ ] Light and dark, a small phone (the long text never hides behind the keyboard) and a laptop
 
+**4a1 The referee's match report** (a match whose kick-off has passed, both sheets saved)
+- [ ] Main referee › Matches › the match: "Your match report" at the top; before kick-off, and for the other officials, it isn't there
+- [ ] Write the report › Goal: pick the player, type the minute; 45 or 90 opens the small + box; Add: the score flips (the old number falls, the new one lands)
+- [ ] Tap the goal › Add the assist: the scorer and players not on the pitch can't be picked; a penalty or own goal never asks for one; an own goal counts for the other team
+- [ ] Card: Add stays grey until a reason is picked or typed; a second yellow for the same player shows yellow and red
+- [ ] Sub: who goes off, who comes on; the reason may stay empty; a Head injury isn't counted and gives the other team one more
+- [ ] Half-time / Full time › Added time?: set it for each half
+- [ ] Tap any line: Correct it, or Remove; a goal by a player who is no longer on the pitch gets a red line
+- [ ] Turn the internet off with the report open, add a goal, Done for now, open it again: everything is there; "Continue the report" shows when it was saved
+- [ ] A U15 match: the minutes stop at 80, added time after 40 and 80 (U13: 25 and 50)
+- [ ] iPhone 8, dark mode, and a laptop (players on the right: tap one, then say what happened)
+
 ## Known and accepted
 
+- The match report's draft (4a1) is on one device: another phone or browser doesn't have it, and clearing the browser's data deletes it.
 - Safari's PDF preview is a picture of the page (3.3d), not Flutter's painting, which drew it white in Safari (3.3c).
 - Old team requests and old payments keep the old team name.
 - A spelling correction's matches wait for Finish renaming (with the pill).

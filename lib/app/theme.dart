@@ -257,6 +257,20 @@ class AppColors {
     Color(0xFF4B5D6B),
     Color(0xFF365F5A),
   ];
+
+  // 4a1 (mockup 4a-match-report): the drawn match icons (cards, the red
+  // ball of an own goal, the substitution arrows) and the scoreboard's
+  // flipping number cards
+  static const cardYellowLine = Color(0xFFB98F00);
+  static const cardRed = Color(0xFFD3122A);
+  static const cardRedLine = Color(0xFF8E0C1B);
+  static const subOn = Color(0xFF12935A);
+  static const subOff = Color(0xFFDB2B40);
+  static const flapTop = [Color(0xFF2A4D79), Color(0xFF1F3E64)];
+  static const flapBottom = [Color(0xFF17304F), Color(0xFF1C395D)];
+  static const flapEdge = Color(0xFF4A6E9C);
+  static const flapShadow = Color(0xFF040C17);
+  static const boardSoft = Color(0xFFB9C8DA);
 }
 
 /// The coloured icon chips on the dashboard (2.12): a soft background
