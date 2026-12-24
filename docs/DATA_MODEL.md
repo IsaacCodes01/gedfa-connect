@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.90, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.91, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1016,8 +1016,11 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 - **Live log.** During the match the **4th official** (or, if none is appointed, the **commissioner**) logs goals, cards, substitutions and added time from the bench. Offline first: saved on the phone, synced when online. The referee needs no phone on the pitch. After the match the **referee opens the report already filled from the live log**, checks it against their notes, corrects it and sends it; the referee's report is the official one. If nobody logged, the referee fills it from their notes, and may start the draft from kick-off (at half-time, when there are no other officials). Rules: only that match's appointed 4th official / commissioner writes the live log, only for that match, from kick-off to the referee's Send.
 - **Who sees what:** the live log and an unapproved report: the match officials and the FA only. After the FA approves, both clubs see the timeline on Match details and their Home: goals, cards with grey reasons, substitutions, added time, final score. No fan view now (parked).
 - **Assist:** tap a goal, then add the assist if there was one. Drawn boot icon.
+- **New from the live log:** when the referee started the report before the log was finished, later events wait in a box at the top of the report, each with **Add**, and **Add all**. Nothing the referee wrote is ever overwritten; an event the referee already has is marked, and Add all leaves it out.
+- **Scoreboard:** when the score changes, that number flips like a card on a stadium board (the old one falls, the new one lands); with reduced motion it just changes.
+- **Goal icons:** goal = the ball; penalty = a goal frame with the ball in front; own goal = a red ball. Assist = a slim, tilted, grey boot. No assist is asked for penalties and own goals.
 - **Added time** is recorded for each half (+2, +5), each extra-time half too; minutes like 90+4 use it.
-- **Substitution reason is optional:** Injury, Head injury (concussion) or typed. A head-injury substitution isn't one of the 5, and the other team then gets one extra. A serious injury can be noted for the FA.
+- **Substitution reason is optional:** Injury, Head injury (concussion) or typed. A head-injury substitution isn't one of the 5, and the other team then gets one extra, each time. **No limit** on head-injury substitutions (Isaac). A serious injury can be noted for the FA.
 - **Reasons:** every reason list (cards, substitutions, abandoned, walkover / no-show, incidents, protests, FA decisions) also takes a **typed** reason, shown the same way. A card's reason is **optional in the live log, required in the referee's report**.
 - **The minute:** − / + and a field to type into, numbers keyboard, a small + box for added time (45+2 typed in one go works too). It must be a sensible minute (1–90, to 120 in a cup's extra time).
 - **Lodging a protest (4e):** the club official and the team admin lodge it together on the admin's account, or the official gets their own login and submits, or they go to the office and the FA records it.
@@ -1073,6 +1076,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 24 Dec 2026 | v2.91: Phase 4 answers, third round (no limit on head-injury substitutions, "New from the live log", goal icons); no data or rules change yet. |
 | 24 Dec 2026 | v2.90: Isaac's second round for Phase 4 in Section 7 (live log by the 4th official / commissioner, assist by tapping the goal, added time, optional substitution reason, typed reasons, typed minute, ways to lodge a protest); no data or rules change yet. |
 | 24 Dec 2026 | v2.89: Isaac's Phase 4 answers recorded in Section 7 (match report, commissioner's report, card reasons, timeline, played sheet, protests and referee complaints, time limits, fees); no data or rules change yet. |
 | 23 Dec 2026 | v2.88 (S11f, S11g): the Fixtures and referee dropdown menus alike (260 wide, lines that wrap); sheets you type in lifted once over the keyboard and never taller than the screen shows; no data or rules change. |
