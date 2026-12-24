@@ -271,6 +271,9 @@ class PlayerGrid extends StatelessWidget {
         OnOffArrow(on: on, size: 11),
         Text(
           e.minuteText,
+          textScaler: MediaQuery.textScalerOf(
+            context,
+          ).clamp(maxScaleFactor: 1.2),
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
@@ -346,15 +349,13 @@ class PlayerGrid extends StatelessWidget {
                           if (marks.isNotEmpty)
                             Positioned(
                               top: -4,
-                              // From the shirt's right shoulder outwards
-                              left: 0,
-                              right: 0,
-                              child: FractionalTranslation(
-                                translation: const Offset(0.68, 0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: marks,
-                                ),
+                              // From the shirt's right shoulder outwards,
+                              // as wide as it needs ("45+2'" is wider
+                              // than the shirt)
+                              left: 24.5,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: marks,
                               ),
                             ),
                         ],

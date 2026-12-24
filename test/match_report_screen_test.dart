@@ -222,16 +222,6 @@ void main() {
       }
       await loader.load();
     }
-    // Noto stands in for Poppins (which the app downloads)
-    for (final weight in ['regular', '500', '600', '700', '800']) {
-      final file = weight == 'regular' || weight == '500' ? 'Regular' : 'Bold';
-      await (FontLoader(
-        'Poppins_$weight',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-$file.ttf'))).load();
-    }
-    await (FontLoader(
-      'Poppins',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
   });
 
   MatchReport? saved() {
@@ -366,6 +356,33 @@ void main() {
     await pump(tester, size: const Size(320, 568), draft: full, textScale: 1.5);
     await tap(tester, find.text('Card'));
   });
+
+  // GitHub, 24 Dec 2026: the ↓ ↑ minutes were wider than the shirt
+  for (final scale in const [1.0, 1.5]) {
+    testWidgets('subs in added time fit beside the shirts, text $scale', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        size: const Size(320, 568),
+        textScale: scale,
+        draft: full.withEvent(
+          const MatchEvent(
+            id: 30,
+            type: MatchEventType.sub,
+            teamId: 'ruf',
+            playerId: 'ruf2',
+            onId: 'ruf15',
+            minute: 90,
+            added: 12,
+          ),
+        ),
+      );
+      await tap(tester, find.text('Card'));
+      expect(inSheet(find.text("90+12'")), findsNWidgets(2));
+      await shot(tester, 'sheet_card_who_$scale');
+    });
+  }
 
   testWidgets('a goal: who, type the minute, add; saved on the device', (
     tester,

@@ -78,6 +78,7 @@ flutter:
     - assets/images/
     # BK: one logo per bank, <bankId>.png (subfolders are not included above)
     - assets/images/banks/
+    # Poppins and Roboto (google_fonts finds them by file name), Noto Sans
     - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:

@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gedfa_connect/app/app.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
@@ -13,6 +14,8 @@ import 'package:gedfa_connect/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The fonts are in assets/fonts: never fetched, so they work offline
+  GoogleFonts.config.allowRuntimeFetching = false;
   // A page opened on top (push) shows its own address on the web, so a
   // refresh keeps it (3.0f2)
   GoRouter.optionURLReflectsImperativeAPIs = true;

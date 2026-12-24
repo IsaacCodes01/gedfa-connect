@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.92, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.93, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1076,6 +1076,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 24 Dec 2026 | v2.93 (4a1 fix, bundled fonts): no data or rules change. |
 | 24 Dec 2026 | v2.92 (4a1 the referee's report): **no data or rules change**. The draft is kept on the referee's device only (shared preferences, key `matchReportDraft_{uid}_{fixtureId}`: `events`, `addedTime`, a copy of both sheets' players and team officials, `savedAt`); the Firestore collection and its rules come with 4a2 (live log) and 4b (Send). |
 | 24 Dec 2026 | v2.91: Phase 4 answers, third round (no limit on head-injury substitutions, "New from the live log", goal icons); no data or rules change yet. |
 | 24 Dec 2026 | v2.90: Isaac's second round for Phase 4 in Section 7 (live log by the 4th official / commissioner, assist by tapping the goal, added time, optional substitution reason, typed reasons, typed minute, ways to lodge a protest); no data or rules change yet. |

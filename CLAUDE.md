@@ -86,6 +86,9 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
   `final y = cond ? x : null;` local.
 - In a `bottomNavigationBar`, wrap a centred button in `Center(heightFactor: 1, …)`;
   a plain `Center` / `ResponsiveCenter` fills the whole screen there.
+- **Fonts are bundled** (`assets/fonts/`, 24 Dec 2026), never fetched (`allowRuntimeFetching = false`): a new `GoogleFonts` weight needs its
+  file there. `test/flutter_test_config.dart` loads them before every test file. Before a commit run a test file **plain, as GitHub does**,
+  not only with a screenshot option such as `MATCH_REPORT_OUT`.
 - `file_picker ^13.3.0` (12.x clashes with `connectivity_plus`).
 - **A button that shares a row** (in `Expanded` / `Flexible`) gets its label as `OneLine(Text(…))` (`core/widgets/one_line.dart`), so
   its words never stack on a narrow phone (Isaac, 12 Nov 2026); `BusyButton` does it itself. Test: `test/refresh_theme_test.dart`.
