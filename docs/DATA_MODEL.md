@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.88, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.89, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -992,6 +992,27 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 
 **Decided by Isaac (12 Nov 2026):** the **FA's** read-only team sheet shows each player's **ID** too, like the officials' view (3.5c); the opponent's view stays without IDs.
 
+**Answered by Isaac (24 Dec 2026), Phase 4: match reports and protests** (GFA Division One Regulations 2025 where noted). The words of GEDFA's paper referee report, commissioner form and card form are copied when Isaac attaches their photos.
+
+1. **Two reports.** The main referee writes the **match report**. The commissioner writes a separate **commissioner's report** (organisation, crowd and security, pitch, team arrival, the referee's and assistants' performance), seen **only by the FA**.
+2. **Deadline:** 24 h after the final whistle. The referee is reminded before it; the FA's bell is told when a report is late.
+3. **Clubs see only the approved result:** score, goals, cards and substitutions, each with its minute. The referee's notes and the commissioner's report stay with the FA.
+4. **Paperless.** The referee's Send is their signature (who and when are recorded); the FA's approval completes it. A signed-sheet photo is built too, behind a League setting **"Require a signed sheet photo"** (chairman, off by default): on, Send needs the photo; off, the step doesn't show.
+5. **Minutes:** every goal, card and substitution has one, stoppage time too (45+2).
+6. **Cards:** yellow, second yellow (= red), straight red. Team officials can be carded too. **A reason is required** (one tap; "Other" needs a short note). The list is from Law 12 until GEDFA's card form is attached:
+   - Yellow: Unsporting behaviour (incl. a tactical / "professional" foul stopping a promising attack) · Dissent by word or action · Persistent offences · Delaying the restart · Not respecting the distance (free kick, corner, throw-in) · Entering or leaving the pitch without permission
+   - Red: Serious foul play · Violent conduct · Spitting or biting · Denying an obvious goal-scoring opportunity (DOGSO, "last man" foul) · Denying a goal or goal-scoring chance by deliberate handball · Offensive, insulting or abusive language or gestures · Second yellow card
+   - Team officials: a short list of their own (e.g. leaving the technical area, dissent, irresponsible behaviour)
+7. **One match timeline everywhere** (report, FA review, the clubs' approved result), home on one side, away on the other. Card: drawn card, minute, shirt number, name, the reason small and grey. Goal: ball, minute, scorer, the assist small and grey (when the 4th official noted one), own goal and penalty marked. Substitution: a drawn circle of two curved arrows, red to the player going off (↓), green to the player coming on (↑); a tap shows both players and the minute.
+8. **The played sheet** (after approval; before it the sheet looks as today): starters ticked (P), a starter taken off gets a red ↓ and the minute, a substitute who came on is ticked (S) with a green ↑ and the minute, unused substitutes are grey, a sent-off player shows the red card and minute. On both team sheets, the clubs' and officials' views and the PDF. **Derived from the report's events, never stored a second time**; tested (starter off, sub on, sub on then off, unused, red card).
+9. **Abandoned, walkover, a team didn't turn up:** the referee reports what happened, the minute and the reason; **the FA decides the result**. Default 3–0 to the innocent team (GFA Art. 33: 3 points and 3 goals, unless it was already winning by more: then the score stands).
+10. **Cups:** extra time and the penalty shoot-out score are recorded.
+11. **Two routes, one FA committee:** a **protest** (breach of the rules: ineligible or suspended player, a player who doesn't match the photo, linked to the 3.6 check, forfeits) and a **referee complaint** (decisions, red cards: incident, minute, players, optional video link). Sent by the team admin or a club official named on the sheet; the FA can record one made at the office or by phone ("Recorded by the FA"). The FA asks the other club for its answer, sets a hearing (date, time, place) with notes to both clubs, and decides with a written reason; then an appeal route.
+12. **Time limits (GFA):** protest within 1 working day after the match (Saturdays, Sundays and public holidays don't count); the other club answers within 3 days; appeal within 1 day of the decision; referee complaint within 48 h. **Public holidays** = Ghana's official ones: a list in League settings, pre-filled with the current official list (check it when building 4e; Eid dates move each year), chairman-editable.
+13. **Protest fee and appeal fee:** in League settings, chairman only (GH₵ 500 to start), shown on the protest screen and in the league rules, paid like the season fee (bank account, BK). **Refunded when the protest is upheld** (the FA records the refund). Decisions: dismiss (frivolous: optional fine); uphold: award 3–0 or change the result, deduct points, fine; or order a replay.
+
+Still to settle when its step comes: 4e, how a club official named on the sheet sends a protest (only team admins have accounts today).
+
 **Answered by Isaac (12 Nov 2026), match officials (3.5, mockup `3.5-match-officials.html`, approved):** (1) the clubs see who the officials are **24 hours before** kick-off (not before); (2) only the **referee** is required, the other places may stay "Not appointed"; (3) officials don't confirm: they are told, and press **Can't make it** (with a reason) if they can't come (3.5b); (4) one person may have **two matches the same day**, with a warning when kick-offs are less than 3 hours apart.
 
 **Answered by Isaac (12 Nov 2026), the face check (3.6):** the commissioner's photos come from **`playerPhotos`, written by the FA** (the club can't change them; every referee and FA official may read any registered player's photo). The check may be recorded **from the lock (1 h before kick-off) until 2 h after kick-off**. MC3 (the other team sees the Division photos) is **later**.
@@ -1043,6 +1064,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 24 Dec 2026 | v2.89: Isaac's Phase 4 answers recorded in Section 7 (match report, commissioner's report, card reasons, timeline, played sheet, protests and referee complaints, time limits, fees); no data or rules change yet. |
 | 23 Dec 2026 | v2.88 (S11f, S11g): the Fixtures and referee dropdown menus alike (260 wide, lines that wrap); sheets you type in lifted once over the keyboard and never taller than the screen shows; no data or rules change. |
 | 23 Dec 2026 | v2.87 (S11e): pull to refresh on every role's main lists (it reconnects, asks the server for `settings/league` once, which any signed-in user may read, and fetches the page's live lists again); no data or rules change. |
 | 23 Dec 2026 | v2.86 (S11d): referee Matches dashboard; the main referee's name on match cards (clubs from 24 h before, as `fixtureOfficials` already allows); no data or rules change. |
