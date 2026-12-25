@@ -331,7 +331,7 @@ Fixtures, appointments and the referee's screens were done in Phase 3 (3.0, 3.5)
 - [ ] **Season records** (Isaac, 8 Nov 2026), one screen for everyone (FA and teams): standings and stats of this season and **past seasons** (top scorers, assists, clean sheets, best attack and defence …), and the **winners of every cup and Gala** by season; a cup's page shows who won it before. Mockup first
 
 ### Phase 5 — Standings and exports
-- Look (Isaac, 25 Dec 2026): the table and stats pages get a background like the **Season stats card on the FA's Home**, improved, and the **FA Home's hero** on top; the table will also be **downloaded**, so its page needs a nice background too. Mockup when we get there
+- Look (Isaac, 25 Dec 2026): the table and stats pages get a background like the **Season stats card on the FA's Home**, improved, and the **FA Home's hero** on top; the table will also be **downloaded**, so its page needs a nice background too. Isaac chose **A, Gold rings** (`5-table-and-stats.html`); the design gets a closer look when we get there
 - [ ] 5.1–5.6 As before: table from approved reports, tie-breakers, standings screen, export, fair-play and top scorers, suspensions (stretch)
 
 ### Phase 5.5 — League feed *(new)*
