@@ -37,7 +37,6 @@ import 'package:gedfa_connect/features/officials/data/officials_repository.dart'
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
 import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
-import 'package:gedfa_connect/features/match_reports/presentation/widgets/sign_and_send.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
@@ -1094,14 +1093,11 @@ void main() {
     await tap(tester, find.text('Next: notes and check'));
   }
 
-  Future<void> hold(WidgetTester tester, Duration time) async {
-    final finger = await tester.startGesture(
-      tester.getCenter(find.byType(HoldButton)),
-    );
-    await tester.pump();
-    await tester.pump(time);
-    await finger.up();
-    await tester.pumpAndSettle();
+  /// Reads the paper, taps the line and sends it.
+  Future<void> signAndSend(WidgetTester tester) async {
+    await tap(tester, find.text('Sign and send'));
+    await tap(tester, find.text('Tap here to sign'));
+    await tap(tester, find.text('Send to GEDFA'));
   }
 
   testWidgets("a report with something missing can't be sent; tap to fix it", (
@@ -1118,25 +1114,45 @@ void main() {
   for (final (size, b) in const [
     (Size(375, 667), Brightness.light),
     (Size(320, 568), Brightness.dark),
+    (Size(1280, 760), Brightness.light),
   ]) {
-    testWidgets('hold to sign, then it is sent and locked, ${size.width}', (
+    testWidgets('read it, sign the line, send it; then locked, ${size.width}', (
       tester,
     ) async {
+      final name = '${size.width.toInt()}';
       await pump(tester, draft: ready, size: size, b: b);
       await toCheck(tester);
       await tap(tester, find.text('Sign and send'));
-      expect(find.text('Kwame Addo'), findsOneWidget);
-      await shot(tester, 'sign_${size.width.toInt()}');
-      await hold(tester, const Duration(milliseconds: 500));
-      expect(desk.asked, isEmpty); // let go early
-      expect(find.byType(HoldButton), findsOneWidget);
-      await hold(tester, const Duration(milliseconds: 1400));
+      // The whole report is there to read
+      expect(find.text("Referee's match report"), findsOneWidget);
+      expect(find.text('9 B. Mensah (RUF)'), findsOneWidget);
+      expect(find.text('Assist 8 K. Adu'), findsOneWidget);
+      expect(find.text('14 J. Ofori for 7 F. Lamptey (RUF)'), findsOneWidget);
+      expect(find.text('Only for the FA'), findsOneWidget);
+      await shot(tester, 'paper_top_$name');
+      FilledButton send() => tester.widget(find.byType(FilledButton).last);
+      expect(send().onPressed, isNull); // not signed yet
+      expect(find.text('Sign at the bottom first'), findsOneWidget);
+      await tap(tester, find.text('Tap here to sign'));
+      expect(find.text('Kwame Addo'), findsOneWidget); // handwritten
+      await shot(tester, 'paper_signed_$name');
+      expect(desk.asked, isEmpty);
+      // Leaving the page takes the signature off
+      await tap(tester, find.byType(BackButton));
+      await tap(tester, find.text('Sign and send'));
+      expect(find.text('Tap here to sign'), findsOneWidget);
+      await tap(tester, find.text('Tap here to sign'));
+      await tap(tester, find.text('Send to GEDFA'));
       expect(desk.asked, ['send by Kwame Addo']);
       expect(desk.notes!['notes'], 'Only for the FA');
       expect(find.text('Sent to GEDFA'), findsOneWidget);
       expect(find.text('Goal'), findsNothing); // locked
+      // From the top, not where the paper was scrolled to
+      expect(find.text('Sent to GEDFA').hitTestable(), findsOneWidget);
+      expect(find.text("Referee's match report"), findsOneWidget); // to read
+      expect(find.text('Tap here to sign'), findsNothing);
       expect(saved(), isNull); // GEDFA has it
-      await shot(tester, 'sent_${size.width.toInt()}');
+      await shot(tester, 'sent_$name');
     });
   }
 
@@ -1146,8 +1162,7 @@ void main() {
     desk.noSignal = true;
     await pump(tester, draft: ready);
     await toCheck(tester);
-    await tap(tester, find.text('Sign and send'));
-    await hold(tester, const Duration(milliseconds: 1400));
+    await signAndSend(tester);
     expect(find.text('Signed. Waiting for signal'), findsOneWidget);
     expect(
       find.text('It counts as in time: you signed before Sun 20 Dec, 4:52 pm'),
@@ -1167,8 +1182,7 @@ void main() {
     desk.refuse = true;
     await pump(tester, draft: ready);
     await toCheck(tester);
-    await tap(tester, find.text('Sign and send'));
-    await hold(tester, const Duration(milliseconds: 1400));
+    await signAndSend(tester);
     expect(find.text("GEDFA didn't take it"), findsOneWidget);
     await tap(tester, find.text('Try again'));
     expect(desk.asked, hasLength(2));
@@ -1300,6 +1314,9 @@ void main() {
         findsOneWidget,
       );
       await shot(tester, 'fa_review_${size.width.toInt()}');
+      await tap(tester, find.text('See the signed report'));
+      expect(find.text('Kwame Addo'), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
       await tap(tester, find.text('Approve the report'));
       await tap(tester, find.text('Not yet'));
       expect(desk.asked, isEmpty);

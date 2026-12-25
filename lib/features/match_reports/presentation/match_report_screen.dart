@@ -23,8 +23,9 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_steps.dart';
-import 'package:gedfa_connect/features/match_reports/presentation/widgets/sign_and_send.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sent_steps.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
@@ -37,8 +38,8 @@ import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_v
 /// theirs, and later entries wait in "New from the live log".
 ///
 /// Then two more pages (4a3): how it ended, and the notes with a last
-/// check; a cup match may add extra time and penalties. The referee signs
-/// by holding a button (4b): from then on it is locked, unless the FA sends
+/// check; a cup match may add extra time and penalties. The referee reads
+/// it on one page and signs the line (4b, option B): sent, it is locked, unless the FA sends
 /// it back.
 class MatchReportScreen extends ConsumerStatefulWidget {
   const MatchReportScreen({super.key, required this.fixtureId, this.now});
@@ -52,7 +53,7 @@ class MatchReportScreen extends ConsumerStatefulWidget {
   ConsumerState<MatchReportScreen> createState() => _MatchReportScreenState();
 }
 
-enum _Step { timeline, penalties, ending, check }
+enum _Step { timeline, penalties, ending, check, sign }
 
 class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
   _Step _step = _Step.timeline;
@@ -60,11 +61,18 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
   /// The pages passed on the way here: ← goes back through them.
   final _before = <_Step>[];
 
+  /// When the referee tapped the line; gone when they leave the page.
+  DateTime? _signedAt;
+
   void _go(_Step step) => setState(() {
     _before.add(_step);
     _step = step;
+    _signedAt = null;
   });
-  void _back() => setState(() => _step = _before.removeLast());
+  void _back() => setState(() {
+    _step = _before.removeLast();
+    _signedAt = null;
+  });
 
   String get _fallback => Routes.refereeMatch(widget.fixtureId);
 
@@ -141,11 +149,13 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         _Step.penalties => 'Penalties',
         _Step.ending => 'How it ended',
         _Step.check => 'Notes and check',
+        _Step.sign => 'Sign and send',
       },
       subtitle: switch (_step) {
         _Step.timeline || _Step.penalties => competition,
         _Step.ending => 'Step 2 of 3',
         _Step.check => 'Step 3 of 3',
+        _Step.sign => 'Read it, then sign',
       },
       leading: _step == _Step.timeline
           ? AppBackButton(fallback: _fallback)
@@ -195,6 +205,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
       case _Step.ending:
         final problem = report.end.problem(clock);
         return ReportStepPage(
+          key: ValueKey(_step), // each page starts at its top
           appBar: appBar,
           button: FilledButton(
             onPressed: problem == null ? () => _go(_Step.check) : null,
@@ -212,6 +223,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
       case _Step.penalties:
         final (h, a) = report.score();
         return ReportStepPage(
+          key: ValueKey(_step), // each page starts at its top
           appBar: appBar,
           top: FlipScoreBoard(
             fixture: f,
@@ -234,7 +246,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
             PenaltyFields(fixture: f, end: report.end, onChanged: saveEnd),
           ],
         );
-      case _Step.check:
+      case _Step.check || _Step.sign:
         // The planned kick-off and the log's second half, until corrected
         final end = report.end.copyWith(
           times: {
@@ -251,10 +263,68 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
           subsBase: settings.matchdaySubs,
         );
         final todo = checks.where((c) => !c.ok).length;
+        if (_step == _Step.sign) {
+          final signedAt = _signedAt;
+          return ReportStepPage(
+            key: ValueKey(_step), // each page starts at its top
+            appBar: appBar,
+            button: FilledButton(
+              onPressed: signedAt == null || todo > 0
+                  ? null
+                  : () => _send(f, whole, myName, signedAt),
+              child: OneLine(
+                Text(
+                  signedAt == null
+                      ? 'Sign at the bottom first'
+                      : 'Send to GEDFA',
+                ),
+              ),
+            ),
+            aside: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
+                child: Text(
+                  'Check',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+              CheckLines(checks: checks),
+            ],
+            children: [
+              ReportPaper(
+                fixture: f,
+                report: whole,
+                name: myName,
+                signedAt: signedAt,
+                onSign: () =>
+                    setState(() => _signedAt = widget.now ?? DateTime.now()),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  "By signing you say this is your true report. After you send "
+                  "it, you can't change it unless the FA sends it back.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return ReportStepPage(
+          key: ValueKey(_step), // each page starts at its top
           appBar: appBar,
           button: FilledButton(
-            onPressed: todo > 0 ? null : () => _sign(f, whole, myName),
+            onPressed: todo > 0
+                ? null
+                : () {
+                    saveEnd(end); // the times that were filled in
+                    _go(_Step.sign);
+                  },
             child: OneLine(
               Text(switch (todo) {
                 0 => 'Sign and send',
@@ -371,23 +441,20 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
 
   // ---------- Signing (4b) ----------
 
-  Future<void> _sign(Fixture f, MatchReport report, String name) async {
-    final now = widget.now ?? DateTime.now();
-    final signed = await showSignSheet(
-      context,
-      fixture: f,
-      report: report,
-      name: name,
-      now: now,
-    );
-    if (signed != true || !mounted) return;
+  Future<void> _send(
+    Fixture f,
+    MatchReport report,
+    String name,
+    DateTime signedAt,
+  ) async {
     await ref
         .read(reportDraftProvider(f.id).notifier)
-        .save(report.signed(now, name));
+        .save(report.signed(signedAt, name));
     if (!mounted) return;
     setState(() {
       _before.clear();
       _step = _Step.timeline;
+      _signedAt = null;
     });
     await ref.read(reportSenderProvider(f.id).notifier).send();
   }
@@ -396,8 +463,12 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
     // Listening sends it (again), and clears the draft when GEDFA has it
     final refused = ref.watch(reportSenderProvider(f.id));
     final report = sent?.report ?? draft!;
+    final notes = sent == null
+        ? null
+        : ref.watch(reportNotesProvider(f.id)).value;
     final (home, away) = report.score();
     return ReportStepPage(
+      key: const ValueKey('sent'),
       appBar: GedfaAppBar(
         title: 'Match report',
         subtitle: '${f.competitionLabel} · Matchday ${f.round}',
@@ -453,6 +524,13 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
             f,
             finalWhistle: report.end.times[ReportTime.finalWhistle],
           ),
+        ),
+        const SizedBox(height: 8),
+        ReportPaper(
+          fixture: f,
+          report: draft ?? withNotes(report, notes),
+          name: sent?.refereeName ?? draft?.signedBy ?? '',
+          signedAt: sent?.signedAt ?? draft?.signedAt,
         ),
       ],
     );

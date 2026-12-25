@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.98, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.99, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1117,6 +1117,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 25 Dec 2026 | v2.99 (signing is option B, the paper): no data or rules change. |
 | 25 Dec 2026 | v2.98 (4b, 4c): **score now, details after the FA's approval** (Isaac). New `matchReports/{fixtureId}`, `matchReportNotes/{fixtureId}` and `fixtures.result`; the live log is read only by the referee, the 4th official and the commissioner (no longer the FA), and closes at Send. **Rules changed**, 508 rules tests. |
 | 25 Dec 2026 | v2.97: `fixtureOfficials.fourthAbsent` (`{ by, at }`): the match's commissioner, from the lock, says the 4th official isn't here (or takes it back) and then writes the live log. The FA's saves keep or clear it. **Rules changed**, 497 rules tests. |
 | 25 Dec 2026 | v2.96 (4a3): no data or rules change. The draft on the device gains `end` (`ending`, `teamId` or `both`, `reason`, `minute`, `afterNinety`, `awayKicksFirst`, `kicks`, `times`, `incidents`, `ownIncident`, `notes`); it reaches Firestore with 4b. A **cup match** is one whose `competitionId` doesn't end in `-league` (`Fixture.isCupMatch`): keep that when 3.0c2 makes them. |

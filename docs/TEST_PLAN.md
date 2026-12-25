@@ -499,7 +499,9 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 
 **4b1, 4c1 Sign and send, score now, details later** (deploy the rules first)
 - [ ] Referee › Notes and check: with a red line left the button says what is missing; a tap on a red line goes to the timeline
-- [ ] Sign and send: let go early = nothing; hold until green = "Sent to GEDFA"; the report can't be changed any more
+- [ ] Sign and send: the whole report on one page; Send is grey until you tap the yellow line at the bottom; your name writes itself; Send to GEDFA; then it can't be changed, only read
+- [ ] Go back before sending: the signature is gone, sign again
+- [ ] FA › Review the report › See the signed report: the same page with the signature
 - [ ] Internet off, sign: "Signed. Waiting for signal"; close the app; internet on, open the app: it goes by itself
 - [ ] Club, before the approval: the score on Fixtures › Results and the match, with "Report with the FA"; no scorers, cards or timeline
 - [ ] FA › the match › Review the report: add an assist (no warning); remove a goal (warning; "Change the score")

@@ -9,5 +9,7 @@ Open Font License 1.1 (https://openfontlicense.org).
   them. A new weight in `GoogleFonts.poppins(...)` needs its file here too
   (`test/fonts_test.dart` checks).
 - `Roboto-Medium` (`Roboto-OFL.txt`): the "Continue with Google" button.
+- `Caveat-SemiBold` (`Caveat-OFL.txt`): the referee's handwritten signature
+  on the match report (4b).
 - `NotoSans-Regular`, `-Bold`: the official team sheet PDF (3.3); it shows
   Twi letters such as ɛ and ɔ.

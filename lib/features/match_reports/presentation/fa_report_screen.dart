@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
+import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
@@ -25,6 +26,7 @@ import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_sheets.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
 
 /// The FA checks the referee's report (4c): the same timeline the referee
 /// wrote. A tap corrects a detail; Approve opens it to the two clubs; or it
@@ -335,6 +337,35 @@ class _FromReferee extends StatelessWidget {
             if (incidents.isNotEmpty)
               line('Incidents, for the FA only:', '${incidents.join('. ')}.'),
             if (end.notes.isNotEmpty) line('Notes:', end.notes),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: const GedfaAppBar(
+                        title: 'The signed report',
+                        leading: BackButton(),
+                      ),
+                      body: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: ResponsiveCenter(
+                          maxWidth: 620,
+                          child: ReportPaper(
+                            fixture: fixture,
+                            report: report,
+                            name: sent.refereeName,
+                            signedAt: sent.signedAt,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.description_outlined, size: 20),
+                label: const Text('See the signed report'),
+              ),
+            ),
           ],
         ),
       ),

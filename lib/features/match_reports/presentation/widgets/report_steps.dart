@@ -21,36 +21,73 @@ class ReportStepPage extends StatelessWidget {
     required this.children,
     required this.button,
     this.top,
+    this.aside,
   });
 
   final PreferredSizeWidget appBar;
   final Widget? top;
+
+  /// Laptop: a column on the right, with the button under it.
+  final List<Widget>? aside;
   final List<Widget> children;
   final Widget button;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: appBar,
-    body: Column(
-      children: [
-        ?top,
-        Expanded(
-          child: SingleChildScrollView(
-            child: ResponsiveCenter(
-              maxWidth: 620,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+  Widget build(BuildContext context) {
+    final aside = this.aside;
+    if (aside != null && screenSizeOf(context) == ScreenSize.expanded) {
+      return Scaffold(
+        appBar: appBar,
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _pages()),
+            SizedBox(
+              width: 400,
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        children: aside,
+                      ),
+                    ),
+                    Padding(padding: const EdgeInsets.all(16), child: button),
+                  ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: appBar,
+      body: _pages(),
+      bottomNavigationBar: EditorBottomBar(child: button),
+    );
+  }
+
+  Widget _pages() => Column(
+    children: [
+      ?top,
+      Expanded(
+        child: SingleChildScrollView(
+          child: ResponsiveCenter(
+            maxWidth: 620,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
               ),
             ),
           ),
         ),
-      ],
-    ),
-    bottomNavigationBar: EditorBottomBar(child: button),
+      ),
+    ],
   );
 }
 
@@ -489,6 +526,60 @@ class KickButtons extends StatelessWidget {
 
 // ---------- Step 3: notes and check ----------
 
+/// What is right (green tick) and what is missing (red !).
+class CheckLines extends StatelessWidget {
+  const CheckLines({super.key, required this.checks, this.onFix});
+
+  final List<ReportCheck> checks;
+
+  /// A tap on a red line that is put right on the timeline.
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final c in checks)
+          InkWell(
+            onTap: c.ok || c.isHere ? null : onFix,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    c.ok ? Icons.check_rounded : Icons.priority_high_rounded,
+                    size: 20,
+                    color: c.ok
+                        ? (dark
+                              ? AppColors.darkApprovedText
+                              : AppColors.greenInk)
+                        : scheme.error,
+                    semanticLabel: c.ok ? 'Right' : 'To do',
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      c.text,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        fontWeight: c.ok ? FontWeight.w400 : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// The last look, the times, the incidents and the notes (mockup RP4).
 class CheckFields extends StatefulWidget {
   const CheckFields({
@@ -553,46 +644,12 @@ class _CheckFieldsState extends State<CheckFields> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final end = widget.end;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Heading('Check'),
-        for (final c in widget.checks)
-          InkWell(
-            onTap: c.ok || c.isHere ? null : widget.onFix,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    c.ok ? Icons.check_rounded : Icons.priority_high_rounded,
-                    size: 20,
-                    color: c.ok
-                        ? (dark
-                              ? AppColors.darkApprovedText
-                              : AppColors.greenInk)
-                        : scheme.error,
-                    semanticLabel: c.ok ? 'Right' : 'To do',
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      c.text,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.45,
-                        fontWeight: c.ok ? FontWeight.w400 : FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        CheckLines(checks: widget.checks, onFix: widget.onFix),
         if (end.ending != MatchEnding.noShow) ...[
           const _Heading('Times'),
           Padding(

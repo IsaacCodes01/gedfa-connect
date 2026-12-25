@@ -15,6 +15,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     GoogleFonts.poppins(fontWeight: FontWeight.w500),
     GoogleFonts.poppins(fontWeight: FontWeight.w600),
     GoogleFonts.roboto(fontWeight: FontWeight.w500),
+    GoogleFonts.caveat(fontWeight: FontWeight.w600),
   ]);
   await testMain();
 }
