@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
@@ -482,6 +483,23 @@ void main() {
 
     await open('m0', OfficialPlace.referee); // played
     expect(find.text('Write the report'), findsOneWidget);
+    // Isaac, 25 Dec 2026: the words and the button ran into the card's edge
+    final card = tester.getRect(
+      find.ancestor(
+        of: find.text('Your match report'),
+        matching: find.byType(DashboardCard),
+      ),
+    );
+    final button = tester.getRect(
+      find.widgetWithText(FilledButton, 'Write the report'),
+    );
+    expect(button.left - card.left, greaterThanOrEqualTo(16));
+    expect(card.right - button.right, greaterThanOrEqualTo(16));
+    expect(card.bottom - button.bottom, greaterThanOrEqualTo(16));
+    expect(
+      tester.getRect(find.text('Your match report')).top - card.top,
+      greaterThanOrEqualTo(16),
+    );
     expect(
       find.text('Nobody kept a live log. Fill it in from your notes.'),
       findsOneWidget,

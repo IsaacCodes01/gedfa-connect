@@ -492,6 +492,8 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Referee › the match: "Already filled from the live log…" › Check the report: everything is there, the card says "Reason needed"
 - [ ] Referee changes something (it is theirs now); the 4th official adds two goals: they wait in "New from the live log"; Add takes one, Add all the rest
 - [ ] The referee writes a goal the 4th official also logs (within 3 minutes): "You have this at 66'", and Add all leaves it out
+- [ ] Skip on "You have this at 66'": the row goes and doesn't come back; the report is unchanged
+- [ ] A substitution with Injury or Head injury: the two arrows with a red plus on the timeline; in the player list the red arrow with a plus beside the shirt that went off
 - [ ] The 4th official corrects a scorer the referee already took: the box says "Corrected in the log", Use replaces it
 - [ ] Log in as a club: nothing about the live log anywhere
 

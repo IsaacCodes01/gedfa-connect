@@ -59,6 +59,10 @@ class MatchEvent {
   bool get isCard => type == MatchEventType.card;
   bool get isSub => type == MatchEventType.sub;
   bool get isHeadInjury => isSub && reason == ReportReasons.headInjury;
+
+  /// The player going off was hurt: its own icon (Isaac, 25 Dec 2026).
+  bool get isInjury =>
+      isSub && (serious || reason == ReportReasons.injury || isHeadInjury);
   bool get canHaveAssist => isGoal && goal == GoalKind.open;
 
   int get at => minute * 100 + added;

@@ -261,6 +261,11 @@ extension TakeFromLog on MatchReport {
     );
   }
 
+  /// The referee's tap on Skip: the entry isn't wanted, so it leaves the
+  /// box. The report stays as it is.
+  MatchReport skip(MatchEvent entry) =>
+      copyWith(fromLog: {...fromLog, entry.id: entry.fingerprint});
+
   /// Added time the referee hasn't written is filled in from the log.
   MatchReport withLogTimes(LiveLog? log) => log == null
       ? this

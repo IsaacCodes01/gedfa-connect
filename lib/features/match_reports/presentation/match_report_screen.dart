@@ -138,6 +138,7 @@ class MatchReportScreen extends ConsumerWidget {
             report: report,
             news: news,
             onAdd: (entries) => save(report.take(entries)),
+            onSkip: (entry) => save(report.skip(entry)),
           ),
       ],
       button: FilledButton(

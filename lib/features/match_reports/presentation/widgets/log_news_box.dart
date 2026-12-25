@@ -67,12 +67,16 @@ class LogNewsBox extends StatelessWidget {
     required this.report,
     required this.news,
     required this.onAdd,
+    required this.onSkip,
   });
 
   final Fixture fixture;
   final MatchReport report;
   final List<LogNews> news;
   final ValueChanged<List<MatchEvent>> onAdd;
+
+  /// "I have this already": it leaves the box, the report stays.
+  final ValueChanged<MatchEvent> onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -182,9 +186,22 @@ class LogNewsBox extends StatelessWidget {
               ],
             ),
           ),
+          if (!n.isFresh)
+            TextButton(
+              onPressed: () => onSkip(e),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                foregroundColor: scheme.onSurfaceVariant,
+              ),
+              child: Text('Skip', style: label),
+            ),
           TextButton(
             onPressed: () => onAdd([e]),
-            style: TextButton.styleFrom(minimumSize: const Size(60, 44)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(52, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
             // A corrected entry takes the place of the one taken before
             child: Text(n.changed ? 'Use' : 'Add', style: label),
           ),

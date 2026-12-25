@@ -268,7 +268,13 @@ class PlayerGrid extends StatelessWidget {
     Widget moved(bool on, MatchEvent e) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        OnOffArrow(on: on, size: 11),
+        if (!on && e.isInjury)
+          const Padding(
+            padding: EdgeInsets.only(right: 2),
+            child: MatchIcon(MatchGlyph.injuryOff, size: 17),
+          )
+        else
+          OnOffArrow(on: on, size: 11),
         Text(
           e.minuteText,
           textScaler: MediaQuery.textScalerOf(

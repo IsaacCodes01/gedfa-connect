@@ -142,6 +142,20 @@ void main() {
       expect(newsFromLog(used, fixed), isEmpty);
     });
 
+    test('Skip: it leaves the box for good, the report stays', () {
+      final report = empty.withEvent(goal(1, 'p11', 66));
+      final theirs = logOf([goal(2000, 'p11', 68)]);
+      final after = report.skip(newsFromLog(report, theirs).single.event);
+      expect(newsFromLog(after, theirs), isEmpty);
+      expect(after.events.single.minute, 66);
+      // Skipping a correction keeps what the referee has
+      final taken = empty.take([goal(1000, 'p9', 23)]);
+      final fixed = logOf([goal(1000, 'p7', 23)]);
+      final kept = taken.skip(newsFromLog(taken, fixed).single.event);
+      expect(kept.events.single.playerId, 'p9');
+      expect(newsFromLog(kept, fixed), isEmpty);
+    });
+
     test('what the referee removed stays away, even when corrected', () {
       final report = empty.take(log.events.values).withoutEvent(1001);
       expect(newsFromLog(report, log), isEmpty);

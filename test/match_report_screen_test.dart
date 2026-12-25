@@ -22,6 +22,7 @@ import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -496,6 +497,21 @@ void main() {
     expect((e.onId, e.reason, e.serious), ('ruf16', 'Head injury', true));
   });
 
+  testWidgets('an injury has its own icon, on the timeline and the shirt', (
+    tester,
+  ) async {
+    Finder icon(MatchGlyph g) =>
+        find.byWidgetPredicate((w) => w is MatchIcon && w.glyph == g);
+    await pump(tester, size: const Size(375, 1400), draft: full);
+    // RUF 58' Injury, OJO 79' Head injury; the Sub button is the plain one
+    expect(icon(MatchGlyph.injurySub), findsNWidgets(2));
+    expect(icon(MatchGlyph.sub), findsOneWidget);
+    await shot(tester, 'injury_timeline');
+    await tap(tester, find.text('Card'));
+    expect(inSheet(icon(MatchGlyph.injuryOff)), findsOneWidget);
+    await shot(tester, 'injury_shirt');
+  });
+
   testWidgets('added time for a half; removing an event', (tester) async {
     await pump(tester, draft: full);
     await tap(tester, find.text('+5 added'));
@@ -790,6 +806,7 @@ void main() {
       expect(find.text("You have this at 66'"), findsOneWidget);
       expect(find.text('OJO · Penalty'), findsOneWidget);
       expect(find.text('Own goal (OJO)'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget); // only the marked one
       await shot(tester, 'news_${size.width.toInt()}');
       await tap(tester, find.text('Add').at(1)); // the penalty
       expect(saved()!.events, hasLength(2));
@@ -798,6 +815,9 @@ void main() {
       // What the referee has already is left for them to decide
       expect(find.text('New from the live log (1)'), findsOneWidget);
       expect(saved()!.events.first.minute, 66);
+      await tap(tester, find.text('Skip'));
+      expect(find.textContaining('New from the live log'), findsNothing);
+      expect(saved()!.events, hasLength(4));
       expect(tester.widget<FlipScoreBoard>(find.byType(FlipScoreBoard)).score, (
         2,
         1,

@@ -14,6 +14,10 @@ enum MatchGlyph {
   red('Red card'),
   secondYellow('Second yellow card'),
   sub('Substitution'),
+  injurySub('Injury substitution'),
+
+  /// Beside a shirt: went off hurt (the red arrow of the two, and a plus).
+  injuryOff('Went off injured'),
   assist('Assist');
 
   const MatchGlyph(this.label);
@@ -33,7 +37,7 @@ enum MatchGlyph {
               : secondYellow
               ? MatchGlyph.secondYellow
               : yellow,
-        MatchEventType.sub => sub,
+        MatchEventType.sub => e.isInjury ? injurySub : sub,
       };
 }
 
@@ -102,6 +106,14 @@ class _GlyphPainter extends CustomPainter {
         );
       case MatchGlyph.sub:
         _sub(canvas);
+      case MatchGlyph.injurySub:
+        _sub(canvas);
+        _plus(canvas, 3.5, 2.6);
+      case MatchGlyph.injuryOff:
+        // On a white disc: it shows on a shirt of any colour
+        canvas.drawCircle(const Offset(12, 12), 12.5, _fill(Colors.white));
+        _sub(canvas, on: false);
+        _plus(canvas, 4.6, 3.2);
       case MatchGlyph.assist:
         _boot(canvas);
     }
@@ -170,7 +182,7 @@ class _GlyphPainter extends CustomPainter {
   }
 
   /// Two curved arrows in a circle: green on, red off.
-  static void _sub(Canvas canvas) {
+  static void _sub(Canvas canvas, {bool on = true}) {
     const circle = Rect.fromLTWH(3.4, 3.4, 17.2, 17.2);
     void half(Color c, double turn) {
       canvas
@@ -192,8 +204,16 @@ class _GlyphPainter extends CustomPainter {
         ..restore();
     }
 
-    half(AppColors.subOn, 0);
+    if (on) half(AppColors.subOn, 0);
     half(AppColors.subOff, math.pi);
+  }
+
+  /// A red medical plus in the middle: an injury.
+  static void _plus(Canvas canvas, double arm, double width) {
+    final p = _line(AppColors.cardRed, width)..strokeCap = StrokeCap.butt;
+    canvas
+      ..drawLine(Offset(12 - arm, 12), Offset(12 + arm, 12), p)
+      ..drawLine(Offset(12, 12 - arm), Offset(12, 12 + arm), p);
   }
 
   /// A slim boot, toe down (boot 1 of the mockup).

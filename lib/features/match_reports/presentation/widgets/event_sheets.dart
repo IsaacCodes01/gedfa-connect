@@ -746,7 +746,8 @@ class _EventSheetState extends State<_EventSheet> {
             : second
             ? MatchGlyph.secondYellow
             : MatchGlyph.yellow,
-      MatchEventType.sub => MatchGlyph.sub,
+      MatchEventType.sub =>
+        event == null ? MatchGlyph.sub : MatchGlyph.of(event),
     };
     String who(String? id) => _report.personText(_team, id, name: shortName);
 
