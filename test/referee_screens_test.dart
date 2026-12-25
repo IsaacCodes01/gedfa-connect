@@ -39,6 +39,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_live_logs.dart';
 
+/// Records "The 4th official isn't here" instead of writing.
+class _FakeOfficials implements OfficialsRepository {
+  final absent = <bool>[];
+
+  @override
+  Future<void> setFourthAbsent(
+    String fixtureId, {
+    required bool absent,
+    required String by,
+  }) async => this.absent.add(absent);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Records the commissioner's saves instead of writing (3.6b).
 class _FakeChecks implements PlayerCheckRepository {
   final saved = <(String, CheckResult, String?)>[];
@@ -198,6 +213,7 @@ void main() {
     _FakeChecks? checks,
     MatchPlayerChecks? found,
     LiveLog? log,
+    _FakeOfficials? desk,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -259,6 +275,7 @@ void main() {
             (ref, id) =>
                 Stream.value(found ?? MatchPlayerChecks(fixtureId: id)),
           ),
+          if (desk != null) officialsRepositoryProvider.overrideWithValue(desk),
           playerPhotoProvider.overrideWith((ref, id) async => null),
           playerCheckRepositoryProvider.overrideWithValue(
             checks ?? _FakeChecks(),
@@ -544,6 +561,53 @@ void main() {
     expect(find.text('Your match report'), findsNothing);
     await open('live', OfficialPlace.fourth);
     expect(find.text('Open the live log'), findsNothing);
+  });
+
+  testWidgets("the 4th official isn't here: the commissioner takes the log", (
+    tester,
+  ) async {
+    const nii = AppointedOfficial(uid: 'r2', name: 'Nii Boateng');
+    MatchOfficials who({bool absent = false}) => MatchOfficials(
+      fixtureId: 'x',
+      places: const {OfficialPlace.fourth: nii, OfficialPlace.commissioner: me},
+      fourthAbsent: absent ? const {'by': 'r1'} : null,
+    );
+    final desk = _FakeOfficials();
+    Future<void> open(String id, {bool absent = false}) async {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        MatchDetailsScreen(fixtureId: id, isOfficial: true),
+        const Size(320, 3200),
+        Brightness.light,
+        officials: {id: who(absent: absent)},
+        desk: desk,
+      );
+    }
+
+    await open('m1'); // in 2 days: nothing yet
+    expect(find.text("The 4th official isn't here"), findsNothing);
+    await open('live'); // locked, kicks off in 30 minutes
+    expect(find.text('Nii Boateng, 4th official, keeps it.'), findsOneWidget);
+    await tester.tap(find.text("The 4th official isn't here"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(desk.absent, isEmpty);
+    await tester.tap(find.text("The 4th official isn't here"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I keep the log'));
+    await tester.pumpAndSettle();
+    expect(desk.absent, [true]);
+
+    await open('live', absent: true);
+    expect(find.text('You keep the live log'), findsOneWidget);
+    await open('m0', absent: true); // kicked off: the log is open
+    expect(find.text('Open the live log'), findsOneWidget);
+    await tester.tap(find.text('The 4th official has arrived'));
+    await tester.pumpAndSettle();
+    expect(desk.absent, [true, false]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('3.3: the PDF waits for the lock for an official', (

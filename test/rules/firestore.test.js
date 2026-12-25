@@ -5538,6 +5538,45 @@ describe('Live log (4a2)', () => {
     await assertSucceeds(log(dbAs('fa1'), card(), { by: 'fa1', place: 'commissioner' }));
   });
 
+  const absent = (db, by = 'ref3') => updateDoc(doc(db, `${D}/fixtureOfficials/f1`),
+    { fourthAbsent: { by, at: serverTimestamp() } });
+
+  it("the 4th official isn't here: the commissioner says so and logs; they arrive: back again", async () => {
+    await seedMatch();
+    await assertSucceeds(absent(dbAs('ref3')));
+    await assertSucceeds(log(dbAs('ref3'), goal(), { by: 'ref3', place: 'commissioner' }));
+    await assertFails(log(dbAs('ref2'), card()));
+    await assertSucceeds(updateDoc(doc(dbAs('ref3'), `${D}/fixtureOfficials/f1`), { fourthAbsent: deleteField() }));
+    await assertSucceeds(log(dbAs('ref2'), card()));
+    await assertFails(log(dbAs('ref3'), sub(), { by: 'ref3', place: 'commissioner' }));
+  });
+
+  it("only the commissioner says it, in their own name, from the lock, and nothing else with it", async () => {
+    await seedMatch();
+    for (const uid of ['ref1', 'ref2', 'ref4', 'admin1']) await assertFails(absent(dbAs(uid), uid));
+    await assertFails(absent(dbAs('ref3'), 'ref1'));
+    await assertFails(updateDoc(doc(dbAs('ref3'), `${D}/fixtureOfficials/f1`),
+      { fourthAbsent: { by: 'ref3', at: serverTimestamp() }, season: '2027-28' }));
+    await seedMatch({ minutes: -90 }); // 1 h 30 before kick-off
+    await assertFails(absent(dbAs('ref3')));
+    await seedMatch({ officials: { referee: REF1, commissioner: REF3 } }); // there is no 4th official
+    await assertFails(absent(dbAs('ref3')));
+  });
+
+  it("the FA's changes keep the mark or clear it, never invent it", async () => {
+    await seedMatch();
+    await assertSucceeds(absent(dbAs('ref3')));
+    const ref4 = doc(dbAs('fa1'), `${D}/fixtureOfficials/f1`);
+    const { fourthAbsent } = (await getDoc(ref4)).data();
+    const save = (extra) => setDoc(ref4, {
+      fixtureId: 'f1', season: '2026-27', officials: { referee: REF1, fourth: REF2, commissioner: REF3 },
+      officialIds: ['ref1', 'ref2', 'ref3'], updatedBy: 'fa1', updatedAt: serverTimestamp(), ...extra,
+    });
+    await assertSucceeds(save({ fourthAbsent }));
+    await assertFails(save({ fourthAbsent: { by: 'fa1', at: Timestamp.now() } }));
+    await assertSucceeds(save({}));
+  });
+
   it('from kick-off (5 minutes for a fast clock), and later when the signal is back; not for a postponed match', async () => {
     await seedMatch({ minutes: -30 });
     await assertFails(log(dbAs('ref2'), goal()));

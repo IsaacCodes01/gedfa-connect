@@ -61,6 +61,7 @@ class MatchOfficials {
     this.places = const {},
     this.cantMake = const {},
     this.formerIds = const {},
+    this.fourthAbsent,
   });
 
   /// The clubs see the officials from this long before kick-off.
@@ -80,6 +81,12 @@ class MatchOfficials {
   /// sheets locked. They keep read-only access to the sheets and the
   /// players check for good (protests, reports). Only grows.
   final Set<String> formerIds;
+
+  /// The commissioner said the 4th official isn't here (Isaac, 25 Dec
+  /// 2026), as saved ({ by, at }): the commissioner keeps the live log.
+  final Map<String, dynamic>? fourthAbsent;
+  bool get isFourthAbsent =>
+      fourthAbsent != null && places.containsKey(OfficialPlace.fourth);
 
   AppointedOfficial? operator [](OfficialPlace place) => places[place];
 
@@ -102,6 +109,7 @@ class MatchOfficials {
           for (final o in before.places.values)
             if (!ids.contains(o.uid)) o.uid,
       },
+      fourthAbsent: fourthAbsent,
     );
   }
 
@@ -133,6 +141,11 @@ class MatchOfficials {
           if (ids.contains(key)) key: value,
       },
       formerIds: formerIds,
+      // Someone else (or nobody) is the 4th official now
+      fourthAbsent:
+          next[OfficialPlace.fourth]?.uid == places[OfficialPlace.fourth]?.uid
+          ? fourthAbsent
+          : null,
     );
   }
 
@@ -156,6 +169,7 @@ class MatchOfficials {
         for (final MapEntry(:key, :value) in cantMake.entries)
           key: {'reason': value},
       },
+    'fourthAbsent': ?fourthAbsent,
     'updatedBy': by,
     'updatedAt': FieldValue.serverTimestamp(),
   };
@@ -166,6 +180,10 @@ class MatchOfficials {
     final former = data?['formerOfficialIds'];
     return MatchOfficials(
       fixtureId: id,
+      fourthAbsent: switch (data?['fourthAbsent']) {
+        final Map<dynamic, dynamic> m => {...m.cast<String, dynamic>()},
+        _ => null,
+      },
       formerIds: {
         if (former is List)
           for (final id in former) id.toString(),

@@ -111,6 +111,19 @@ class OfficialsRepository {
     return batch.commit().timeout(_timeout);
   }
 
+  /// The commissioner: the 4th official [absent] (isn't here), or here
+  /// after all. No time limit: with no signal it is kept and sent before
+  /// the live log's entries, and shows at once on this phone.
+  Future<void> setFourthAbsent(
+    String fixtureId, {
+    required bool absent,
+    required String by,
+  }) => _all.doc(fixtureId).update({
+    'fourthAbsent': absent
+        ? {'by': by, 'at': FieldValue.serverTimestamp()}
+        : FieldValue.delete(),
+  });
+
   /// A person's own appointments (referees, and FA officials as
   /// commissioner), by match ID.
   Stream<Map<String, MatchOfficials>> watchMine(String uid) => _all

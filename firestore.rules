@@ -1575,8 +1575,12 @@ service cloud.firestore {
         let ids = data.get('officialIds', null);
         let fixture = get(fixtureDoc(fixtureId)).data;
         return data.keys().hasOnly(['fixtureId', 'season', 'officials', 'officialIds',
-                                    'formerOfficialIds', 'cantMake', 'updatedBy',
-                                    'updatedAt'])
+                                    'formerOfficialIds', 'cantMake', 'fourthAbsent',
+                                    'updatedBy', 'updatedAt'])
+          // The commissioner's "isn't here" (4a2) stays as it is, or goes
+          && (data.get('fourthAbsent', null) == null
+              || (resource != null
+                  && data.fourthAbsent == resource.data.get('fourthAbsent', null)))
           // The FA keeps or clears "can't make it", only for people still in
           && data.get('cantMake', {}) is map
           && data.get('cantMake', {}).keys().hasOnly(data.get('officialIds', []))
@@ -1627,6 +1631,19 @@ service cloud.firestore {
                .affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.cantMake[request.auth.uid].keys().hasOnly(['reason'])
           && isText(request.resource.data.cantMake[request.auth.uid].get('reason', ''), 3, 200);
+
+        // Isaac, 25 Dec 2026: the 4th official isn't here. The match's
+        // commissioner says so (or takes it back) from the lock, and keeps
+        // the live log instead. Nothing else changes.
+        allow update: if request.auth != null
+          && resource.data.officials.get('commissioner', {}).get('uid', '') == request.auth.uid
+          && resource.data.officials.get('fourth', null) != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fourthAbsent'])
+          && (!('fourthAbsent' in request.resource.data)
+              || (request.resource.data.fourthAbsent.keys().hasOnly(['by', 'at'])
+                  && request.resource.data.fourthAbsent.by == request.auth.uid
+                  && request.resource.data.fourthAbsent.at == request.time))
+          && isSheetsLocked(get(fixtureDoc(fixtureId)).data);
       }
 
       // ---------- playerChecks/{fixtureId} (3.6b) ----------
@@ -1755,8 +1772,11 @@ service cloud.firestore {
         let old = before.get('events', {});
         let key = data.changed;
         let fixture = get(fixtureDoc(fixtureId)).data;
-        let officials = get(fixtureOfficialDoc(fixtureId)).data.get('officials', {});
-        let place = officials.get('fourth', null) != null ? 'fourth' : 'commissioner';
+        let appointed = get(fixtureOfficialDoc(fixtureId)).data;
+        let officials = appointed.get('officials', {});
+        // Not here (said the commissioner): the commissioner logs instead
+        let place = officials.get('fourth', null) != null
+          && appointed.get('fourthAbsent', null) == null ? 'fourth' : 'commissioner';
         return officials.get(place, {}).get('uid', '') == request.auth.uid
           && data.place == place
           && data.keys().hasOnly(['fixtureId', 'events', 'addedTime', 'stage', 'secondHalfAt',

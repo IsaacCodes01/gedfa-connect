@@ -82,6 +82,8 @@ class OfficialsSection extends ConsumerWidget {
               warning: switch (o[place]) {
                 final who? when o.cantMake.containsKey(who.uid) =>
                   "Can't make it: \"${o.cantMake[who.uid]}\"",
+                _ when place == OfficialPlace.fourth && o.isFourthAbsent =>
+                  "Isn't here, says the commissioner, who keeps the live log",
                 _ => null,
               },
               trailing: !canChange

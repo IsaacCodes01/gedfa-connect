@@ -74,6 +74,34 @@ void main() {
       expect(isLiveLogger(alone, 'ur'), isFalse);
       expect(isLiveLogger(null, 'u4'), isFalse);
     });
+
+    test("the 4th official isn't here: the commissioner, until replaced", () {
+      final missing = MatchOfficials.fromMap('m1', {
+        'officials': {
+          'referee': ref.toMap(),
+          'fourth': fourth.toMap(),
+          'commissioner': com.toMap(),
+        },
+        'officialIds': ['ur', 'u4', 'uc'],
+        'fourthAbsent': {'by': 'uc', 'at': 'then'},
+      });
+      expect(isLiveLogger(missing, 'uc'), isTrue);
+      expect(isLiveLogger(missing, 'u4'), isFalse);
+      expect(liveLogPlace(missing), OfficialPlace.commissioner);
+      // The FA changes another place: the mark stays, as it was saved
+      final other = missing.withPlace(OfficialPlace.referee, null);
+      expect(other.toMap(season: 's', by: 'fa')['fourthAbsent'], {
+        'by': 'uc',
+        'at': 'then',
+      });
+      // A new 4th official starts clean
+      final next = missing.withPlace(
+        OfficialPlace.fourth,
+        const AppointedOfficial(uid: 'u5', name: 'Yaw Mensah'),
+      );
+      expect(isLiveLogger(next, 'u5'), isTrue);
+      expect(next.fourthAbsent, isNull);
+    });
   });
 
   group("the referee's report", () {

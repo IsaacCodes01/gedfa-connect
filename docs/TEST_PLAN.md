@@ -497,6 +497,11 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] The 4th official corrects a scorer the referee already took: the box says "Corrected in the log", Use replaces it
 - [ ] Log in as a club: nothing about the live log anywhere
 
+**The 4th official isn't here** (deploy the rules first)
+- [ ] Commissioner, from 1 hour before kick-off, with a 4th official appointed: "Live log: … keeps it" and "The 4th official isn't here"
+- [ ] Tap it, "I keep the log": from kick-off "Open the live log" is yours; the 4th official's phone no longer has it; the FA sees it under Officials
+- [ ] "The 4th official has arrived": it goes back to them, with everything logged so far
+
 **4a3 How it ended, notes and check** (the referee's report)
 - [ ] After the match the button says "Next: how it ended"; before that "Done for now", with "Stopped, or not played?" under the timeline
 - [ ] Abandoned: needs a reason (picked or typed) and the minute; the button says what is missing. The timeline then ends with "Abandoned at 64'"

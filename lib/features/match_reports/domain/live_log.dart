@@ -19,10 +19,12 @@ enum LiveStage {
 }
 
 /// Who keeps the live log (Isaac, 24 Dec 2026): the 4th official, or the
-/// commissioner when none is appointed. The rules check the same.
+/// commissioner when none is appointed, or when the commissioner said the
+/// 4th official isn't here (25 Dec 2026). The rules check the same.
 OfficialPlace? liveLogPlace(MatchOfficials? officials) {
   if (officials == null) return null;
   for (final p in const [OfficialPlace.fourth, OfficialPlace.commissioner]) {
+    if (p == OfficialPlace.fourth && officials.isFourthAbsent) continue;
     if (officials[p] != null) return p;
   }
   return null;

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
+import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/open_link.dart';
@@ -1173,6 +1175,70 @@ class _LiveLogCard extends ConsumerWidget {
     final f = fixture;
     final uid = ref.watch(appUserProvider).value?.uid;
     final officials = ref.watch(matchOfficialsProvider(f.id)).value;
+    final fourth = officials?[OfficialPlace.fourth];
+    final commissioner =
+        uid != null && officials?[OfficialPlace.commissioner]?.uid == uid;
+    // The commissioner, with a 4th official appointed: from the lock
+    final mayTakeOver =
+        commissioner &&
+        fourth != null &&
+        f.isScheduled &&
+        f.lockedViewsOpen(now);
+
+    Future<void> setAbsent(bool absent) async {
+      try {
+        await ref
+            .read(officialsRepositoryProvider)
+            .setFourthAbsent(f.id, absent: absent, by: uid!);
+      } catch (error) {
+        if (context.mounted) {
+          AppToast.error(context, appErrorMessage(error));
+        }
+      }
+    }
+
+    if (mayTakeOver && !officials!.isFourthAbsent) {
+      return _MatchDayTask(
+        title: 'Live log',
+        detail: '${fourth.name}, 4th official, keeps it.',
+        button: "The 4th official isn't here",
+        quiet: true,
+        onPressed: () async {
+          final sure = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text("The 4th official isn't here?"),
+              content: Text(
+                'You keep the live log instead of ${fourth.name}. If they '
+                'arrive, you can give it back.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('I keep the log'),
+                ),
+              ],
+            ),
+          );
+          if (sure == true) await setAbsent(true);
+        },
+      );
+    }
+    if (mayTakeOver && !canWriteReport(f, now)) {
+      return _MatchDayTask(
+        title: 'You keep the live log',
+        detail:
+            "${fourth.name}, 4th official, isn't here. It opens at "
+            'kick-off, ${formatTime(f.kickoffAt!)}.',
+        button: 'The 4th official has arrived',
+        quiet: true,
+        onPressed: () => setAbsent(false),
+      );
+    }
     if (!isLiveLogger(officials, uid) || !canWriteReport(f, now)) {
       return const SizedBox.shrink();
     }
@@ -1189,6 +1255,9 @@ class _LiveLogCard extends ConsumerWidget {
       onPressed: () => context.open(
         isFa ? Routes.adminLiveLog(f.id) : Routes.refereeLiveLog(f.id),
       ),
+      other: !mayTakeOver
+          ? null
+          : ('The 4th official has arrived', () => setAbsent(false)),
     );
   }
 }
@@ -1200,12 +1269,20 @@ class _MatchDayTask extends StatelessWidget {
     required this.detail,
     required this.button,
     required this.onPressed,
+    this.quiet = false,
+    this.other,
   });
 
   final String title;
   final String detail;
   final String button;
   final VoidCallback onPressed;
+
+  /// An outlined button: for something that is rarely needed.
+  final bool quiet;
+
+  /// A second, smaller way under the button.
+  final (String, VoidCallback)? other;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1229,7 +1306,15 @@ class _MatchDayTask extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: onPressed, child: Text(button)),
+          if (quiet)
+            OutlinedButton(
+              onPressed: onPressed,
+              child: OneLine(Text(button)),
+            )
+          else
+            FilledButton(onPressed: onPressed, child: OneLine(Text(button))),
+          if (other case (final label, final tap)?)
+            TextButton(onPressed: tap, child: Text(label)),
         ],
       ),
     ),

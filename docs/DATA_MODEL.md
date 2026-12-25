@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.96, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.97, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -848,6 +848,7 @@ What the 4th official writes while the match is played. The referee's report is 
 | `updatedAt` | timestamp | Server time |
 
 - **Written only by the match's 4th official, or by the commissioner when no 4th official is appointed** (Isaac, 24 Dec 2026), **one entry per write**; the other entries stay as they are, and an entry may be removed. Every player must be on that team's saved sheet, and who comes on must be on its bench. At most 100 entries.
+- **The 4th official isn't here** (Isaac, 25 Dec 2026): `fixtureOfficials.fourthAbsent` = `{ by, at }`, written only by the match's commissioner from the lock, taken off when the person arrives or the FA appoints someone else. While it is there, the commissioner writes the live log and the 4th official can't.
 - **When:** from kick-off (the rules allow 5 minutes before, for a phone whose clock runs ahead) while the match stands. It will close at the referee's Send (4b). There is no end before that: entries made with no signal arrive later.
 - **Offline:** the phone keeps its own copy (shared preferences, key `liveLog_{uid}_{fixtureId}`) with the entries GEDFA hasn't confirmed; they are sent again whenever the app opens.
 - **Read:** the FA, and the match's officials (same rule as the players check, `mayReadPlayerCheck`). **Never the clubs**: they see the result when the FA approves the report (4c).
@@ -1097,6 +1098,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 25 Dec 2026 | v2.97: `fixtureOfficials.fourthAbsent` (`{ by, at }`): the match's commissioner, from the lock, says the 4th official isn't here (or takes it back) and then writes the live log. The FA's saves keep or clear it. **Rules changed**, 497 rules tests. |
 | 25 Dec 2026 | v2.96 (4a3): no data or rules change. The draft on the device gains `end` (`ending`, `teamId` or `both`, `reason`, `minute`, `afterNinety`, `awayKicksFirst`, `kicks`, `times`, `incidents`, `ownIncident`, `notes`); it reaches Firestore with 4b. A **cup match** is one whose `competitionId` doesn't end in `-league` (`Fixture.isCupMatch`): keep that when 3.0c2 makes them. |
 | 25 Dec 2026 | v2.95 (4a2 touch-ups: Skip, the injury icon): no data or rules change. |
 | 24 Dec 2026 | v2.94 (4a2): new `liveLogs/{fixtureId}` (the 4th official, or the commissioner when there is none; one entry per write; from kick-off; read by the FA and the match officials). **Rules changed**, 494 rules tests. |
