@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 /// Stops the "Continue with Google" spinner when the person closes the
@@ -14,6 +15,10 @@ import 'package:flutter/widgets.dart';
 /// app (the app becomes "inactive"). When the person comes back to the
 /// app ("resumed") and sign-in still hasn't finished [grace] later, we
 /// treat it as cancelled and call [onGaveUp].
+///
+/// Only for the website: an Android phone tells us itself when the person
+/// cancels, and on a slow connection the wait after choosing an account
+/// can be longer than [grace].
 class GooglePopupGuard {
   GooglePopupGuard({
     required this.onGaveUp,
@@ -30,6 +35,7 @@ class GooglePopupGuard {
   /// Call just before opening the Google window.
   void start() {
     stop();
+    if (!kIsWeb) return;
     _leftApp = false;
     _listener = AppLifecycleListener(
       // The Google window took the focus

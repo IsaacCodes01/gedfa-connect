@@ -12,7 +12,20 @@
           "package_name": "com.isaaccodes.gedfa_connect"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "105420484110-71ke64bljoir9c2ng1vav20vvbuacbdj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.isaaccodes.gedfa_connect",
+            "certificate_hash": "cadf78398bc98a9760b579f70734e7506e1df41d"
+          }
+        },
+        {
+          "client_id": "105420484110-cmslfe09jvqi5d7ifq6fg4oiircnjd3s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD0y7uzHF_IEfOQhJWa2GYoWHZoszNiCzA"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "105420484110-cmslfe09jvqi5d7ifq6fg4oiircnjd3s.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "105420484110-bmm9qsp4lbeg58ap41m1vnbk80l1f54g.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.isaaccodes.gedfaConnect"
+              }
+            }
+          ]
         }
       }
     }

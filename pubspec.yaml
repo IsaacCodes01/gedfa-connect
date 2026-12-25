@@ -54,6 +54,11 @@ dependencies:
   flutter_native_splash: ^2.4.8
   material_symbols_icons: ^4.2960.0
   font_awesome_flutter: ^11.0.0
+  # "Continue with Google" on Android. Not the whole google_sign_in package:
+  # its web part downloads a Google script on every visit to the website,
+  # and the website signs in with Firebase's own Google window.
+  google_sign_in_android: ^7.2.20
+  google_sign_in_platform_interface: ^3.1.0
 
 dev_dependencies:
   flutter_test:

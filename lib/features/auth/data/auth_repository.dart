@@ -1,13 +1,22 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 
 const _timeout = Duration(seconds: 15);
 
 class AuthRepository {
-  AuthRepository(this._auth);
+  AuthRepository(this._auth, {GoogleSignInPlatform? google})
+    : _googleOverride = google;
 
   final FirebaseAuth _auth;
+
+  /// Only for tests: a pretend Google.
+  final GoogleSignInPlatform? _googleOverride;
+
+  /// True once Google's part of the phone is ready (done once).
+  bool _googleReady = false;
 
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 
@@ -47,15 +56,19 @@ class AuthRepository {
         .timeout(_timeout);
   }
 
-    Future<void> signInWithGoogle() async {
-    if (!kIsWeb) {
-      throw UnsupportedError('Google sign-in is web-only for now.');
+  /// "Continue with Google". The website opens Firebase's Google window;
+  /// an Android phone shows its own list of Google accounts.
+  Future<void> signInWithGoogle() async {
+    final UserCredential credential;
+    if (kIsWeb) {
+      final provider = GoogleAuthProvider()
+        ..setCustomParameters({'prompt': 'select_account'});
+      credential = await _auth.signInWithPopup(provider);
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      credential = await _signInWithPhoneAccount();
+    } else {
+      throw UnsupportedError('Google sign-in is for the web and Android.');
     }
-
-    final provider = GoogleAuthProvider()
-      ..setCustomParameters({'prompt': 'select_account'});
-
-    final credential = await _auth.signInWithPopup(provider);
 
     // An account made with email and password first keeps an empty name
     // when Google is added to it. Put Google's name on the account, so
@@ -68,6 +81,34 @@ class AuthRepository {
       await user.updateDisplayName(googleName).timeout(_timeout);
       await user.reload().timeout(_timeout);
     }
+  }
+
+  /// Android: the person picks a Google account, Google hands us a signed
+  /// note saying who they are (the ID token), and Firebase checks the note.
+  ///
+  /// Google only gives the note to an app it knows: this app's name plus
+  /// the SHA of the key it was signed with, both saved in Firebase. A new
+  /// signing key (the Play Store's) needs its own SHA there.
+  Future<UserCredential> _signInWithPhoneAccount() async {
+    final google = _googleOverride ?? GoogleSignInPlatform.instance;
+    if (!_googleReady) {
+      // Reads the project's web client ID from google-services.json
+      await google.init(const InitParameters()).timeout(_timeout);
+      _googleReady = true;
+    }
+
+    // No time limit here: the person may take a while to choose
+    final result = await google.authenticate(const AuthenticateParameters());
+    final idToken = result.authenticationTokens.idToken;
+    if (idToken == null) {
+      throw const GoogleSignInException(
+        code: GoogleSignInExceptionCode.unknownError,
+        description: 'Google gave no ID token',
+      );
+    }
+    return _auth
+        .signInWithCredential(GoogleAuthProvider.credential(idToken: idToken))
+        .timeout(_timeout);
   }
 
   /// The account's name, or the name from the way they signed in

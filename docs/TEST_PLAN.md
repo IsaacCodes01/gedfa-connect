@@ -59,6 +59,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Log in, log out, wrong password → ✅ friendly message, not a Firebase code
 - [ ] Forgot password → ✅ reset link sent (shown in the Auth emulator)
 - [ ] Google sign-in (web)
+- [ ] Google sign-in (Android phone, the release APK): the phone's list of accounts opens → pick one → signed in; go back without picking → "Google sign-in was cancelled."; log out and in again with another account
 - [ ] Each role lands in its own place: no role → Welcome / registration; team admin → team **Home**; referee → referee **Home**; FA → FA **Home**
 - [ ] Offline banner at the top when the connection drops, "Back online" when it returns
 - [ ] More › My profile: change full name; change email (link to the new address); password reset link; "delete account" explains to ask the FA

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 
 String authErrorMessage(Object error) {
   if (error is TimeoutException) {
@@ -8,7 +9,22 @@ String authErrorMessage(Object error) {
   }
 
     if (error is UnsupportedError) {
-    return 'Google sign-in is coming soon on Android. Use your email for now.';
+    return "Google sign-in isn't available on this device. Use your email instead.";
+  }
+
+  // From the phone's own Google account list (Android)
+  if (error is GoogleSignInException) {
+    return switch (error.code) {
+      GoogleSignInExceptionCode.canceled => 'Google sign-in was cancelled.',
+      GoogleSignInExceptionCode.interrupted ||
+      GoogleSignInExceptionCode.uiUnavailable =>
+        'Google sign-in was interrupted. Please try again.',
+      GoogleSignInExceptionCode.clientConfigurationError ||
+      GoogleSignInExceptionCode.providerConfigurationError =>
+        'Google sign-in is not available on this phone. Use your email instead.',
+      _ =>
+        "Google sign-in didn't work. Check your internet and that this phone has a Google account, then try again.",
+    };
   }
 
   if (error is FirebaseAuthException) {
@@ -51,6 +67,9 @@ String authErrorMessage(Object error) {
 
 bool isInfoAuthError(Object error) {
   if (error is UnsupportedError) return true;
+  if (error is GoogleSignInException) {
+    return error.code == GoogleSignInExceptionCode.canceled;
+  }
 
   return error is FirebaseAuthException &&
       (error.code == 'popup-closed-by-user' ||
