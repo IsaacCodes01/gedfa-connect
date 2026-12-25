@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.99, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.100, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -871,6 +871,7 @@ What the 4th official writes while the match is played. The referee's report is 
 - **Send:** only the match's main referee, once. Locked after that. **In time** = signed within 24 h of the final whistle, even when it arrives later with the signal; the FA sees both times.
 - **The FA** corrects a detail before approving. A correction that changes the score warns first, keeps the referee's score in `sent`, and everyone sees "Score corrected by the FA". Or sends it back with a reason: the referee corrects, signs and sends again. After the approval nothing in the report changes.
 - **Awarded result** (upheld protest, or a match that didn't finish): any FA official, any time after Send, with a reason (starts at 3–0, GFA Art. 33; a bigger win on the pitch stands). The played score is never overwritten.
+- **The 24 hours (4b2):** until the report comes, it is due 24 h after kick-off + 2 h; after that, 24 h after the final whistle the referee wrote. Reminders (after the match, 3 h left, late) and the FA's late list are worked out from the matches and the appointments, never saved; only for matches from 25 Dec 2026. When push notifications are built, they need a scheduled function.
 - **For Phase 5** (`MatchResult`): the **league table** uses `counted` from Send: the awarded score, or the played one; a match that didn't finish counts only when the FA has awarded it. **Top scorers, player stats and suspensions from cards** use a report only when `detailsCount` (approved).
 
 ## 3. Who can do what (summary)
@@ -1117,6 +1118,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 25 Dec 2026 | v2.100 (4b2): `users/{uid}.phone` (`+233…`, a referee's own, written only by them, alone; read by the FA). The report reminders are worked out on the phone (`ReportDuty`), nothing is saved. **Rules changed**, 510 rules tests. |
 | 25 Dec 2026 | v2.99 (signing is option B, the paper): no data or rules change. |
 | 25 Dec 2026 | v2.98 (4b, 4c): **score now, details after the FA's approval** (Isaac). New `matchReports/{fixtureId}`, `matchReportNotes/{fixtureId}` and `fixtures.result`; the live log is read only by the referee, the 4th official and the commissioner (no longer the FA), and closes at Send. **Rules changed**, 508 rules tests. |
 | 25 Dec 2026 | v2.97: `fixtureOfficials.fourthAbsent` (`{ by, at }`): the match's commissioner, from the lock, says the 4th official isn't here (or takes it back) and then writes the live log. The FA's saves keep or clear it. **Rules changed**, 497 rules tests. |

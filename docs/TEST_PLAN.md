@@ -511,6 +511,14 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] FA › Award a result › To a team: 3–0, Art. 33. Club: "3–0, awarded by the FA (Art. 33)", "Score on the pitch: …" under it. Remove the award
 - [ ] Abandoned match: no score counts until the FA awards one
 
+**4b2 The 24 hours** (deploy the rules first)
+- [ ] Referee, 2 hours after kick-off, no report yet: Home › Needs you "Match report: RUF v OJO", "Send it by …", "23 h left"; the bell has "Write your match report"
+- [ ] With 3 hours left, then late: the bell has a new note each time; Home says "2 h late" in red
+- [ ] Send the report: the row and the notes are gone
+- [ ] FA, once it is late: Home › Needs you "Match reports late" with the referee's name; the bell "A match report is late"
+- [ ] FA sends a report back: the referee's Home "Your match report came back" with the reason
+- [ ] Referee › More › My profile › Phone: a wrong number is refused; 024 123 4567 is saved. FA › the match: Call the referee opens the dialler; without a number it says where the referee adds it
+
 **The 4th official isn't here** (deploy the rules first)
 - [ ] Commissioner, from 1 hour before kick-off, with a 4th official appointed: "Live log: … keeps it" and "The 4th official isn't here"
 - [ ] Tap it, "I keep the log": from kick-off "Open the live log" is yours; the 4th official's phone no longer has it; the FA sees it under Officials

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/notifications/domain/announcement.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -279,8 +280,16 @@ final myNotificationsProvider =
   final audiences = ref.watch(myAudienceListProvider);
   if (audiences.isEmpty) return Stream.value(const []);
   final repo = ref.watch(notificationsRepositoryProvider);
-  if (audiences.length == 1) return repo.watchNotifications(audiences.first);
-  return mergeNotes([for (final a in audiences) repo.watchNotifications(a)]);
+  // Match report reminders (4b2) stand among the saved notes
+  // Only when one is added or goes, not every minute the clock moves
+  ref.watch(
+    reportBellProvider.select((l) => [for (final n in l) n.id].join(' ')),
+  );
+  final reports = ref.read(reportBellProvider);
+  return mergeNotes([
+    for (final a in audiences) repo.watchNotifications(a),
+    if (reports.isNotEmpty) Stream.value(reports),
+  ]);
 });
 
 /// FA: every announcement. Others: the ones meant for them.

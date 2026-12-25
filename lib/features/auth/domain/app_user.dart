@@ -8,6 +8,7 @@ class AppUser {
     this.displayName,
     this.email,
     this.isChairman = false,
+    this.phone,
   });
 
   final String uid;
@@ -20,6 +21,9 @@ class AppUser {
   /// removes FA officials.
   final bool isChairman;
 
+  /// A referee's own number, "+233241234567": for the FA only (4b2).
+  final String? phone;
+
   factory AppUser.fromMap(String uid, Map<String, dynamic> data) {
     return AppUser(
       uid: uid,
@@ -28,6 +32,7 @@ class AppUser {
       displayName: data['displayName'] as String?,
       email: data['email'] as String?,
       isChairman: data['isChairman'] == true,
+      phone: data['phone'] as String?,
     );
   }
 
@@ -39,5 +44,6 @@ class AppUser {
     'displayName': ?displayName,
     'email': ?email,
     if (isChairman) 'isChairman': true,
+    'phone': ?phone,
   };
 }

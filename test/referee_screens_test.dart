@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/league/data/league_settings_repository.da
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
@@ -216,6 +217,8 @@ void main() {
     MatchPlayerChecks? found,
     LiveLog? log,
     _FakeOfficials? desk,
+    List<Fixture>? season,
+    DateTime? minute,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -244,7 +247,10 @@ void main() {
           leagueSettingsProvider.overrideWith(
             (ref) => Stream.value(const LeagueSettings()),
           ),
-          seasonFixturesProvider.overrideWith((ref) => Stream.value(fixtures)),
+          seasonFixturesProvider.overrideWith(
+            (ref) => Stream.value(season ?? fixtures),
+          ),
+          if (minute != null) minuteProvider.overrideWithValue(minute),
           myAppointmentsProvider.overrideWith(
             (ref) => Stream.value(officials ?? mine),
           ),
@@ -611,6 +617,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(desk.absent, [true, false]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('4b2: my match report on Home, with the hours', (tester) async {
+    // Played long enough ago to be late, after the reports came
+    final late_ = match('late', Duration.zero, 'RUF', 'AST');
+    final f = Fixture(
+      id: 'late',
+      season: late_.season,
+      competitionId: late_.competitionId,
+      category: late_.category,
+      round: 4,
+      home: late_.home,
+      away: late_.away,
+      kits: late_.kits,
+      kickoffAt: DateTime(2027, 1, 9, 15),
+      venue: late_.venue,
+      status: FixtureStatus.scheduled,
+    );
+    for (final width in [320.0, 1280.0]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        const RefereeHomeScreen(),
+        Size(width, 1800),
+        Brightness.dark,
+        officials: {
+          'late': const MatchOfficials(
+            fixtureId: 'late',
+            places: {OfficialPlace.referee: me},
+          ),
+        },
+        season: [f],
+        minute: DateTime(2027, 1, 10, 9),
+      );
+      expect(find.text('Match report: RUF v AST'), findsOneWidget);
+      // Above the next appointment (mockup SR3)
+      expect(
+        tester.getTopLeft(find.text('Needs you')).dy,
+        lessThan(tester.getTopLeft(find.text('Next appointment')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('3.3: the PDF waits for the lock for an official', (

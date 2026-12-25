@@ -37,6 +37,22 @@ class MatchReportRepository {
   Stream<Map<String, dynamic>?> watchNotes(String fixtureId) =>
       _notes(fixtureId).snapshots().map((s) => s.data());
 
+  /// A referee's reports the FA sent back (4b2).
+  Stream<List<SentReport>> watchReturned(String uid) => _db
+      .collection(FirestorePaths.matchReports)
+      .where('refereeId', isEqualTo: uid)
+      .where('status', isEqualTo: ReportStatus.returned.name)
+      .snapshots()
+      .map((s) => [for (final d in s.docs) ?_read(d.data())]);
+
+  /// The FA: matches whose report waits for a review.
+  Stream<List<String>> watchToReview(String season) => _db
+      .collection(FirestorePaths.matchReports)
+      .where('season', isEqualTo: season)
+      .where('status', isEqualTo: ReportStatus.submitted.name)
+      .snapshots()
+      .map((s) => [for (final d in s.docs) d.id]);
+
   static SentReport? _read(Map<String, dynamic>? m) {
     if (m == null) return null;
     final teams = m['teamIds'] as List;

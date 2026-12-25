@@ -20,7 +20,28 @@ class NeedsYouCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final next = ref.watch(upcomingScreeningsProvider).value?.firstOrNull;
 
+    final late_ = waiting.lateReports, review = waiting.reportsToReview;
     final rows = [
+      if (late_.isNotEmpty)
+        _Need(
+          icon: Icons.assignment_late_rounded,
+          tone: AccentTone.red,
+          label: 'Match reports late',
+          detail:
+              '${late_.first.match} · ${late_.first.referee.name}, '
+              '${late_.first.left(DateTime.now())}',
+          count: late_.length,
+          route: Routes.adminMatch(late_.first.fixture.id),
+        ),
+      if (review.isNotEmpty)
+        _Need(
+          icon: Icons.fact_check_rounded,
+          tone: AccentTone.blue,
+          label: 'Match reports to review',
+          detail: 'Signed by the referees',
+          count: review.length,
+          route: Routes.adminMatch(review.first),
+        ),
       if (waiting.newTeams > 0)
         _Need(
           icon: AppIcons.teamCrest,

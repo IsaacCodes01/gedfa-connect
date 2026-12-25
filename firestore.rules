@@ -290,6 +290,14 @@ service cloud.firestore {
           && getAfter(inviteDoc(request.resource.data.inviteId)).data.status == 'accepted'
           && getAfter(inviteDoc(request.resource.data.inviteId)).data.acceptedBy == uid;
 
+        // 4b2: a referee types their own phone number (the FA calls when a
+        // match report is late). Only that: never the role or the team.
+        allow update: if isOwner(uid)
+          && resource.data.role == 'referee'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone'])
+          && request.resource.data.phone is string
+          && request.resource.data.phone.matches('^[+]233[1-9][0-9]{8}$');
+
         // Removing a role: the chairman removes FA officials, any FA admin
         // removes referees. Nobody removes themselves, and the chairman's
         // role can't be removed in the app (so there is always an FA admin).

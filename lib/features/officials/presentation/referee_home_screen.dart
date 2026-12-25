@@ -15,6 +15,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
@@ -60,42 +61,42 @@ class RefereeHomeScreen extends ConsumerWidget {
           a,
     ];
 
-    final content = <Widget>[
-      DashboardSectionTitle(
-        title: 'Next appointment',
-        trailing: list.upcoming.isEmpty ? null : 'All ›',
-        onTap: list.upcoming.isEmpty
-            ? null
-            : () => context.open(Routes.refereeMatches),
-        top: 2,
-      ),
-      if (next == null)
-        const _NoAppointment()
-      else
-        NextAppointmentCard(appointment: next, uid: uid),
-      if (later.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        FixtureListCard(
-          children: [
-            for (final a in later)
-              FixtureRow(
-                fixture: a.match,
-                extraTags: [
-                  FixtureTag('You: ${a.place.label}', tone: AccentTone.violet),
-                ],
-                onTap: () => context.open(Routes.refereeMatch(a.match.id)),
-              ),
-          ],
+    // 4b2: my match reports, the most urgent first
+    final duties = ref.watch(myReportDutiesProvider);
+    final returned = ref.watch(myReturnedReportsProvider).value ?? const [];
+    final reportRows = [
+      for (final r in returned)
+        _ReportRow(
+          title: 'Your match report came back',
+          detail: '"${r.returnReason}"',
+          tone: AccentTone.gold,
+          onTap: () => context.open(Routes.refereeMatch(r.report.fixtureId)),
         ),
-      ],
-      const DashboardSectionTitle(title: 'Needs you'),
-      if (today.isEmpty)
+      for (final d in duties)
+        _ReportRow(
+          title: 'Match report: ${d.match}',
+          detail: d.isLate(now)
+              ? 'It was due ${d.dueText}. You can still send it'
+              : 'Send it by ${d.dueText}',
+          left: d.left(now),
+          tone: d.isLate(now) ? AccentTone.red : AccentTone.gold,
+          onTap: () => context.open(Routes.refereeMatch(d.fixture.id)),
+        ),
+    ];
+
+    final needsYou = <Widget>[
+      DashboardSectionTitle(
+        title: 'Needs you',
+        top: reportRows.isEmpty ? 20 : 2,
+      ),
+      if (today.isEmpty && reportRows.isEmpty)
         const _CaughtUp()
       else
         DashboardCard(
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              ...reportRows,
               for (final a in today)
                 ListTile(
                   leading: Icon(
@@ -116,6 +117,39 @@ class RefereeHomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+    ];
+
+    final content = <Widget>[
+      // A report that waits comes before everything (mockup SR3)
+      if (reportRows.isNotEmpty) ...needsYou,
+      DashboardSectionTitle(
+        title: 'Next appointment',
+        trailing: list.upcoming.isEmpty ? null : 'All ›',
+        onTap: list.upcoming.isEmpty
+            ? null
+            : () => context.open(Routes.refereeMatches),
+        top: reportRows.isEmpty ? 2 : 20,
+      ),
+      if (next == null)
+        const _NoAppointment()
+      else
+        NextAppointmentCard(appointment: next, uid: uid),
+      if (later.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        FixtureListCard(
+          children: [
+            for (final a in later)
+              FixtureRow(
+                fixture: a.match,
+                extraTags: [
+                  FixtureTag('You: ${a.place.label}', tone: AccentTone.violet),
+                ],
+                onTap: () => context.open(Routes.refereeMatch(a.match.id)),
+              ),
+          ],
+        ),
+      ],
+      if (reportRows.isEmpty) ...needsYou,
       const DashboardSectionTitle(title: 'From GEDFA'),
       _FromGedfa(),
       const LiveNote(),
@@ -325,6 +359,90 @@ class NextAppointmentCard extends StatelessWidget {
             child: const Text('Match details'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A match report that waits for me: what, until when, and how long.
+class _ReportRow extends StatelessWidget {
+  const _ReportRow({
+    required this.title,
+    required this.detail,
+    required this.tone,
+    required this.onTap,
+    this.left,
+  });
+
+  final String title;
+  final String detail;
+
+  /// "20 h left", "2 h late"
+  final String? left;
+  final AccentTone tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final left = this.left;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tone.background(dark),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.history_edu_rounded,
+                size: 20,
+                color: tone.foreground(dark),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (left == null)
+              const Icon(Icons.chevron_right_rounded)
+            else
+              Text(
+                left,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: tone.foreground(dark),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

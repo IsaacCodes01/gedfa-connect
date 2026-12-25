@@ -5,6 +5,7 @@ import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
+import 'package:gedfa_connect/core/utils/phone_call.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/loading.dart';
@@ -163,19 +164,24 @@ class FaReportCard extends ConsumerWidget {
     final f = fixture;
     final result = f.result;
     if (result == null && !f.isPlayed(now)) return const SizedBox.shrink();
-    final referee = ref
+    final appointed = ref
         .watch(matchOfficialsProvider(f.id))
-        .value?[OfficialPlace.referee]
-        ?.name;
+        .value?[OfficialPlace.referee];
+    final referee = appointed?.name;
+    final due = SentReport.dueAt(f);
+    final late_ = result == null && !now.isBefore(due);
     final sent = result == null
         ? null
         : ref.watch(sentReportProvider(f.id)).value;
     final (String title, String detail) = switch (sent) {
       null when result == null => (
-        'Waiting for the report',
+        referee != null && late_
+            ? 'The report is late'
+            : 'Waiting for the report',
         referee == null
             ? 'No referee was appointed, so nobody can send one.'
-            : '$referee, referee. Due ${_when(SentReport.dueAt(f))}.',
+            : '$referee, referee. ${late_ ? 'It was due' : 'Due'} '
+                  '${_when(due)}.',
       ),
       null => ('The report', 'Getting it…'),
       SentReport(isReturned: true) => (
@@ -213,6 +219,8 @@ class FaReportCard extends ConsumerWidget {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+            if (result == null && appointed != null)
+              _CallReferee(referee: appointed, late: late_),
             if (toReview) ...[
               const SizedBox(height: 12),
               FilledButton(
@@ -242,6 +250,52 @@ class FaReportCard extends ConsumerWidget {
   static bool sameMinute(DateTime a, DateTime b) =>
       a.difference(b).inMinutes.abs() < 1;
   static String _when(DateTime d) => '${formatShortDate(d)}, ${formatTime(d)}';
+}
+
+/// "Call the referee" (Isaac, 25 Dec 2026), or how the number gets there.
+class _CallReferee extends ConsumerWidget {
+  const _CallReferee({required this.referee, required this.late});
+
+  final AppointedOfficial referee;
+  final bool late;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final read = ref.watch(personPhoneProvider(referee.uid));
+    final phone = read.value;
+    if (!read.hasValue) return const SizedBox.shrink();
+    if (phone == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          'No phone number yet. ${referee.name} can add it in More › My '
+          'profile.',
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.45,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    // callPhone runs straight from the tap (iPhone Safari asks for that)
+    void call() {
+      callPhone(phone).then((ok) {
+        if (!ok && context.mounted) {
+          AppToast.info(context, 'Call ${referee.name}: $phone');
+        }
+      });
+    }
+
+    const label = OneLine(Text('Call the referee'));
+    const icon = Icon(Icons.call_rounded, size: 20);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: late
+          ? FilledButton.icon(onPressed: call, icon: icon, label: label)
+          : FilledButton.tonalIcon(onPressed: call, icon: icon, label: label),
+    );
+  }
 }
 
 /// The FA gives the result: an upheld protest, or a match that didn't

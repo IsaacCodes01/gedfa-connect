@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
+import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/kit.dart';
+import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
@@ -85,7 +91,9 @@ Future<void> _pump(
       ],
       child: MaterialApp(
         // The app's own theme: its full-width buttons once broke a row
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: brightness == Brightness.dark
+            ? AppTheme.dark()
+            : AppTheme.light(),
         // Large text on the phone (Settings › Display), when asked
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -139,6 +147,61 @@ void main() {
       textScale: 1.3,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('4b2: late match reports and reports to review', (tester) async {
+    const kit = KitChoice(
+      slot: KitSlot.home,
+      kit: Kit(primary: Colors.red, shorts: Colors.white, socks: Colors.red),
+      raw: {},
+    );
+    final duty = ReportDuty(
+      Fixture(
+        id: 'm1',
+        season: '2026-27',
+        competitionId: '2026-27_division-league',
+        category: Competition.division,
+        round: 7,
+        home: const FixtureSide(
+          id: 'h',
+          name: 'Royal',
+          shortName: 'RUF',
+          colour: Colors.red,
+        ),
+        away: const FixtureSide(
+          id: 'a',
+          name: 'Ojobi',
+          shortName: 'OJO',
+          colour: Colors.white,
+        ),
+        kits: const MatchKits(home: kit, away: kit, homeGk: kit, awayGk: kit),
+        kickoffAt: DateTime.now().subtract(
+          const Duration(hours: 28, minutes: 5),
+        ),
+        venue: 'Ojobi Park',
+        status: FixtureStatus.scheduled,
+      ),
+      referee: const AppointedOfficial(uid: 'r', name: 'Yaw Mensah'),
+    );
+    await _pump(
+      tester,
+      const Size(320, 900),
+      Brightness.light,
+      waiting: FaWaiting(
+        newTeams: 0,
+        teamChanges: 0,
+        players: 0,
+        screening: 0,
+        payments: 0,
+        correctionsBack: 0,
+        lateReports: [duty],
+        reportsToReview: const ['m2', 'm3', 'm4'],
+      ),
+    );
+    expect(find.text('Match reports late'), findsOneWidget);
+    expect(find.text('RUF v OJO · Yaw Mensah, 2 h late'), findsOneWidget);
+    expect(find.text('Match reports to review'), findsOneWidget);
+    expect(find.text('4 waiting'), findsOneWidget);
   });
 
   testWidgets('small phone 320, all caught up', (tester) async {

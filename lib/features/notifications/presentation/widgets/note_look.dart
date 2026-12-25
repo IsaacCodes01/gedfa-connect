@@ -65,6 +65,11 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.divisionJuveniles => Icons.group_add_rounded,
   NotificationKind.registrationChanged => Icons.app_registration_rounded,
   NotificationKind.payAccountChanged => Icons.account_balance_rounded,
+  NotificationKind.reportToWrite => Icons.history_edu_rounded,
+  NotificationKind.reportDueSoon => Icons.hourglass_bottom_rounded,
+  NotificationKind.reportLate => Icons.running_with_errors_rounded,
+  NotificationKind.reportReturned => Icons.undo_rounded,
+  NotificationKind.reportLateFa => Icons.assignment_late_rounded,
 };
 
 /// Announcements from the FA (not a note kind).
@@ -264,6 +269,22 @@ const announcementIcon = Icons.campaign_rounded;
           ? Routes.adminMatch(n.targetId!)
           : Routes.adminFixtures,
       n.people == 1 ? 'Open the match' : 'Open Fixtures',
+    ),
+    // 4b2: the match, where the report is
+    NotificationKind.reportToWrite || NotificationKind.reportDueSoon => (
+      NoteLook.ref,
+      officialMatchRoute(n.targetId!),
+      'Open the match',
+    ),
+    NotificationKind.reportLate || NotificationKind.reportReturned => (
+      NoteLook.no,
+      officialMatchRoute(n.targetId!),
+      'Open the match',
+    ),
+    NotificationKind.reportLateFa => (
+      NoteLook.no,
+      Routes.adminMatch(n.targetId!),
+      'Open the match',
     ),
     // 3.6c: the match, where the players check shows
     NotificationKind.playerMismatch => (

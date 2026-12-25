@@ -65,3 +65,29 @@ final appUserProvider = StreamProvider<AppUser?>((ref) async* {
         return user;
       });
 });
+
+/// Phone numbers of referees (4b2): each types their own; the FA calls.
+class PhoneBook {
+  PhoneBook(this._db);
+
+  final FirebaseFirestore _db;
+
+  Stream<String?> watch(String uid) => _db
+      .doc(FirestorePaths.user(uid))
+      .snapshots()
+      .map((s) => s.data()?['phone'] as String?);
+
+  Future<void> saveMine(String uid, String phone) => _db
+      .doc(FirestorePaths.user(uid))
+      .update({'phone': phone})
+      .timeout(const Duration(seconds: 15));
+}
+
+final phoneBookProvider = Provider<PhoneBook>(
+  (ref) => PhoneBook(sessionFirestore(ref)),
+);
+
+/// The FA: one person's number, or null.
+final personPhoneProvider = StreamProvider.family<String?, String>(
+  (ref, uid) => ref.watch(phoneBookProvider).watch(uid),
+);

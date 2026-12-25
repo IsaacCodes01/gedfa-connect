@@ -289,6 +289,19 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
                 ),
               ),
               CheckLines(checks: checks),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: Text(switch (SentReport.dueAt(
+                  f,
+                  finalWhistle: end.times[ReportTime.finalWhistle],
+                )) {
+                  final due when now.isBefore(due) =>
+                    'Due ${formatShortDate(due)}, ${formatTime(due)}.',
+                  final due =>
+                    'It was due ${formatShortDate(due)}, ${formatTime(due)}. '
+                        'You can still send it.',
+                }, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
             ],
             children: [
               ReportPaper(

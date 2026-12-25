@@ -46,7 +46,13 @@ enum NotificationKind {
   cantMakeIt, // an appointed official can't come (3.5b)
   playerMismatch, // the commissioner: a player doesn't match (3.6c)
   registrationChanged, // an FA official opened or closed registration
-  payAccountChanged; // the chairman changed GEDFA's bank account (BK)
+  payAccountChanged, // the chairman changed GEDFA's bank account (BK)
+  // Match reports (4b2): worked out on the phone, never saved
+  reportToWrite, // the referee, after the match
+  reportDueSoon, // 3 hours left
+  reportLate,
+  reportReturned, // the FA sent it back
+  reportLateFa; // the FA: a referee's report is late
 
   static NotificationKind? fromString(String? value) {
     for (final kind in values) {
@@ -218,6 +224,11 @@ class AppNotification {
         NotificationKind.playerMismatch => people == 1
             ? "${splitLine(names.firstOrNull ?? 'A player').$1} doesn't match"
             : "$people players don't match",
+        NotificationKind.reportToWrite => 'Write your match report',
+        NotificationKind.reportDueSoon => '3 hours left for your match report',
+        NotificationKind.reportLate => 'Your match report is late',
+        NotificationKind.reportReturned => 'The FA sent your report back',
+        NotificationKind.reportLateFa => 'A match report is late',
       };
 
   /// The short text in the bell's list ("Kojo Arthur, Nana Ofori and 2
@@ -244,7 +255,12 @@ class AppNotification {
       NotificationKind.correctionSentBack ||
       NotificationKind.teamSuspended ||
       NotificationKind.suspensionLifted ||
-      NotificationKind.payAccountChanged => false,
+      NotificationKind.payAccountChanged ||
+      NotificationKind.reportToWrite ||
+      NotificationKind.reportDueSoon ||
+      NotificationKind.reportLate ||
+      NotificationKind.reportReturned ||
+      NotificationKind.reportLateFa => false,
       // One player: the details are the text; several: one line each
       NotificationKind.playerSuspended ||
       NotificationKind.playerSuspensionLifted ||
@@ -382,6 +398,11 @@ class AppNotification {
               'Recorded by the commissioners for the FA and the match '
               'reports.',
             ),
+      NotificationKind.reportToWrite ||
+      NotificationKind.reportDueSoon ||
+      NotificationKind.reportLate ||
+      NotificationKind.reportReturned ||
+      NotificationKind.reportLateFa => this.names.firstOrNull ?? '',
     };
   }
 

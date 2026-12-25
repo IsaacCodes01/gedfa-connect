@@ -6,6 +6,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
+import 'package:gedfa_connect/core/utils/phone.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
@@ -71,6 +72,10 @@ class MyProfileScreen extends ConsumerWidget {
                 children: [
                   enter(const SectionTitle('Personal')),
                   enter(_NameCard(name: name)),
+                  if (appUser?.role == UserRole.referee) ...[
+                    const SizedBox(height: 10),
+                    enter(_PhoneCard(uid: appUser!.uid, phone: appUser.phone)),
+                  ],
                   const SizedBox(height: 22),
                   enter(const SectionTitle('Sign-in')),
                   enter(
@@ -152,6 +157,99 @@ class _GoogleNote extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Phone (referees, 4b2) ─────────────────────────────────────────────────
+
+/// The number the FA calls, for example when a match report is late.
+class _PhoneCard extends ConsumerWidget {
+  const _PhoneCard({required this.uid, required this.phone});
+
+  final String uid;
+  final String? phone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SoftCard(
+    children: [
+      ValueRow(
+        icon: Icons.call_rounded,
+        color: AppColors.ghanaGreen,
+        label: 'Phone, for the FA only',
+        value: phone ?? 'Not added',
+        trailing: PillButton(
+          label: phone == null ? 'Add' : 'Edit',
+          onPressed: () async {
+            final number = await showDialog<String>(
+              context: context,
+              builder: (_) => _PhoneDialog(phone: phone),
+            );
+            if (number == null) return;
+            try {
+              await ref.read(phoneBookProvider).saveMine(uid, number);
+              if (context.mounted) AppToast.success(context, 'Phone saved.');
+            } catch (error) {
+              if (context.mounted) {
+                AppToast.error(context, appErrorMessage(error));
+              }
+            }
+          },
+        ),
+      ),
+    ],
+  );
+}
+
+class _PhoneDialog extends StatefulWidget {
+  const _PhoneDialog({required this.phone});
+
+  final String? phone;
+
+  @override
+  State<_PhoneDialog> createState() => _PhoneDialogState();
+}
+
+class _PhoneDialogState extends State<_PhoneDialog> {
+  late final _number = TextEditingController(text: widget.phone ?? '');
+  String? _error;
+
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final phone = normalizeGhanaPhone(_number.text);
+    if (phone == null) {
+      setState(() => _error = 'Enter a Ghana number, like 024 123 4567');
+    } else {
+      Navigator.of(context).pop(phone);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Your phone number'),
+    content: TextField(
+      controller: _number,
+      autofocus: true,
+      keyboardType: TextInputType.phone,
+      decoration: InputDecoration(
+        labelText: 'Phone',
+        hintText: '024 123 4567',
+        helperText: 'Only the FA sees it',
+        errorText: _error,
+      ),
+      onSubmitted: (_) => _save(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }
 
 // ── Full name ────────────────────────────────────────────────────────────

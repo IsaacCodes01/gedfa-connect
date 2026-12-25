@@ -5632,6 +5632,25 @@ describe('Live log (4a2)', () => {
   });
 });
 
+describe("A referee's phone number (4b2)", () => {
+  const me = (db, uid = 'ref1') => doc(db, `${D}/users/${uid}`);
+
+  it('the referee types their own; the FA reads it; a club does not', async () => {
+    await assertSucceeds(updateDoc(me(dbAs('ref1')), { phone: '+233241234567' }));
+    assert.equal((await assertSucceeds(getDoc(me(dbAs('fa1'))))).data().phone, '+233241234567');
+    await assertFails(getDoc(me(dbAs('admin1'))));
+  });
+
+  it('only a real Ghana number, only their own, and never the role with it', async () => {
+    const db = dbAs('ref1');
+    for (const phone of ['0241234567', '+233', 'call me', 241234567]) await assertFails(updateDoc(me(db), { phone }));
+    await assertFails(updateDoc(me(db), { phone: '+233241234567', role: 'faAdmin' }));
+    await assertFails(updateDoc(me(db), { role: 'faAdmin' }));
+    await assertFails(updateDoc(me(db, 'fa1'), { phone: '+233241234567' }));
+    await assertFails(updateDoc(me(dbAs('admin1'), 'admin1'), { phone: '+233241234567' }));
+  });
+});
+
 describe('Match reports: score now, details after approval (4b, 4c)', () => {
   const MIN = 60000;
   const at = (db, c) => doc(db, `${D}/${c}/f1`);
@@ -5800,6 +5819,14 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
     await assertSucceeds(sendBack(dbAs('fa1')));
     await assertFails(approve(dbAs('fa1')));
     await assertFails(getDoc(at(dbAs('admin1'), 'matchReports')));
+    // The lists on Home (4b2): the referee's own, and the FA's
+    const mine = (db, uid, status) => query(collection(db, `${D}/matchReports`),
+      where('refereeId', '==', uid), where('status', '==', status));
+    assert.equal((await assertSucceeds(getDocs(mine(dbAs('ref1'), 'ref1', 'returned')))).size, 1);
+    await assertFails(getDocs(mine(dbAs('ref4'), 'ref1', 'returned')));
+    await assertFails(getDocs(mine(dbAs('admin1'), 'ref1', 'returned')));
+    assert.equal((await assertSucceeds(getDocs(query(collection(dbAs('fa1'), `${D}/matchReports`),
+      where('season', '==', '2026-27'), where('status', '==', 'submitted'))))).size, 0);
     await assertSucceeds(send(dbAs('ref1'), { score: { home: 2, away: 2 } }));
     await assertSucceeds(approve(dbAs('fa1')));
   });

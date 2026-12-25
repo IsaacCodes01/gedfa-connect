@@ -93,6 +93,7 @@ class FirestorePaths {
   static String liveLog(String fixtureId) => '$district/liveLogs/$fixtureId';
 
   /// The referee's signed report (4b), and what only the FA may read of it.
+  static const matchReports = '$district/matchReports';
   static String matchReport(String fixtureId) =>
       '$district/matchReports/$fixtureId';
   static String matchReportNotes(String fixtureId) =>

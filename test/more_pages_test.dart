@@ -62,6 +62,7 @@ Future<SharedPreferences> _pump(
   Brightness brightness = Brightness.light,
   bool google = false,
   UserRole role = UserRole.teamAdmin,
+  _Book? book,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -104,6 +105,7 @@ Future<SharedPreferences> _pump(
         currentUserProvider.overrideWith((ref) => Stream.value(_User())),
         authRepositoryProvider.overrideWithValue(_Auth(hasPassword: !google)),
         appVersionProvider.overrideWith((ref) async => '1.0.0 (12)'),
+        phoneBookProvider.overrideWithValue(book ?? _Book()),
         myTeamProvider.overrideWith(
           (ref) => Stream.value(role == UserRole.teamAdmin ? _team : null),
         ),
@@ -121,7 +123,50 @@ Future<SharedPreferences> _pump(
   return prefs;
 }
 
+class _Book implements PhoneBook {
+  final saved = <String>[];
+
+  @override
+  Stream<String?> watch(String uid) => Stream.value(null);
+
+  @override
+  Future<void> saveMine(String uid, String phone) async =>
+      saved.add('$uid $phone');
+}
+
 void main() {
+  testWidgets("4b2: a referee's phone number, for the FA; a club has none", (
+    tester,
+  ) async {
+    final book = _Book();
+    await _pump(
+      tester,
+      const MyProfileScreen(),
+      role: UserRole.referee,
+      book: book,
+    );
+    expect(find.text('Phone, for the FA only'), findsOneWidget);
+    expect(find.text('Not added'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter a Ghana number, like 024 123 4567'),
+      findsOneWidget,
+    );
+    expect(book.saved, isEmpty);
+    await tester.enterText(find.byType(TextField), '024 123 4567');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(book.saved, ['u +233241234567']);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, const MyProfileScreen());
+    expect(find.text('Phone, for the FA only'), findsNothing);
+  });
+
   group('MS-a pages fit', () {
     final pages = <String, Widget>{
       'My profile': const MyProfileScreen(),

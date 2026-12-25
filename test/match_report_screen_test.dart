@@ -147,6 +147,7 @@ void main() {
     MatchResult? result,
     Widget? screen,
     UserRole role = UserRole.referee,
+    String? phone,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -159,6 +160,7 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         liveLogRepositoryProvider.overrideWithValue(gedfa),
         matchReportRepositoryProvider.overrideWithValue(desk),
+        personPhoneProvider.overrideWith((ref, uid) => Stream.value(phone)),
         currentUserProvider.overrideWith((ref) => Stream.value(null)),
         isOnlineProvider.overrideWith((ref) => Stream.value(true)),
         fixtureHistoryProvider.overrideWith((ref, id) => Stream.value([])),
@@ -1373,6 +1375,40 @@ void main() {
     expect(desk.asked, ['back: Scorer at 23?']);
     await tester.pump(const Duration(seconds: 6));
     tester.takeException();
+  });
+
+  testWidgets('a late report: the FA may call the referee', (tester) async {
+    Future<void> open({String? phone}) async {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        size: const Size(320, 3000),
+        role: UserRole.faAdmin,
+        uid: 'fa1',
+        phone: phone,
+        screen: MatchDetailsScreen(fixtureId: 'm1', isFa: true),
+      );
+    }
+
+    await open(phone: '+233241234567');
+    // The match was on 19 Dec: whether it is late depends on today
+    final late_ = DateTime.now().isAfter(
+      _kickoff.add(const Duration(hours: 26)),
+    );
+    expect(
+      find.text(late_ ? 'The report is late' : 'Waiting for the report'),
+      findsOneWidget,
+    );
+    expect(find.text('Call the referee'), findsOneWidget);
+    await shot(tester, 'fa_call');
+    await open();
+    expect(find.text('Call the referee'), findsNothing);
+    expect(
+      find.text(
+        'No phone number yet. Kwame Addo can add it in More › My profile.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the FA awards a result: 3–0 one tap away, with the reason', (
