@@ -67,12 +67,13 @@ Map<String, dynamic> resultMap(MatchReport r, {MatchScore? sent}) => {
 };
 
 /// The report's own fields that the FA may correct. **No** incidents,
-/// notes or "serious injury": clubs read this document after the approval.
+/// notes, sheet photo or "serious injury": clubs read this document after the approval.
 Map<String, dynamic> reportBody(MatchReport r) {
   final end = r.end.toMap()
     ..remove('incidents')
     ..remove('ownIncident')
-    ..remove('notes');
+    ..remove('notes')
+    ..remove('sheetPhotoUrl');
   return {
     'events': [for (final e in r.timeline) e.toMap()..remove('serious')],
     'addedTime': {for (final e in r.addedTime.entries) '${e.key}': e.value},
@@ -90,6 +91,7 @@ Map<String, dynamic> reportNotes(MatchReport r) => {
   if ((r.end.ownIncident ?? '').trim().isNotEmpty)
     'ownIncident': r.end.ownIncident!.trim(),
   if (r.end.notes.trim().isNotEmpty) 'notes': r.end.notes.trim(),
+  'sheetPhotoUrl': ?r.end.sheetPhotoUrl,
   'serious': [
     for (final e in r.events)
       if (e.serious) e.id,
@@ -111,6 +113,7 @@ MatchReport withNotes(MatchReport r, Map<String, dynamic>? notes) {
           ],
           notes: notes['notes'] as String? ?? '',
         )
-        .withOwnIncident(notes['ownIncident'] as String?),
+        .withOwnIncident(notes['ownIncident'] as String?)
+        .withSheetPhoto(notes['sheetPhotoUrl'] as String?),
   );
 }

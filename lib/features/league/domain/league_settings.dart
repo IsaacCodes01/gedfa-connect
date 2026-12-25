@@ -26,6 +26,7 @@ class LeagueSettings {
     this.officeDays = const [],
     this.officeOpens = 8 * 60,
     this.officeCloses = 17 * 60,
+    this.requireSheetPhoto = false,
   });
 
   /// New clubs can send a registration.
@@ -85,6 +86,11 @@ class LeagueSettings {
   final int officeOpens;
   final int officeCloses;
 
+  /// Chairman only (4b3): a referee must add a photo of the signed team
+  /// sheet before sending the match report. Off: the signature in the app
+  /// is enough (Isaac, 24 Dec 2026).
+  final bool requireSheetPhoto;
+
   /// The fields only the chairman may change.
   static const chairmanOnly = {
     'season',
@@ -99,6 +105,7 @@ class LeagueSettings {
     'officeDays',
     'officeOpens',
     'officeCloses',
+    'requireSheetPhoto',
   };
 
   /// Readable names, for the history and the bell.
@@ -121,6 +128,7 @@ class LeagueSettings {
     'officeDays': 'Office days',
     'officeOpens': 'Opens',
     'officeCloses': 'Closes',
+    'requireSheetPhoto': 'Signed sheet photo',
   };
 
   Map<String, Object> toMap() => {
@@ -141,6 +149,7 @@ class LeagueSettings {
     'officeDays': officeDays,
     'officeOpens': officeOpens,
     'officeCloses': officeCloses,
+    'requireSheetPhoto': requireSheetPhoto,
   };
 
   /// The fields that differ from [before], as `{field: (from, to)}`.
@@ -176,6 +185,7 @@ class LeagueSettings {
     List<int>? officeDays,
     int? officeOpens,
     int? officeCloses,
+    bool? requireSheetPhoto,
   }) => LeagueSettings(
     teamRegistrationOpen: teamRegistrationOpen ?? this.teamRegistrationOpen,
     playerRegistrationOpen:
@@ -195,6 +205,7 @@ class LeagueSettings {
     officeDays: officeDays ?? this.officeDays,
     officeOpens: officeOpens ?? this.officeOpens,
     officeCloses: officeCloses ?? this.officeCloses,
+    requireSheetPhoto: requireSheetPhoto ?? this.requireSheetPhoto,
     payAccount: payAccount,
   );
 
@@ -226,12 +237,14 @@ class LeagueSettings {
       ]..sort(),
       officeOpens: number('officeOpens', d.officeOpens),
       officeCloses: number('officeCloses', d.officeCloses),
+      requireSheetPhoto: data?['requireSheetPhoto'] as bool? ?? false,
     );
   }
 }
 
 /// "Open" / "Closed", "30", "GH₵ 1,000": a value as people read it.
 String settingText(String field, Object value) => switch (value) {
+  bool on when field == 'requireSheetPhoto' => on ? 'on' : 'off',
   bool open => open ? 'open' : 'closed',
   // BK: the payment account ("GCB Bank · 1441 0001 2345 6")
   Map<dynamic, dynamic> map => PayAccount.fromMap(map)?.shortText ?? 'not set',

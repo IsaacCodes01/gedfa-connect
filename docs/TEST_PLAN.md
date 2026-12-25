@@ -511,6 +511,13 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] FA › Award a result › To a team: 3–0, Art. 33. Club: "3–0, awarded by the FA (Art. 33)", "Score on the pitch: …" under it. Remove the award
 - [ ] Abandoned match: no score counts until the FA awards one
 
+**4b3 The signed sheet photo** (deploy the Firestore and Storage rules first)
+- [ ] League settings › Match reports: the chairman switches "Require a signed sheet photo" on and saves; another FA official can't
+- [ ] Referee › Sign and send: first "Sheet photo"; take one; Take it again works; Next: sign; send
+- [ ] Internet off after the photo: sign and send: "Signed. Waiting for signal"; internet on: both go
+- [ ] FA › Review the report › See the signed sheet photo: zoom in, the signatures can be read
+- [ ] Switch it off: the photo page is gone
+
 **4b2 The 24 hours** (deploy the rules first)
 - [ ] Referee, 2 hours after kick-off, no report yet: Home › Needs you "Match report: RUF v OJO", "Send it by …", "23 h left"; the bell has "Write your match report"
 - [ ] With 3 hours left, then late: the bell has a new note each time; Home says "2 h late" in red

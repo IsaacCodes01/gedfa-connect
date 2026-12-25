@@ -320,6 +320,23 @@ void main() {
     expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
   });
 
+  testWidgets('4b3: the signed sheet photo, the chairman only, off at first', (
+    tester,
+  ) async {
+    for (final chairman in [true, false]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, const LeagueSettingsScreen(), chairman: chairman);
+      final row = find.text('Require a signed sheet photo');
+      await tester.scrollUntilVisible(row, 200);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('On'), chairman ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('BK: the chairman adds the payment account in a pull-up form', (
     tester,
   ) async {

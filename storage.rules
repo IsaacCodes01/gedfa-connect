@@ -77,6 +77,25 @@ service firebase.storage {
         && isSmallImage();
     }
 
+    // The signed team sheet, photographed by the match's referee (4b3):
+    // sheet-<time>.jpg. The FA opens it from the link in the report's notes.
+    match /districts/{districtId}/matchReports/{fixtureId}/{fileName} {
+      function isRefereeOfMatch() {
+        let officials = firestore.get(
+          /databases/(default)/documents/districts/$(districtId)/fixtureOfficials/$(fixtureId));
+        return request.auth != null
+          && officials != null
+          && officials.data.officials.referee.uid == request.auth.uid;
+      }
+      allow read: if isRefereeOfMatch();
+      // resource == null: a photo already sent is never swapped
+      allow create: if isRefereeOfMatch()
+        && resource == null
+        && fileName.matches('sheet-[0-9]+[.]jpg')
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+    }
+
     // Everything else
     match /{allPaths=**} {
       allow read, write: if false;

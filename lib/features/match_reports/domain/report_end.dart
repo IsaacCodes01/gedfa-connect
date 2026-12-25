@@ -60,6 +60,7 @@ class ReportEnd {
     this.incidents = const [],
     this.ownIncident,
     this.notes = '',
+    this.sheetPhotoUrl,
   });
 
   /// [teamId] when neither team turned up.
@@ -91,6 +92,10 @@ class ReportEnd {
   final String? ownIncident;
   final String notes;
 
+  /// The photo of the signed team sheet, once it is uploaded (4b3). For the
+  /// FA only.
+  final String? sheetPhotoUrl;
+
   bool get finished => ending == MatchEnding.fullTime;
 
   /// Another ending starts clean: the team and the reason belong to the
@@ -105,10 +110,12 @@ class ReportEnd {
     incidents: incidents,
     ownIncident: ownIncident,
     notes: notes,
+    sheetPhotoUrl: sheetPhotoUrl,
   );
 
   /// The minute as typed; null = not a number yet.
   ReportEnd withMinute(int? minute) => _copy(minute: () => minute);
+  ReportEnd withSheetPhoto(String? url) => _copy(sheetPhotoUrl: () => url);
   ReportEnd withOwnIncident(String? text) => _copy(ownIncident: () => text);
 
   ReportEnd copyWith({
@@ -142,6 +149,7 @@ class ReportEnd {
     List<String>? incidents,
     String? Function()? ownIncident,
     String? notes,
+    String? Function()? sheetPhotoUrl,
   }) => ReportEnd(
     ending: ending,
     teamId: teamId ?? this.teamId,
@@ -154,6 +162,7 @@ class ReportEnd {
     incidents: incidents ?? this.incidents,
     ownIncident: ownIncident == null ? this.ownIncident : ownIncident(),
     notes: notes ?? this.notes,
+    sheetPhotoUrl: sheetPhotoUrl == null ? this.sheetPhotoUrl : sheetPhotoUrl(),
   );
 
   /// What is still missing on "How it ended", or null.
@@ -184,6 +193,7 @@ class ReportEnd {
     if (incidents.isNotEmpty) 'incidents': incidents,
     'ownIncident': ?ownIncident,
     if (notes.isNotEmpty) 'notes': notes,
+    'sheetPhotoUrl': ?sheetPhotoUrl,
   };
 
   static ReportEnd fromMap(Object? m) {
@@ -203,6 +213,7 @@ class ReportEnd {
       incidents: [...(m['incidents'] as List? ?? const []).whereType<String>()],
       ownIncident: m['ownIncident'] as String?,
       notes: m['notes'] as String? ?? '',
+      sheetPhotoUrl: m['sheetPhotoUrl'] as String?,
     );
   }
 }

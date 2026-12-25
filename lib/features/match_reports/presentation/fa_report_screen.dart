@@ -27,6 +27,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sheet_photo_step.dart';
 
 /// The FA checks the referee's report (4c): the same timeline the referee
 /// wrote. A tap corrects a detail; Approve opens it to the two clubs; or it
@@ -337,6 +338,15 @@ class _FromReferee extends StatelessWidget {
             if (incidents.isNotEmpty)
               line('Incidents, for the FA only:', '${incidents.join('. ')}.'),
             if (end.notes.isNotEmpty) line('Notes:', end.notes),
+            if (end.sheetPhotoUrl case final url?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => openSheetPhoto(context, url),
+                  icon: const Icon(Icons.photo_outlined, size: 20),
+                  label: const Text('See the signed sheet photo'),
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(

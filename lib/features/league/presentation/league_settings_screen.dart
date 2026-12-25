@@ -357,6 +357,29 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
+                        // 4b3 (mockup SR5)
+                        const SectionTitle('Match reports'),
+                        SoftCard(
+                          header: const _ChairmanBand(),
+                          children: [
+                            _Switch(
+                              icon: Icons.photo_camera_rounded,
+                              color: AppColors.deepBlue,
+                              title: 'Require a signed sheet photo',
+                              on: s.requireSheetPhoto,
+                              words: const ('On', 'Off'),
+                              onText:
+                                  'The referee adds a photo of the signed '
+                                  'paper before sending',
+                              offText: 'The signature in the app is enough',
+                              onChanged: isChairman
+                                  ? (v) =>
+                                        change(s.copyWith(requireSheetPhoto: v))
+                                  : null,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
                         const SectionTitle('Season and fee'),
                         SoftCard(
                           header: const _ChairmanBand(),
@@ -555,6 +578,7 @@ class _Switch extends StatelessWidget {
     required this.onText,
     required this.offText,
     required this.onChanged,
+    this.words = const ('Open', 'Closed'),
   });
 
   final IconData icon;
@@ -563,7 +587,12 @@ class _Switch extends StatelessWidget {
   final bool on;
   final String onText;
   final String offText;
-  final ValueChanged<bool> onChanged;
+
+  /// Null: only to look at (not the chairman).
+  final ValueChanged<bool>? onChanged;
+
+  /// The pill's word when on, and when off.
+  final (String, String) words;
 
   @override
   Widget build(BuildContext context) {
@@ -576,8 +605,8 @@ class _Switch extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             on
-                ? const TonePill('Open', PillTone.green, dot: true)
-                : const TonePill('Closed', PillTone.grey),
+                ? TonePill(words.$1, PillTone.green, dot: true)
+                : TonePill(words.$2, PillTone.grey),
             const SizedBox(height: 2),
             Text(
               on ? onText : offText,
@@ -589,7 +618,7 @@ class _Switch extends StatelessWidget {
           ],
         ),
         trailing: Switch(value: on, onChanged: onChanged),
-        onTap: () => onChanged(!on),
+        onTap: onChanged == null ? null : () => onChanged!(!on),
       ),
     );
   }

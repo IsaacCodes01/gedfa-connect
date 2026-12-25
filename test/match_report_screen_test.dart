@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -45,6 +46,7 @@ import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_live_logs.dart';
@@ -148,6 +150,8 @@ void main() {
     Widget? screen,
     UserRole role = UserRole.referee,
     String? phone,
+    LeagueSettings league = const LeagueSettings(),
+    StreamController<bool>? signal,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -162,7 +166,9 @@ void main() {
         matchReportRepositoryProvider.overrideWithValue(desk),
         personPhoneProvider.overrideWith((ref, uid) => Stream.value(phone)),
         currentUserProvider.overrideWith((ref) => Stream.value(null)),
-        isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+        isOnlineProvider.overrideWith(
+          (ref) => signal?.stream ?? Stream.value(true),
+        ),
         fixtureHistoryProvider.overrideWith((ref, id) => Stream.value([])),
         playerChecksProvider.overrideWith(
           (ref, id) => Stream.value(MatchPlayerChecks(fixtureId: id)),
@@ -170,9 +176,7 @@ void main() {
         appUserProvider.overrideWith(
           (ref) => Stream.value(AppUser(uid: uid, role: role)),
         ),
-        leagueSettingsProvider.overrideWith(
-          (ref) => Stream.value(const LeagueSettings()),
-        ),
+        leagueSettingsProvider.overrideWith((ref) => Stream.value(league)),
         fixtureProvider.overrideWith(
           (ref, id) => Stream.value(_match(age: age, cup: cup, result: result)),
         ),
@@ -236,6 +240,8 @@ void main() {
                         : MatchReportScreen(
                             fixtureId: 'm1',
                             now: now ?? _kickoff.add(const Duration(hours: 3)),
+                            pickPhoto: (_) async =>
+                                img.encodeJpg(img.Image(width: 60, height: 80)),
                           )),
               ),
             ],
@@ -1192,6 +1198,78 @@ void main() {
     expect(find.text('Next: how it ended'), findsOneWidget);
     expect(saved()!.events, hasLength(9));
     expect(saved()!.signedAt, isNull);
+  });
+
+  group('4b3: the signed sheet photo', () {
+    const asked = LeagueSettings(requireSheetPhoto: true);
+    Future<void> photograph(WidgetTester tester) async {
+      await toCheck(tester);
+      await tap(tester, find.text('Sign and send'));
+      expect(find.text('Photo of the signed team sheet'), findsOneWidget);
+      expect(find.text('Add the photo first'), findsOneWidget);
+      await tester.tap(find.text('Take or choose a photo'));
+      // The picture is made smaller on the side (another isolate)
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        if (find.text('Take it again').evaluate().isNotEmpty) break;
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Take it again'), findsOneWidget);
+    }
+
+    for (final (size, b) in const [
+      (Size(320, 568), Brightness.dark),
+      (Size(375, 667), Brightness.light),
+    ]) {
+      testWidgets('asked for: photo, sign, then both go, ${size.width}', (
+        tester,
+      ) async {
+        await pump(tester, draft: ready, league: asked, size: size, b: b);
+        await photograph(tester);
+        await shot(tester, 'photo_${size.width.toInt()}');
+        expect(prefs.getKeys(), contains('matchSheetPhoto_r1_m1'));
+        await tap(tester, find.text('Next: sign'));
+        await tap(tester, find.text('Tap here to sign'));
+        await tap(tester, find.text('Send to GEDFA'));
+        expect(desk.photos, hasLength(1));
+        expect(desk.notes!['sheetPhotoUrl'], 'https://example.com/sheet.jpg');
+        expect(find.text('Sent to GEDFA'), findsOneWidget);
+        // Nothing left on the phone
+        expect(prefs.getKeys(), isNot(contains('matchSheetPhoto_r1_m1')));
+      });
+    }
+
+    testWidgets('no signal: it waits, and goes when the signal is back', (
+      tester,
+    ) async {
+      final signal = StreamController<bool>.broadcast();
+      addTearDown(signal.close);
+      desk.photoError = TimeoutException('no signal');
+      await pump(tester, draft: ready, league: asked, signal: signal);
+      await photograph(tester);
+      await tap(tester, find.text('Next: sign'));
+      await tap(tester, find.text('Tap here to sign'));
+      await tap(tester, find.text('Send to GEDFA'));
+      expect(find.text('Signed. Waiting for signal'), findsOneWidget);
+      expect(desk.asked, isEmpty); // never without its photo
+      expect(prefs.getKeys(), contains('matchSheetPhoto_r1_m1'));
+      desk.photoError = null;
+      signal.add(true);
+      await tester.pumpAndSettle();
+      expect(desk.photos, hasLength(1));
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+    });
+
+    testWidgets('switched off: the page is not there', (tester) async {
+      await pump(tester, draft: ready);
+      await toCheck(tester);
+      await tap(tester, find.text('Sign and send'));
+      expect(find.text('Photo of the signed team sheet'), findsNothing);
+      expect(find.text('Tap here to sign'), findsOneWidget);
+    });
   });
 
   testWidgets('sent back: the reason on top, correct it and sign again', (

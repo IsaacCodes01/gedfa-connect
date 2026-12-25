@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
@@ -17,6 +18,10 @@ class FakeReports implements MatchReportRepository {
 
   /// With no signal Firestore shows the report at once, without a time.
   bool noSignal = false;
+
+  /// Photos: what came, or what goes wrong.
+  final photos = <int>[];
+  Object? photoError;
 
   /// Every listening screen; empty = nobody asked (the club's phone).
   int listened = 0;
@@ -52,17 +57,22 @@ class FakeReports implements MatchReportRepository {
   }
 
   @override
-  Stream<List<SentReport>> watchReturned(String uid) => Stream.value([
-    if (server?.isReturned ?? false) server!,
-  ]);
+  Stream<List<SentReport>> watchReturned(String uid) =>
+      Stream.value([if (server?.isReturned ?? false) server!]);
 
   @override
-  Stream<List<String>> watchToReview(String season) =>
-      Stream.value(const []);
+  Stream<List<String>> watchToReview(String season) => Stream.value(const []);
 
   @override
   Stream<Map<String, dynamic>?> watchNotes(String fixtureId) =>
       Stream.value(notes);
+
+  @override
+  Future<String> uploadSheetPhoto(String fixtureId, Uint8List photo) async {
+    if (photoError case final error?) throw error;
+    photos.add(photo.length);
+    return 'https://example.com/sheet.jpg';
+  }
 
   @override
   Future<Map<String, dynamic>?> award(String fixtureId) async => null;

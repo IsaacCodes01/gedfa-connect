@@ -162,6 +162,10 @@ class FirestorePaths {
 class StoragePaths {
   StoragePaths._();
 
+  /// The signed team sheet, photographed by the referee (4b3).
+  static String sheetPhoto(String fixtureId, int millis) =>
+      '${FirestorePaths.district}/matchReports/$fixtureId/sheet-$millis.jpg';
+
   static String teamRequestLogo(String uid) =>
   '${FirestorePaths.district}/teamRequests/$uid/logo.jpg';
 

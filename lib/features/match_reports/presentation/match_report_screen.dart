@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
@@ -14,6 +16,7 @@ import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/sheet_photo_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
@@ -26,6 +29,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_steps.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/sent_steps.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sheet_photo_step.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
@@ -42,9 +46,17 @@ import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_v
 /// it on one page and signs the line (4b, option B): sent, it is locked, unless the FA sends
 /// it back.
 class MatchReportScreen extends ConsumerStatefulWidget {
-  const MatchReportScreen({super.key, required this.fixtureId, this.now});
+  const MatchReportScreen({
+    super.key,
+    required this.fixtureId,
+    this.now,
+    this.pickPhoto = pickSheetPhoto,
+  });
 
   final String fixtureId;
+
+  /// For tests.
+  final Future<Uint8List?> Function(BuildContext) pickPhoto;
 
   /// For tests.
   final DateTime? now;
@@ -53,7 +65,7 @@ class MatchReportScreen extends ConsumerStatefulWidget {
   ConsumerState<MatchReportScreen> createState() => _MatchReportScreenState();
 }
 
-enum _Step { timeline, penalties, ending, check, sign }
+enum _Step { timeline, penalties, ending, check, photo, sign }
 
 class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
   _Step _step = _Step.timeline;
@@ -149,12 +161,14 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         _Step.penalties => 'Penalties',
         _Step.ending => 'How it ended',
         _Step.check => 'Notes and check',
+        _Step.photo => 'Sheet photo',
         _Step.sign => 'Sign and send',
       },
       subtitle: switch (_step) {
         _Step.timeline || _Step.penalties => competition,
         _Step.ending => 'Step 2 of 3',
         _Step.check => 'Step 3 of 3',
+        _Step.photo => 'Before you sign',
         _Step.sign => 'Read it, then sign',
       },
       leading: _step == _Step.timeline
@@ -244,6 +258,32 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
                 ),
           children: [
             PenaltyFields(fixture: f, end: report.end, onChanged: saveEnd),
+          ],
+        );
+      case _Step.photo:
+        final photo = ref.watch(sheetPhotoDraftProvider(f.id));
+        final url = report.end.sheetPhotoUrl;
+        final has = photo != null || url != null;
+        return ReportStepPage(
+          key: ValueKey(_step),
+          appBar: appBar,
+          button: FilledButton(
+            onPressed: has ? () => _go(_Step.sign) : null,
+            child: OneLine(Text(has ? 'Next: sign' : 'Add the photo first')),
+          ),
+          children: [
+            SheetPhotoFields(
+              photo: photo,
+              url: url,
+              pick: widget.pickPhoto,
+              onPicked: (bytes) async {
+                // A new photo takes the place of one already uploaded
+                if (url != null) saveEnd(report.end.withSheetPhoto(null));
+                return ref
+                    .read(sheetPhotoDraftProvider(f.id).notifier)
+                    .save(bytes);
+              },
+            ),
           ],
         );
       case _Step.check || _Step.sign:
@@ -336,7 +376,8 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
                 ? null
                 : () {
                     saveEnd(end); // the times that were filled in
-                    _go(_Step.sign);
+                    // 4b3: the chairman may ask for the signed paper too
+                    _go(settings.requireSheetPhoto ? _Step.photo : _Step.sign);
                   },
             child: OneLine(
               Text(switch (todo) {

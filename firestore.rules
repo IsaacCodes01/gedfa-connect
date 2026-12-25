@@ -645,8 +645,10 @@ service cloud.firestore {
             'maxSquadSize', 'matchdaySquad', 'matchdaySubs', 'minPlayers',
             'season', 'fee', 'momoNumber', 'payAccount', 'updatedBy', 'updatedAt',
             'contactPhone', 'contactWhatsApp', 'contactEmail', 'officePlace',
-            'officeDirections', 'officeDays', 'officeOpens', 'officeCloses'
+            'officeDirections', 'officeDays', 'officeOpens', 'officeCloses',
+            'requireSheetPhoto'
           ])
+          && isOptionalBool(data, 'requireSheetPhoto')
           && isValidContacts(data)
           && isOptionalBool(data, 'teamRegistrationOpen')
           && isOptionalBool(data, 'playerRegistrationOpen')
@@ -667,7 +669,7 @@ service cloud.firestore {
       function touchesChairmanFields() {
         let fields = ['season', 'fee', 'momoNumber', 'payAccount', 'contactPhone',
           'contactWhatsApp', 'contactEmail', 'officePlace', 'officeDirections',
-          'officeDays', 'officeOpens', 'officeCloses'];
+          'officeDays', 'officeOpens', 'officeCloses', 'requireSheetPhoto'];
         return resource == null
           ? request.resource.data.keys().hasAny(fields)
           : request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
@@ -1947,7 +1949,7 @@ service cloud.firestore {
           && data.addedTime is map && data.addedTime.size() <= 4
           && data.end is map
           // Never where the clubs read
-          && !data.end.keys().hasAny(['incidents', 'ownIncident', 'notes'])
+          && !data.end.keys().hasAny(['incidents', 'ownIncident', 'notes', 'sheetPhotoUrl'])
           && isScore(data.score)
           && data.ending in ['fullTime', 'abandoned', 'noShow', 'walkover'];
       }
@@ -1978,7 +1980,10 @@ service cloud.firestore {
           && data.signedAt <= request.time + duration.value(5, 'm')
           && getAfter(fixtureDoc(fixtureId)).data.get('result', {}).get('status', '') == 'submitted'
           && isScoreOfReport(getAfter(fixtureDoc(fixtureId)).data.result, data)
-          && getAfter(matchReportNotesDoc(fixtureId)).data.updatedAt == request.time;
+          && getAfter(matchReportNotesDoc(fixtureId)).data.updatedAt == request.time
+          // 4b3: the chairman's switch asks for a photo of the signed sheet
+          && (getAfter(matchReportNotesDoc(fixtureId)).data.get('sheetPhotoUrl', '') != ''
+              || leagueValue('requireSheetPhoto', false) != true);
       }
 
       function isReportByFa(fixtureId) {
@@ -2040,13 +2045,14 @@ service cloud.firestore {
               && resource.data.refereeId == request.auth.uid);
         allow create, update: if request.auth != null
           && request.resource.data.keys().hasOnly(['fixtureId', 'refereeId', 'incidents',
-               'ownIncident', 'notes', 'serious', 'updatedAt'])
+               'ownIncident', 'notes', 'serious', 'sheetPhotoUrl', 'updatedAt'])
           && request.resource.data.fixtureId == fixtureId
           && request.resource.data.refereeId == request.auth.uid
           && request.resource.data.incidents is list
           && request.resource.data.incidents.size() <= 10
           && isOptionalText(request.resource.data, 'ownIncident', 60)
           && isOptionalText(request.resource.data, 'notes', 1000)
+          && isOptionalText(request.resource.data, 'sheetPhotoUrl', 1000)
           && request.resource.data.serious is list
           && request.resource.data.serious.size() <= 30
           && request.resource.data.updatedAt == request.time

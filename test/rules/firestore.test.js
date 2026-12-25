@@ -1112,6 +1112,12 @@ describe('League settings', () => {
     await assertSucceeds(saveLeague(dbAs('chair'), { fee: 1200, momoNumber: '0244 000 111' }, 'chair'));
   });
 
+  it('only the chairman asks for the signed sheet photo (4b3)', async () => {
+    await assertFails(saveLeague(dbAs('fa1'), { requireSheetPhoto: true }, 'fa1'));
+    await assertFails(saveLeague(dbAs('chair'), { requireSheetPhoto: 'yes' }, 'chair'));
+    await assertSucceeds(saveLeague(dbAs('chair'), { requireSheetPhoto: true }, 'chair'));
+  });
+
   it('a team admin cannot change them', async () => {
     await assertFails(saveLeague(dbAs('admin1'), { playerRegistrationOpen: true }, 'admin1'));
   });
@@ -5757,6 +5763,25 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
     await assertFails(send(db, { result: { awarded: { home: 3, away: 0, reason: 'Art. 33', by: 'ref1', at: serverTimestamp() } } }));
     await assertSucceeds(send(db));
     await assertFails(send(db, { score: { home: 9, away: 0 } })); // sent is sent
+  });
+
+  it('4b3: with the switch on, no photo of the signed sheet = not sent', async () => {
+    const url = 'https://example.com/sheet-1.jpg';
+    await seed();
+    await seedLeague({ requireSheetPhoto: true });
+    const db = dbAs('ref1');
+    await assertFails(send(db));
+    await assertFails(send(db, { notes: { sheetPhotoUrl: '' } }));
+    await assertFails(send(db, { report: { end: { ending: 'fullTime', sheetPhotoUrl: url } }, notes: { sheetPhotoUrl: url } }));
+    await assertSucceeds(send(db, { notes: { sheetPhotoUrl: url } }));
+    await assertSucceeds(approve(dbAs('fa1')));
+    await assertFails(getDoc(at(dbAs('admin1'), 'matchReportNotes'))); // never a club
+  });
+
+  it('4b3: switched off (or never set), it goes without one', async () => {
+    await seed();
+    await seedLeague({ requireSheetPhoto: false });
+    await assertSucceeds(send(dbAs('ref1')));
   });
 
   it('signed after kick-off and not in the future; signed earlier with no signal is fine', async () => {

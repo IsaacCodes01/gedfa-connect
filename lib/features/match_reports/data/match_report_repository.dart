@@ -1,17 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/sheet_photo_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+import 'package:gedfa_connect/features/teams/data/team_request_repository.dart'
+    show firebaseStorageProvider;
 
 const _timeout = Duration(seconds: 15);
 
@@ -20,9 +26,10 @@ const _timeout = Duration(seconds: 15);
 /// **report** (the clubs after the FA's approval) and the **notes** for
 /// the FA only.
 class MatchReportRepository {
-  MatchReportRepository(this._db);
+  MatchReportRepository(this._db, this._storage);
 
   final FirebaseFirestore _db;
+  final FirebaseStorage _storage;
 
   DocumentReference<Map<String, dynamic>> _report(String id) =>
       _db.doc(FirestorePaths.matchReport(id));
@@ -113,6 +120,17 @@ class MatchReportRepository {
         'result': {...resultMap(report), 'awarded': ?award},
       });
     return batch.commit();
+  }
+
+  /// Uploads the signed sheet (4b3); a new name each time. Gives its link.
+  Future<String> uploadSheetPhoto(String fixtureId, Uint8List photo) async {
+    final file = _storage.ref(
+      StoragePaths.sheetPhoto(fixtureId, DateTime.now().millisecondsSinceEpoch),
+    );
+    await file
+        .putData(photo, SettableMetadata(contentType: 'image/jpeg'))
+        .timeout(const Duration(seconds: 90));
+    return file.getDownloadURL();
   }
 
   /// The raw award on the match, to keep it word for word.
@@ -210,7 +228,10 @@ class MatchReportRepository {
 }
 
 final matchReportRepositoryProvider = Provider<MatchReportRepository>(
-  (ref) => MatchReportRepository(sessionFirestore(ref)),
+  (ref) => MatchReportRepository(
+    sessionFirestore(ref),
+    ref.watch(firebaseStorageProvider),
+  ),
 );
 
 /// One match's sent report. A club may only listen once the match says it
@@ -234,11 +255,19 @@ class ReportSender extends Notifier<bool> {
 
   final String fixtureId;
   bool _sending = false;
+  Timer? _later;
 
   @override
   bool build() {
     ref.watch(appUserProvider.select((a) => a.value?.uid));
     _sending = false;
+    ref.onDispose(() => _later?.cancel());
+    // Unlike the report, a photo isn't kept in a queue by Firebase: it is
+    // tried again when the signal is back
+    ref.listen(isOnlineProvider, (_, next) {
+      // Not one GEDFA refused: that waits for the referee
+      if ((next.value ?? false) && !state) send();
+    });
     ref.listen(sentReportProvider(fixtureId), (_, next) => _look(next.value));
     scheduleMicrotask(send);
     return false;
@@ -256,12 +285,39 @@ class ReportSender extends Notifier<bool> {
   void _look(SentReport? there) {
     if (_isMine(there) && there!.sentAt != null) {
       ref.read(reportDraftProvider(fixtureId).notifier).clear();
+      ref.read(sheetPhotoDraftProvider(fixtureId).notifier).clear();
     }
+  }
+
+  /// The photo goes first (4b3). Null: no signal yet, tried again later.
+  Future<MatchReport?> _withPhoto(MatchReport draft) async {
+    final photo = ref.read(sheetPhotoDraftProvider(fixtureId));
+    if (photo == null || draft.end.sheetPhotoUrl != null) return draft;
+    try {
+      final url = await ref
+          .read(matchReportRepositoryProvider)
+          .uploadSheetPhoto(fixtureId, photo);
+      if (!ref.mounted) return null;
+      final ready = draft.copyWith(end: draft.end.withSheetPhoto(url));
+      // Kept, so it is never uploaded twice
+      await ref.read(reportDraftProvider(fixtureId).notifier).save(ready);
+      return ready;
+    } on FirebaseException catch (e) {
+      if (const {'unauthorized', 'unauthenticated'}.contains(e.code)) rethrow;
+    } on TimeoutException {
+      // A weak signal
+    }
+    if (ref.mounted) {
+      _later?.cancel();
+      _later = Timer(const Duration(seconds: 30), send);
+    }
+    return null;
   }
 
   Future<void> send() async {
     if (_sending || !ref.mounted) return;
-    final draft = _draft;
+    _later?.cancel();
+    var draft = _draft;
     final user = ref.read(appUserProvider).value;
     final signed = draft?.signedAt;
     if (draft == null || signed == null || user == null) return;
@@ -278,6 +334,8 @@ class ReportSender extends Notifier<bool> {
       }
       final fixture = await ref.read(fixtureProvider(fixtureId).future);
       if (fixture == null || !ref.mounted) return;
+      draft = await _withPhoto(draft);
+      if (draft == null || !ref.mounted) return;
       await repository.send(
         fixtureId: fixtureId,
         season: fixture.season,
