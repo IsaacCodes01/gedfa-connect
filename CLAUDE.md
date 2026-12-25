@@ -25,11 +25,11 @@ and `docs/DATA_MODEL.md` (every collection, field and rule) before changing anyt
    |---|---|
    | Only `web/`, docs, pictures, mockups (no Dart) | No analyze or Dart tests; look at it in the browser (Playwright, e.g. WebKit as an iPhone 8) |
    | Any Dart code (a feature, shared widgets, theme, router, `pubspec`, a big step's last commit) | `flutter analyze` (0 issues) + **only the test files for what changed** (the tests of the widgets / screens / logic touched, and any new ones). Never all of `flutter test` |
-   | `firestore.rules` / `storage.rules` | Also `cd test/rules && npm test` (all pass), because rules are deployed by hand after it |
+   | `firestore.rules` / `storage.rules` | Also `cd test/rules && npm test` (and `npm run test:storage` when `storage.rules` changed; all pass), because rules are deployed by hand after it |
 
    Then commit. **The full suite runs on GitHub after every push** (`.github/workflows/checks.yml`: `flutter analyze`,
-   all of `flutter test`, and the rules tests in the emulator: `firebase emulators:exec --only firestore --project
-   demo-gedfa-rules "cd test/rules && npm test"`; Flutter 3.44.2, Node 22, Java 25, no secrets). Isaac pushes and
+   all of `flutter test`, and the rules tests in the emulator: `firebase emulators:exec --only firestore,storage --project
+   demo-gedfa-rules "cd test/rules && npm test && npm run test:storage"`; Flutter 3.44.2, Node 22, Java 25, no secrets). Isaac pushes and
    **checks the ✅ on GitHub (Actions tab, or the tick beside the commit) before any deploy**. A ❌ is fixed first.
 
    **The web app deploys to DEV by itself** (Isaac, 23 Dec 2026): the `deploy-web` job in `checks.yml` runs only on a
