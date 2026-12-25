@@ -219,6 +219,11 @@ class Fixture {
   static String leagueId(String season, Competition category) =>
       '${season}_${category.name}-league';
 
+  /// A cup or gala match (they come with the draw, 3.0c2): it may go on to
+  /// extra time and penalties (4a3).
+  bool get isCupMatch =>
+      competitionId.isNotEmpty && !competitionId.endsWith('-league');
+
   DateTime? get sheetDueAt => kickoffAt?.subtract(sheetLead);
 
   /// MD-fix (C): the app opens the locked views (officials, the opponent)

@@ -497,7 +497,19 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] The 4th official corrects a scorer the referee already took: the box says "Corrected in the log", Use replaces it
 - [ ] Log in as a club: nothing about the live log anywhere
 
+**4a3 How it ended, notes and check** (the referee's report)
+- [ ] After the match the button says "Next: how it ended"; before that "Done for now", with "Stopped, or not played?" under the timeline
+- [ ] Abandoned: needs a reason (picked or typed) and the minute; the button says what is missing. The timeline then ends with "Abandoned at 64'"
+- [ ] A team didn't turn up: pick the team or Both teams; Walkover: the team, why, the minute (0 = refused to start)
+- [ ] Change your mind to Full time: the reason and minute go
+- [ ] Notes and check: green ticks for what is right, a red ! for what is missing (a card's reason, added time, the final whistle)
+- [ ] Set the three times; incidents (one typed) and a note; Save report goes back to the match; open it again: all there
+- [ ] ← and the phone's Back go one page back, not out of the report
+- [ ] Extra time and penalties: wait for cup matches (3.0c2)
+
 ## Known and accepted
+
+- The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.
 
 - If the 4th official removes an entry the referee already took, the report keeps it: the referee removes it (4a2).
 

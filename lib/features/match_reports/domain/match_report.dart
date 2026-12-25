@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 
@@ -295,6 +296,7 @@ class MatchReport {
     this.savedAt,
     this.live = false,
     this.fromLog = const {},
+    this.end = const ReportEnd(),
   });
 
   final String fixtureId;
@@ -320,6 +322,9 @@ class MatchReport {
   /// the log's ID.
   final Map<int, String> fromLog;
 
+  /// How it ended, penalties, times, incidents and notes (4a3).
+  final ReportEnd end;
+
   String otherTeam(String teamId) => teamId == homeId ? awayId : homeId;
   ReportSquad squad(String teamId) => squads[teamId] ?? const ReportSquad();
 
@@ -329,6 +334,7 @@ class MatchReport {
     Map<String, ReportSquad>? squads,
     DateTime? savedAt,
     Map<int, String>? fromLog,
+    ReportEnd? end,
   }) => MatchReport(
     fixtureId: fixtureId,
     homeId: homeId,
@@ -339,6 +345,7 @@ class MatchReport {
     savedAt: savedAt ?? this.savedAt,
     live: live,
     fromLog: fromLog ?? this.fromLog,
+    end: end ?? this.end,
   );
 
   int get nextId => events.fold(0, (m, e) => e.id > m ? e.id : m) + 1;
@@ -546,6 +553,7 @@ class MatchReport {
     'addedTime': {for (final e in addedTime.entries) '${e.key}': e.value},
     'squads': {for (final e in squads.entries) e.key: e.value.toMap()},
     'savedAt': ?savedAt?.toIso8601String(),
+    'end': end.toMap(),
     if (fromLog.isNotEmpty)
       'fromLog': {for (final e in fromLog.entries) '${e.key}': e.value},
   };
@@ -572,6 +580,7 @@ class MatchReport {
           '${e.key}': ReportSquad.fromMap(e.value),
       },
       savedAt: DateTime.tryParse('${m['savedAt']}'),
+      end: ReportEnd.fromMap(m['end']),
       fromLog: {
         for (final e in (m['fromLog'] as Map? ?? const {}).entries)
           ?int.tryParse('${e.key}'): '${e.value}',

@@ -7,7 +7,8 @@ import 'package:gedfa_connect/features/players/domain/age_group.dart';
 class MatchClock {
   const MatchClock({this.half = 45, this.extraTime = false});
 
-  factory MatchClock.of(Fixture f) => MatchClock(
+  factory MatchClock.of(Fixture f, {bool extraTime = false}) => MatchClock(
+    extraTime: extraTime,
     half: switch (f.ageGroup) {
       AgeGroup.u15 => 40,
       AgeGroup.u13 => 25,

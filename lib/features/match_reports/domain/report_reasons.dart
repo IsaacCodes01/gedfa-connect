@@ -37,7 +37,24 @@ abstract final class ReportReasons {
 
   static const substitution = [injury, headInjury];
 
+  static List<String> abandoned(int minPlayers) => [
+    'Weather or floodlights',
+    'Crowd trouble',
+    'Fewer than $minPlayers players',
+    'Unsafe pitch',
+  ];
+  static const noShow = ['Transport', 'Too few players', 'No reason given'];
+  static const walkover = ['Refused to start', 'Left the pitch'];
+
+  static const incidents = [
+    'Late kick-off',
+    'Crowd trouble',
+    'Pitch or equipment',
+    'Serious injury',
+  ];
+
   static const maxLength = 60;
+  static const maxNotes = 1000;
 
   /// A small line under a reason that needs one.
   static String? help(String reason) => switch (reason) {

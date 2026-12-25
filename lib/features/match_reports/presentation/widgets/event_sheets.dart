@@ -106,7 +106,7 @@ Future<String?> showAssistSheet(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (goal.assistId != null)
-            _OptionRow(
+            OptionRow(
               title: 'No assist',
               selected: false,
               onTap: () => Navigator.of(context).pop(''),
@@ -296,8 +296,9 @@ class _SheetFrame extends StatelessWidget {
 }
 
 /// One choice: a round mark, the words, a small line under them.
-class _OptionRow extends StatelessWidget {
-  const _OptionRow({
+class OptionRow extends StatelessWidget {
+  const OptionRow({
+    super.key,
     required this.title,
     required this.selected,
     required this.onTap,
@@ -850,7 +851,7 @@ class _EventSheetState extends State<_EventSheet> {
 
   List<Widget> _reasonRows({required bool optional}) => [
     for (final r in _reasons)
-      _OptionRow(
+      OptionRow(
         title: r,
         help: ReportReasons.help(r),
         selected: !_typed && _reason == r,
@@ -860,7 +861,7 @@ class _EventSheetState extends State<_EventSheet> {
           _typed = false;
         }),
       ),
-    _OptionRow(
+    OptionRow(
       title: 'Type your own',
       selected: _typed,
       onTap: () => setState(() => _typed = !(optional && _typed)),
@@ -880,7 +881,7 @@ class _EventSheetState extends State<_EventSheet> {
         ),
       ),
     if (optional && (_typed || _reason != null))
-      _OptionRow(
+      OptionRow(
         title: 'Serious injury',
         help: 'Note it for the FA',
         square: true,

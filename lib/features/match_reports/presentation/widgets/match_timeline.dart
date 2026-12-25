@@ -18,6 +18,7 @@ class MatchTimeline extends StatelessWidget {
     this.onEvent,
     this.onAddedTime,
     this.newId,
+    this.closing,
   });
 
   final MatchReport report;
@@ -34,6 +35,9 @@ class MatchTimeline extends StatelessWidget {
 
   /// The event just added: it slides in.
   final int? newId;
+
+  /// "Abandoned at 64'": the last line when it didn't finish.
+  final String? closing;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +71,7 @@ class MatchTimeline extends StatelessWidget {
                     ),
                 if (p < periods) _periodEnd(p),
               ],
+              if (closing != null) _Mark(text: closing!),
             ],
           ),
         ),

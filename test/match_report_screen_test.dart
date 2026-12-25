@@ -48,10 +48,10 @@ KitChoice _kit(KitSlot slot, Color c) => KitChoice(
   raw: const {},
 );
 
-Fixture _match({AgeGroup? age}) => Fixture(
+Fixture _match({AgeGroup? age, bool cup = false}) => Fixture(
   id: 'm1',
   season: '2026-27',
-  competitionId: '2026-27_division-league',
+  competitionId: cup ? 'cup1' : '2026-27_division-league',
   category: age == null ? Competition.division : Competition.juvenile,
   ageGroup: age,
   round: 7,
@@ -125,6 +125,7 @@ void main() {
     bool calm = false,
     double textScale = 1,
     bool live = false,
+    bool cup = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -143,7 +144,7 @@ void main() {
           (ref) => Stream.value(const LeagueSettings()),
         ),
         fixtureProvider.overrideWith(
-          (ref, id) => Stream.value(_match(age: age)),
+          (ref, id) => Stream.value(_match(age: age, cup: cup)),
         ),
         matchOfficialsProvider.overrideWith(
           (ref, id) => Stream.value(
@@ -845,6 +846,175 @@ void main() {
     await tap(tester, find.text('Use'));
     expect(saved()!.events.single.playerId, 'ruf10');
     expect(find.textContaining('New from the live log'), findsNothing);
+  });
+
+  // ---------- 4a3: how it ended, penalties, the check ----------
+
+  for (final (size, b, scale) in const [
+    (Size(375, 667), Brightness.light, 1.0),
+    (Size(320, 568), Brightness.dark, 1.4),
+    (Size(1280, 760), Brightness.light, 1.0),
+  ]) {
+    testWidgets('to the last check, ${size.width} wide, ${b.name}', (
+      tester,
+    ) async {
+      final name = '${size.width.toInt()}';
+      await pump(tester, draft: full, size: size, b: b, textScale: scale);
+      await tap(tester, find.text('Next: how it ended'));
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      await shot(tester, 'end_full_$name');
+      await tap(tester, find.text('Abandoned'));
+      expect(find.text('Pick or type a reason'), findsOneWidget);
+      await tap(tester, find.text('Weather or floodlights'));
+      expect(find.text('The minute goes from 1 to 90'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '64');
+      await tester.pumpAndSettle();
+      expect(find.text('Next: notes and check'), findsOneWidget);
+      await shot(tester, 'end_abandoned_$name');
+      expect(saved()!.end.minute, 64);
+      // It did finish after all
+      await tap(tester, find.text('Full time'));
+      expect(saved()!.end.reason, isNull);
+      await tap(tester, find.text('Next: notes and check'));
+      expect(find.text('Step 3 of 3'), findsOneWidget);
+      expect(
+        find.text("OJO 4, 31': the yellow card needs a reason"),
+        findsOneWidget,
+      );
+      expect(find.text('3:00 pm'), findsOneWidget); // the planned kick-off
+      if (scale == 1) {
+        // The title is whole ("Notes and ch…" on an iPhone 8 before)
+        final title = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('Notes and check'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(title.didExceedMaxLines, isFalse);
+      }
+      await shot(tester, 'check_$name');
+      await tap(tester, find.text('Crowd trouble'));
+      await tap(tester, find.text('Type your own'));
+      await tester.enterText(find.byType(TextField).first, 'A dog ran on');
+      await tester.enterText(find.byType(TextField).last, 'Corner flags late.');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await shot(tester, 'check_notes_$name');
+      final end = saved()!.end;
+      expect(end.incidents, ['Crowd trouble']);
+      expect(
+        (end.ownIncident, end.notes),
+        ('A dog ran on', 'Corner flags late.'),
+      );
+    });
+  }
+
+  testWidgets('the final whistle: set the time, and the check is happy', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      draft: full.withEvent(
+        const MatchEvent(
+          id: 2,
+          type: MatchEventType.card,
+          teamId: 'ojo',
+          playerId: 'ojo4',
+          minute: 31,
+          reason: 'Dissent',
+        ),
+      ),
+    );
+    await tap(tester, find.text('Next: how it ended'));
+    await tap(tester, find.text('Next: notes and check'));
+    expect(
+      find.text('The time of the final whistle is missing'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Set time').last);
+    await tap(tester, find.text('OK'));
+    expect(find.text('Final whistle at 4:50 pm'), findsOneWidget);
+    expect(find.byIcon(Icons.priority_high_rounded), findsNothing);
+  });
+
+  testWidgets('← goes back one page, not out of the report', (tester) async {
+    await pump(tester, draft: full);
+    await tap(tester, find.text('Next: how it ended'));
+    await tap(tester, find.text('Next: notes and check'));
+    await tap(tester, find.byType(BackButton));
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    // The phone's own Back too
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Match report'), findsOneWidget);
+    expect(find.text('Next: how it ended'), findsOneWidget);
+  });
+
+  testWidgets('stopped at 20 minutes: there is a way before full time', (
+    tester,
+  ) async {
+    await pump(tester, now: _kickoff.add(const Duration(minutes: 25)));
+    expect(find.text('Done for now'), findsOneWidget);
+    await tap(tester, find.text('Stopped, or not played?'));
+    await tap(tester, find.text("A team didn't turn up"));
+    expect(find.text('Choose the team'), findsOneWidget);
+    await tap(tester, find.text('Ojobi Rangers'));
+    await tap(tester, find.text('Transport'));
+    await shot(tester, 'end_noshow');
+    await tap(tester, find.text('Next: notes and check'));
+    expect(
+      find.text("Ojobi Rangers didn't turn up: Transport"),
+      findsOneWidget,
+    );
+    expect(find.text('Times'), findsNothing);
+    await tap(tester, find.byType(BackButton));
+    await tap(tester, find.byType(BackButton));
+    expect(find.text('Not played'), findsOneWidget);
+    expect(find.text('Next: how it ended'), findsOneWidget);
+  });
+
+  testWidgets('a cup match level after 90: extra time, then penalties', (
+    tester,
+  ) async {
+    final level = MatchReport(
+      fixtureId: 'm1',
+      homeId: 'ruf',
+      awayId: 'ojo',
+      events: [logged(1, 'ruf9', 23), logged(2, 'ojo9', 70)],
+    );
+    await pump(tester, draft: level, cup: true);
+    await tap(tester, find.text('Next: extra time or penalties'));
+    await shot(tester, 'cup_after90');
+    await tap(tester, find.text('Extra time'));
+    expect(find.text('90 minutes 1–1'), findsOneWidget);
+    expect(find.text('120 minutes 1–1'), findsOneWidget);
+    await shot(tester, 'cup_timeline');
+    await tap(tester, find.text('Next: penalties'));
+    expect(find.text('After extra time 1–1'), findsOneWidget);
+    await tap(tester, find.text('Ojobi Rangers kicked first'));
+    expect(find.text('Kick 1: Ojobi Rangers'), findsOneWidget);
+    for (final kick in ['Scored', 'Missed', 'Scored', 'Missed']) {
+      await tap(tester, find.text(kick));
+    }
+    await shot(tester, 'cup_penalties');
+    await tap(tester, find.text('Scored'));
+    await tap(tester, find.text('Undo last kick'));
+    expect(saved()!.end.kicks, hasLength(4));
+    await tap(tester, find.text('Scored'));
+    await tap(tester, find.text('Missed'));
+    expect(find.text('Ojobi Rangers win 3–0 on penalties'), findsOneWidget);
+    await shot(tester, 'cup_won');
+    await tap(tester, find.text('Next: notes and check'));
+    expect(find.text('Ojobi Rangers won 3–0 on penalties'), findsOneWidget);
+  });
+
+  testWidgets('a league match that ends level never asks', (tester) async {
+    await pump(
+      tester,
+      draft: const MatchReport(fixtureId: 'm1', homeId: 'ruf', awayId: 'ojo'),
+    );
+    expect(find.text('Next: how it ended'), findsOneWidget);
+    expect(find.textContaining('penalties'), findsNothing);
   });
 
   group('the number flips', () {

@@ -161,6 +161,8 @@ class MatchEditor extends ConsumerStatefulWidget {
     required this.onAddedTime,
     this.sheetsUnread = false,
     this.top = const [],
+    this.bottom,
+    this.closing,
   });
 
   final PreferredSizeWidget appBar;
@@ -182,6 +184,12 @@ class MatchEditor extends ConsumerStatefulWidget {
 
   /// Above the timeline: "Filled from the live log…", "New from…".
   final List<Widget> top;
+
+  /// Under the timeline: a small way to something rare.
+  final Widget? bottom;
+
+  /// The timeline's last line when the match didn't finish.
+  final String? closing;
 
   @override
   ConsumerState<MatchEditor> createState() => _MatchEditorState();
@@ -224,7 +232,9 @@ class _MatchEditorState extends ConsumerState<MatchEditor> {
           newId: _newId,
           onEvent: (e) => _openEvent(match, e),
           onAddedTime: (p) => _addedTime(match, p),
+          closing: widget.closing,
         ),
+        ?widget.bottom,
       ],
     );
 
@@ -243,7 +253,7 @@ class _MatchEditorState extends ConsumerState<MatchEditor> {
           ),
         ],
       ),
-      bottomNavigationBar: _BottomBar(
+      bottomNavigationBar: EditorBottomBar(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -400,16 +410,22 @@ class SavedMark extends StatelessWidget {
   });
 
   /// On this device, not (yet) with GEDFA.
-  factory SavedMark.device(BuildContext context, {required bool failed}) =>
-      SavedMark(
-        text: failed
-            ? 'Not saved'
-            : MediaQuery.sizeOf(context).width < 600
-            ? 'Saved on this phone'
-            : 'Saved on this device',
-        short: failed ? 'Not saved' : 'Saved',
-        bad: failed,
-      );
+  /// [brief]: just "Saved", where the page's title needs the room.
+  factory SavedMark.device(
+    BuildContext context, {
+    required bool failed,
+    bool brief = false,
+  }) => SavedMark(
+    text: failed
+        ? 'Not saved'
+        : brief && MediaQuery.sizeOf(context).width < 600
+        ? 'Saved'
+        : MediaQuery.sizeOf(context).width < 600
+        ? 'Saved on this phone'
+        : 'Saved on this device',
+    short: failed ? 'Not saved' : 'Saved',
+    bad: failed,
+  );
 
   final String text;
   final String short;
@@ -440,8 +456,8 @@ class SavedMark extends StatelessWidget {
   );
 }
 
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.child});
+class EditorBottomBar extends StatelessWidget {
+  const EditorBottomBar({super.key, required this.child});
 
   final Widget child;
 

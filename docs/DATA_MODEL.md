@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.95, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.96, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1097,6 +1097,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 25 Dec 2026 | v2.96 (4a3): no data or rules change. The draft on the device gains `end` (`ending`, `teamId` or `both`, `reason`, `minute`, `afterNinety`, `awayKicksFirst`, `kicks`, `times`, `incidents`, `ownIncident`, `notes`); it reaches Firestore with 4b. A **cup match** is one whose `competitionId` doesn't end in `-league` (`Fixture.isCupMatch`): keep that when 3.0c2 makes them. |
 | 25 Dec 2026 | v2.95 (4a2 touch-ups: Skip, the injury icon): no data or rules change. |
 | 24 Dec 2026 | v2.94 (4a2): new `liveLogs/{fixtureId}` (the 4th official, or the commissioner when there is none; one entry per write; from kick-off; read by the FA and the match officials). **Rules changed**, 494 rules tests. |
 | 24 Dec 2026 | v2.93 (4a1 fix, bundled fonts): no data or rules change. |
