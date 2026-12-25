@@ -472,8 +472,7 @@ class SeasonGlanceCard extends StatelessWidget {
               children: [
                 for (final f in last) ...[
                   ResultCircle(
-                    // Scores come with Phase 4's reports
-                    mark: ResultMark.of(f, teamId, null),
+                    mark: ResultMark.of(f, teamId, f.result?.counted),
                     size: 26,
                     ring: true,
                   ),

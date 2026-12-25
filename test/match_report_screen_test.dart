@@ -10,22 +10,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/match_details_screen.dart';
+import 'package:gedfa_connect/features/fixtures/presentation/match_result_screen.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
+import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
+import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sign_and_send.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
@@ -37,6 +49,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_live_logs.dart';
+import 'fake_match_reports.dart';
 
 // 4a1: the referee's report on the screen (mockup 4a, option A)
 
@@ -48,35 +61,37 @@ KitChoice _kit(KitSlot slot, Color c) => KitChoice(
   raw: const {},
 );
 
-Fixture _match({AgeGroup? age, bool cup = false}) => Fixture(
-  id: 'm1',
-  season: '2026-27',
-  competitionId: cup ? 'cup1' : '2026-27_division-league',
-  category: age == null ? Competition.division : Competition.juvenile,
-  ageGroup: age,
-  round: 7,
-  home: const FixtureSide(
-    id: 'ruf',
-    name: 'Royal Unique FC',
-    shortName: 'RUF',
-    colour: Colors.red,
-  ),
-  away: const FixtureSide(
-    id: 'ojo',
-    name: 'Ojobi Rangers',
-    shortName: 'OJO',
-    colour: Colors.white,
-  ),
-  kits: MatchKits(
-    home: _kit(KitSlot.home, const Color(0xFFCE1126)),
-    away: _kit(KitSlot.away, Colors.white),
-    homeGk: _kit(KitSlot.goalkeeper, const Color(0xFF7B1FA2)),
-    awayGk: _kit(KitSlot.goalkeeper, const Color(0xFFFF9800)),
-  ),
-  kickoffAt: _kickoff,
-  venue: 'Ojobi Park',
-  status: FixtureStatus.scheduled,
-);
+Fixture _match({AgeGroup? age, bool cup = false, MatchResult? result}) =>
+    Fixture(
+      result: result,
+      id: 'm1',
+      season: '2026-27',
+      competitionId: cup ? 'cup1' : '2026-27_division-league',
+      category: age == null ? Competition.division : Competition.juvenile,
+      ageGroup: age,
+      round: 7,
+      home: const FixtureSide(
+        id: 'ruf',
+        name: 'Royal Unique FC',
+        shortName: 'RUF',
+        colour: Colors.red,
+      ),
+      away: const FixtureSide(
+        id: 'ojo',
+        name: 'Ojobi Rangers',
+        shortName: 'OJO',
+        colour: Colors.white,
+      ),
+      kits: MatchKits(
+        home: _kit(KitSlot.home, const Color(0xFFCE1126)),
+        away: _kit(KitSlot.away, Colors.white),
+        homeGk: _kit(KitSlot.goalkeeper, const Color(0xFF7B1FA2)),
+        awayGk: _kit(KitSlot.goalkeeper, const Color(0xFFFF9800)),
+      ),
+      kickoffAt: _kickoff,
+      venue: 'Ojobi Park',
+      status: FixtureStatus.scheduled,
+    );
 
 const _names = [
   'Joe Quaye', 'Eric Tetteh', 'Kojo Badu', 'Sam Arthur', 'Paul Nyarko', //
@@ -111,7 +126,11 @@ TeamSheet _sheet(String team) => TeamSheet(
 void main() {
   late SharedPreferences prefs;
   late FakeLiveLogs gedfa;
-  setUp(() => gedfa = FakeLiveLogs());
+  late FakeReports desk;
+  setUp(() {
+    gedfa = FakeLiveLogs();
+    desk = FakeReports();
+  });
 
   Future<void> pump(
     WidgetTester tester, {
@@ -126,6 +145,9 @@ void main() {
     double textScale = 1,
     bool live = false,
     bool cup = false,
+    MatchResult? result,
+    Widget? screen,
+    UserRole role = UserRole.referee,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -137,14 +159,21 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         liveLogRepositoryProvider.overrideWithValue(gedfa),
+        matchReportRepositoryProvider.overrideWithValue(desk),
+        currentUserProvider.overrideWith((ref) => Stream.value(null)),
+        isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+        fixtureHistoryProvider.overrideWith((ref, id) => Stream.value([])),
+        playerChecksProvider.overrideWith(
+          (ref, id) => Stream.value(MatchPlayerChecks(fixtureId: id)),
+        ),
         appUserProvider.overrideWith(
-          (ref) => Stream.value(AppUser(uid: uid, role: UserRole.referee)),
+          (ref) => Stream.value(AppUser(uid: uid, role: role)),
         ),
         leagueSettingsProvider.overrideWith(
           (ref) => Stream.value(const LeagueSettings()),
         ),
         fixtureProvider.overrideWith(
-          (ref, id) => Stream.value(_match(age: age, cup: cup)),
+          (ref, id) => Stream.value(_match(age: age, cup: cup, result: result)),
         ),
         matchOfficialsProvider.overrideWith(
           (ref, id) => Stream.value(
@@ -194,15 +223,19 @@ void main() {
             routes: [
               GoRoute(
                 path: '/s',
-                builder: (_, _) => live
-                    ? LiveLogScreen(
-                        fixtureId: 'm1',
-                        now: now ?? _kickoff.add(const Duration(minutes: 22)),
-                      )
-                    : MatchReportScreen(
-                        fixtureId: 'm1',
-                        now: now ?? _kickoff.add(const Duration(hours: 3)),
-                      ),
+                builder: (_, _) =>
+                    screen ??
+                    (live
+                        ? LiveLogScreen(
+                            fixtureId: 'm1',
+                            now:
+                                now ??
+                                _kickoff.add(const Duration(minutes: 22)),
+                          )
+                        : MatchReportScreen(
+                            fixtureId: 'm1',
+                            now: now ?? _kickoff.add(const Duration(hours: 3)),
+                          )),
               ),
             ],
           ),
@@ -1015,6 +1048,333 @@ void main() {
     );
     expect(find.text('Next: how it ended'), findsOneWidget);
     expect(find.textContaining('penalties'), findsNothing);
+  });
+
+  // ---------- 4b, 4c: sign, score now, details after the approval ----------
+
+  /// Everything filled in: ready to sign.
+  final ready = full
+      .withEvent(
+        const MatchEvent(
+          id: 2,
+          type: MatchEventType.card,
+          teamId: 'ojo',
+          playerId: 'ojo4',
+          minute: 31,
+          reason: 'Dissent',
+        ),
+      )
+      .copyWith(
+        end: ReportEnd(
+          times: {
+            ReportTime.kickOff: _kickoff,
+            ReportTime.finalWhistle: _kickoff.add(const Duration(minutes: 112)),
+          },
+          notes: 'Only for the FA',
+        ),
+      );
+  SentReport sentReport({
+    ReportStatus status = ReportStatus.submitted,
+    Duration after = const Duration(hours: 3),
+    String? why,
+  }) => SentReport(
+    report: MatchReport.fromMap({...ready.toMap(), ...reportBody(ready)})!,
+    status: status,
+    refereeName: 'Kwame Addo',
+    signedAt: _kickoff.add(after),
+    sentAt: _kickoff.add(after + const Duration(minutes: 30)),
+    approvedAt: status == ReportStatus.approved ? DateTime(2026, 12, 20) : null,
+    returnReason: why,
+    returnedAt: why == null ? null : DateTime(2026, 12, 20),
+  );
+  const played = (home: 3, away: 1);
+
+  Future<void> toCheck(WidgetTester tester) async {
+    await tap(tester, find.text('Next: how it ended'));
+    await tap(tester, find.text('Next: notes and check'));
+  }
+
+  Future<void> hold(WidgetTester tester, Duration time) async {
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(HoldButton)),
+    );
+    await tester.pump();
+    await tester.pump(time);
+    await finger.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("a report with something missing can't be sent; tap to fix it", (
+    tester,
+  ) async {
+    await pump(tester, draft: full);
+    await toCheck(tester);
+    expect(find.text('2 things are missing'), findsOneWidget);
+    expect(find.text('Sign and send'), findsNothing);
+    await tap(tester, find.text("OJO 4, 31': the yellow card needs a reason"));
+    expect(find.text('Match report'), findsOneWidget); // the timeline
+  });
+
+  for (final (size, b) in const [
+    (Size(375, 667), Brightness.light),
+    (Size(320, 568), Brightness.dark),
+  ]) {
+    testWidgets('hold to sign, then it is sent and locked, ${size.width}', (
+      tester,
+    ) async {
+      await pump(tester, draft: ready, size: size, b: b);
+      await toCheck(tester);
+      await tap(tester, find.text('Sign and send'));
+      expect(find.text('Kwame Addo'), findsOneWidget);
+      await shot(tester, 'sign_${size.width.toInt()}');
+      await hold(tester, const Duration(milliseconds: 500));
+      expect(desk.asked, isEmpty); // let go early
+      expect(find.byType(HoldButton), findsOneWidget);
+      await hold(tester, const Duration(milliseconds: 1400));
+      expect(desk.asked, ['send by Kwame Addo']);
+      expect(desk.notes!['notes'], 'Only for the FA');
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+      expect(find.text('Goal'), findsNothing); // locked
+      expect(saved(), isNull); // GEDFA has it
+      await shot(tester, 'sent_${size.width.toInt()}');
+    });
+  }
+
+  testWidgets('signed with no signal: it waits, and the phone keeps its copy', (
+    tester,
+  ) async {
+    desk.noSignal = true;
+    await pump(tester, draft: ready);
+    await toCheck(tester);
+    await tap(tester, find.text('Sign and send'));
+    await hold(tester, const Duration(milliseconds: 1400));
+    expect(find.text('Signed. Waiting for signal'), findsOneWidget);
+    expect(
+      find.text('It counts as in time: you signed before Sun 20 Dec, 4:52 pm'),
+      findsOneWidget,
+    );
+    expect(saved()!.signedAt, isNotNull);
+    await shot(tester, 'sent_waiting');
+    desk.signalBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Sent to GEDFA'), findsOneWidget);
+    expect(saved(), isNull);
+  });
+
+  testWidgets('GEDFA says no: try again, or open it; nothing is lost', (
+    tester,
+  ) async {
+    desk.refuse = true;
+    await pump(tester, draft: ready);
+    await toCheck(tester);
+    await tap(tester, find.text('Sign and send'));
+    await hold(tester, const Duration(milliseconds: 1400));
+    expect(find.text("GEDFA didn't take it"), findsOneWidget);
+    await tap(tester, find.text('Try again'));
+    expect(desk.asked, hasLength(2));
+    await tap(tester, find.text('Open it'));
+    expect(find.text('Next: how it ended'), findsOneWidget);
+    expect(saved()!.events, hasLength(9));
+    expect(saved()!.signedAt, isNull);
+  });
+
+  testWidgets('sent back: the reason on top, correct it and sign again', (
+    tester,
+  ) async {
+    desk = FakeReports(
+      sentReport(status: ReportStatus.returned, why: 'Who scored at 23?'),
+      reportNotes(ready),
+    );
+    await pump(tester, result: const MatchResult(score: played));
+    expect(find.textContaining('Who scored at 23?'), findsOneWidget);
+    expect(find.text("90+4'"), findsOneWidget); // what GEDFA has
+    await tap(tester, find.text('+5 added'));
+    await tap(tester, inSheet(find.byTooltip('One more')));
+    await tap(tester, find.text('Save · +6'));
+    expect(saved()!.addedTime[1], 6);
+    expect(saved()!.end.notes, 'Only for the FA');
+    await toCheck(tester);
+    expect(find.text('Sign and send'), findsOneWidget);
+  });
+
+  testWidgets('a club before the approval: the score and the label only', (
+    tester,
+  ) async {
+    desk = FakeReports(sentReport());
+    for (final screen in const [
+      MatchDetailsScreen(fixtureId: 'm1'),
+      MatchResultScreen(fixtureId: 'm1'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        size: const Size(375, 3000),
+        role: UserRole.teamAdmin,
+        uid: 'club',
+        screen: screen,
+        result: const MatchResult(score: played),
+      );
+      expect(find.textContaining(RegExp('3 [:–] 1')), findsOneWidget);
+      expect(find.text('Report with the FA'), findsOneWidget);
+      expect(find.textContaining('Mensah'), findsNothing);
+      expect(find.text("23'"), findsNothing);
+      expect(desk.listened, 0); // the details are not even asked for
+      await shot(tester, 'club_before_${screen.runtimeType}');
+    }
+  });
+
+  testWidgets('a club after the approval: the timeline, no label', (
+    tester,
+  ) async {
+    desk = FakeReports(sentReport(status: ReportStatus.approved));
+    await pump(
+      tester,
+      size: const Size(375, 3000),
+      role: UserRole.teamAdmin,
+      uid: 'club',
+      screen: const MatchDetailsScreen(fixtureId: 'm1'),
+      result: const MatchResult(score: played, isApproved: true),
+    );
+    expect(find.text('Report with the FA'), findsNothing);
+    expect(find.text("23'"), findsOneWidget);
+    expect(find.text('Dissent'), findsOneWidget); // the small grey reason
+    expect(
+      find.text('Referee Kwame Addo · Approved by the FA, Sun 20 Dec'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Only for the FA'), findsNothing);
+    await shot(tester, 'club_after');
+  });
+
+  testWidgets('corrected and awarded: what the clubs see', (tester) async {
+    await pump(
+      tester,
+      size: const Size(375, 3000),
+      role: UserRole.teamAdmin,
+      uid: 'club',
+      screen: const MatchResultScreen(fixtureId: 'm1'),
+      result: const MatchResult(
+        score: played,
+        sent: (home: 2, away: 1),
+        awarded: AwardedResult(score: (home: 0, away: 3), reason: 'Art. 33'),
+      ),
+    );
+    expect(find.text('0 – 3'), findsOneWidget);
+    expect(find.text('AWARDED'), findsOneWidget);
+    expect(find.text('0–3, awarded by the FA (Art. 33)'), findsOneWidget);
+    expect(find.text('Score on the pitch: 3–1'), findsOneWidget);
+    expect(find.text('Score corrected by the FA'), findsOneWidget);
+    expect(find.text('Award a result'), findsNothing); // a club can't
+    await shot(tester, 'club_awarded');
+  });
+
+  Future<void> review(
+    WidgetTester tester, {
+    Size size = const Size(375, 667),
+    Brightness b = Brightness.light,
+    SentReport? sent,
+  }) async {
+    desk = FakeReports(sent ?? sentReport(), reportNotes(ready));
+    await pump(
+      tester,
+      size: size,
+      b: b,
+      role: UserRole.faAdmin,
+      uid: 'fa1',
+      screen: const FaReportScreen(fixtureId: 'm1'),
+      result: const MatchResult(score: played),
+    );
+  }
+
+  for (final (size, b) in const [
+    (Size(375, 667), Brightness.light),
+    (Size(320, 568), Brightness.dark),
+    (Size(1280, 760), Brightness.light),
+  ]) {
+    testWidgets('the FA reviews and approves, ${size.width} wide', (
+      tester,
+    ) async {
+      await review(tester, size: size, b: b);
+      expect(
+        find.textContaining('Only for the FA', findRichText: true),
+        findsOneWidget,
+      );
+      await shot(tester, 'fa_review_${size.width.toInt()}');
+      await tap(tester, find.text('Approve the report'));
+      await tap(tester, find.text('Not yet'));
+      expect(desk.asked, isEmpty);
+      await tap(tester, find.text('Approve the report'));
+      await tester.tap(find.text('Approve'));
+      await tester.pump();
+      expect(desk.asked, ['approve']);
+      await tester.pump(const Duration(seconds: 6));
+      tester.takeException(); // the test's router has no page to go back to
+    });
+  }
+
+  testWidgets('the FA corrects: a new scorer is quiet, a new score warns', (
+    tester,
+  ) async {
+    await review(tester, size: const Size(375, 1500));
+    // Another assist: the score is the same
+    await tap(tester, find.text("90+4'"));
+    await tap(tester, find.text('Add the assist'));
+    await tap(tester, player('10 Isaac Donkor'));
+    expect(desk.asked, ['correct']);
+    // An own goal taken off: 3–1 becomes 2–1
+    await tap(tester, find.text("83'"));
+    await tap(tester, find.text('Remove'));
+    expect(find.text('This changes the score'), findsOneWidget);
+    expect(find.textContaining('RUF 3–1 OJO becomes RUF 2–1'), findsOneWidget);
+    await shot(tester, 'fa_warning');
+    await tap(tester, find.text('Keep it'));
+    expect(desk.asked, hasLength(1));
+    await tap(tester, find.text("83'"));
+    await tap(tester, find.text('Remove'));
+    await tap(tester, find.text('Change the score'));
+    expect(desk.asked, hasLength(2));
+    expect(playedScore(desk.corrected!), (home: 2, away: 1));
+  });
+
+  testWidgets('sent late is said; sending it back needs a reason', (
+    tester,
+  ) async {
+    await review(
+      tester,
+      size: const Size(375, 1500),
+      sent: sentReport(after: const Duration(hours: 30)),
+    );
+    expect(
+      find.textContaining('Sent late.', findRichText: true),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Send it back to the referee'));
+    await tester.enterText(inSheet(find.byType(TextField)), 'Scorer at 23?');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send back'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(desk.asked, ['back: Scorer at 23?']);
+    await tester.pump(const Duration(seconds: 6));
+    tester.takeException();
+  });
+
+  testWidgets('the FA awards a result: 3–0 one tap away, with the reason', (
+    tester,
+  ) async {
+    desk = FakeReports(sentReport(status: ReportStatus.approved));
+    await pump(
+      tester,
+      size: const Size(375, 3000),
+      role: UserRole.faAdmin,
+      uid: 'fa1',
+      screen: const MatchDetailsScreen(fixtureId: 'm1', isFa: true),
+      result: const MatchResult(score: played, isApproved: true),
+    );
+    await tap(tester, find.text('Award a result'));
+    await tap(tester, find.text('To Ojobi Rangers'));
+    await shot(tester, 'award');
+    await tap(tester, find.text('Award it'));
+    expect(desk.asked, ['award 0–3 (Art. 33)']);
   });
 
   group('the number flips', () {

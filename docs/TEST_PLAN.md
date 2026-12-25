@@ -497,6 +497,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] The 4th official corrects a scorer the referee already took: the box says "Corrected in the log", Use replaces it
 - [ ] Log in as a club: nothing about the live log anywhere
 
+**4b1, 4c1 Sign and send, score now, details later** (deploy the rules first)
+- [ ] Referee › Notes and check: with a red line left the button says what is missing; a tap on a red line goes to the timeline
+- [ ] Sign and send: let go early = nothing; hold until green = "Sent to GEDFA"; the report can't be changed any more
+- [ ] Internet off, sign: "Signed. Waiting for signal"; close the app; internet on, open the app: it goes by itself
+- [ ] Club, before the approval: the score on Fixtures › Results and the match, with "Report with the FA"; no scorers, cards or timeline
+- [ ] FA › the match › Review the report: add an assist (no warning); remove a goal (warning; "Change the score")
+- [ ] Club: "Score corrected by the FA" under the new score
+- [ ] FA: Send it back with a reason. Referee: sees the reason, corrects, signs again
+- [ ] FA: Approve. Both clubs: the timeline with the small grey reasons; the grey label is gone; another club sees only the score
+- [ ] FA › Award a result › To a team: 3–0, Art. 33. Club: "3–0, awarded by the FA (Art. 33)", "Score on the pitch: …" under it. Remove the award
+- [ ] Abandoned match: no score counts until the FA awards one
+
 **The 4th official isn't here** (deploy the rules first)
 - [ ] Commissioner, from 1 hour before kick-off, with a 4th official appointed: "Live log: … keeps it" and "The 4th official isn't here"
 - [ ] Tap it, "I keep the log": from kick-off "Open the live log" is yours; the 4th official's phone no longer has it; the FA sees it under Officials

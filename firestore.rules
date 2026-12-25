@@ -1357,12 +1357,15 @@ service cloud.firestore {
       // A match. A league match's competition is '<season>_<category>-league'
       // (cups come in 3.0c). Kick-off is empty only while postponed with no
       // new date. Postponed and cancelled need a reason the teams can read.
+      // `updatedAt` first: a write that isn't the FA's form (a suspension
+      // mark) stops there, far from the 1000-expression limit.
       function isValidFixture(data) {
-        return data.keys().hasOnly([
+        return data.updatedAt == request.time
+          && data.keys().hasOnly([
             'season', 'competitionId', 'category', 'ageGroup', 'round',
             'teamIds', 'home', 'away', 'kits', 'kickoffAt', 'venue', 'status',
             'note', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt',
-            'previousNames', 'banned', 'sheetsLockedAt'
+            'previousNames', 'banned', 'sheetsLockedAt', 'result'
           ])
           && data.keys().hasAll([
             'season', 'competitionId', 'category', 'round', 'teamIds', 'home',
@@ -1390,8 +1393,7 @@ service cloud.firestore {
               || (data.kickoffAt == null && data.status == 'postponed'))
           && isOptionalText(data, 'note', 200)
           && (data.status == 'scheduled' || isText(data.get('note', ''), 3, 200))
-          && data.updatedBy == request.auth.uid
-          && data.updatedAt == request.time;
+          && data.updatedBy == request.auth.uid;
       }
 
       // JSc2: one side of a match after the FA renamed its team (a new club
@@ -1468,6 +1470,95 @@ service cloud.firestore {
           : fixture.get('sheetsLockedAt', null) != null;
       }
 
+      // ---------- The score on a match: fixtures.result (4b, 4c) ----------
+      // Isaac, 25 Dec 2026 (GFA): the score is public as soon as the
+      // referee sends the report; the details wait for the FA's approval,
+      // so they are in matchReports, never here.
+      function matchReportDoc(fixtureId) {
+        return /databases/$(database)/documents/districts/$(districtId)/matchReports/$(fixtureId);
+      }
+
+      function isGoals(n) {
+        return n is int && n >= 0 && n <= 99;
+      }
+
+      function isScore(s) {
+        return s is map && s.keys().hasOnly(['home', 'away'])
+          && s.keys().hasAll(['home', 'away'])
+          && isGoals(s.home) && isGoals(s.away);
+      }
+
+      function isResultShape(r) {
+        return r is map
+          && r.keys().hasOnly(['home', 'away', 'status', 'ending', 'minute',
+                               'penalties', 'sent', 'awarded'])
+          && isGoals(r.home) && isGoals(r.away)
+          && r.status in ['submitted', 'approved']
+          && r.ending in ['fullTime', 'abandoned', 'noShow', 'walkover']
+          && (r.get('minute', null) == null
+              || (r.minute is int && r.minute >= 0 && r.minute <= 120))
+          && (r.get('penalties', null) == null || isScore(r.penalties));
+      }
+
+      // The same score, ending and penalties as the report says
+      function isScoreOfReport(r, report) {
+        return report.score == {'home': r.home, 'away': r.away}
+          && report.ending == r.ending
+          && report.get('minute', null) == r.get('minute', null)
+          && report.get('penalties', null) == r.get('penalties', null);
+      }
+
+      // The main referee, in one batch with the report (sent now). A report
+      // the FA sent back is sent again: an award already made stays.
+      function isResultSent(fixtureId) {
+        let r = request.resource.data.get('result', null);
+        let old = resource.data.get('result', {});
+        let report = getAfter(matchReportDoc(fixtureId)).data;
+        return request.auth != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['result'])
+          && report.refereeId == request.auth.uid
+          && report.status == 'submitted'
+          && report.sentAt == request.time
+          && isResultShape(r)
+          && r.status == 'submitted'
+          && old.get('status', 'submitted') == 'submitted'
+          && !('sent' in r)
+          && r.get('awarded', null) == old.get('awarded', null)
+          && isScoreOfReport(r, report);
+      }
+
+      function isAward(a) {
+        return a.keys().hasOnly(['home', 'away', 'reason', 'by', 'at'])
+          && isGoals(a.home) && isGoals(a.away)
+          && isText(a.reason, 3, 200)
+          && a.by == request.auth.uid
+          && a.at == request.time;
+      }
+
+      // The FA: what was played changes only with the report, before the
+      // approval, and then the referee's score stays readable in `sent`
+      // ("Score corrected by the FA"). An award never touches it.
+      function isResultByFa(fixtureId) {
+        let r = request.resource.data.get('result', null);
+        let old = resource.data.get('result', null);
+        let changed = r.diff(old).affectedKeys();
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['result'])
+          && old != null
+          && isResultShape(r)
+          && (!changed.hasAny(['awarded'])
+              || r.get('awarded', null) == null || isAward(r.awarded))
+          && (!changed.hasAny(['home', 'away', 'ending', 'minute', 'penalties', 'sent'])
+              || (old.status == 'submitted' && r.status == 'submitted'
+                  && isScoreOfReport(r, getAfter(matchReportDoc(fixtureId)).data)
+                  && getAfter(matchReportDoc(fixtureId)).data.get('correctedAt', null) == request.time
+                  && (changed.hasAny(['home', 'away'])
+                      ? r.sent == old.get('sent', {'home': old.home, 'away': old.away})
+                      : r.get('sent', null) == old.get('sent', null))))
+          && (!changed.hasAny(['status'])
+              || (r.status == 'approved'
+                  && getAfter(matchReportDoc(fixtureId)).data.status == 'approved'));
+      }
+
       match /fixtures/{fixtureId} {
         // The schedule is for everyone with a role (teams, referees, FA)
         allow get, list: if hasRole();
@@ -1478,6 +1569,7 @@ service cloud.firestore {
           && !('previousNames' in request.resource.data)
           && !('banned' in request.resource.data)
           && !('sheetsLockedAt' in request.resource.data)
+          && !('result' in request.resource.data)
           && request.resource.data.status == 'scheduled'
           && request.resource.data.kickoffAt > request.time
           && request.resource.data.createdBy == request.auth.uid
@@ -1497,6 +1589,10 @@ service cloud.firestore {
           // limit, and a postpone is already near it)
           && request.resource.data.get('banned', null)
                == resource.data.get('banned', null)
+          // The score changes only on its own (4b, below). After `banned`:
+          // a long suspension is at the 1000-expression limit
+          && request.resource.data.get('result', null)
+               == resource.data.get('result', null)
           && resource.data.status != 'cancelled'
           && isValidFixture(request.resource.data)
           && request.resource.data.season == resource.data.season
@@ -1517,6 +1613,13 @@ service cloud.firestore {
 
         // The FA marks a suspended player on a match (3.1e1)
         allow update: if isFaAdmin() && isBanningMatch();
+
+        // 4b: the main referee's Send puts the score on the match
+        allow update: if isResultSent(fixtureId);
+
+        // 4c: the FA corrects or approves it with the report, or awards a
+        // result (an upheld protest, an abandoned match)
+        allow update: if isFaAdmin() && isResultByFa(fixtureId);
 
         // Never deleted: cancel it instead, so the teams keep the record
 
@@ -1786,6 +1889,8 @@ service cloud.firestore {
           && isText(data.byName, 1, 80)
           && data.updatedAt == request.time
           && fixture.status == 'scheduled'
+          // Closed once the referee has sent the report (4b)
+          && fixture.get('result', null) == null
           && fixture.get('kickoffAt', null) != null
           && request.time + duration.value(5, 'm') >= fixture.kickoffAt
           && events is map
@@ -1804,12 +1909,142 @@ service cloud.firestore {
                                  get(/databases/$(database)/documents/districts/$(districtId)/teamSheets/$(fixtureId + '_' + events[key].teamId)).data)))));
       }
 
+      function isLiveLogReader(fixtureId) {
+        let o = get(fixtureOfficialDoc(fixtureId)).data.get('officials', {});
+        return request.auth.uid in [o.get('referee', {}).get('uid', ''),
+                                    o.get('fourth', {}).get('uid', ''),
+                                    o.get('commissioner', {}).get('uid', '')];
+      }
+
       match /liveLogs/{fixtureId} {
-        // The FA, and the match's officials (now, or taken off after the
-        // lock): the same people as the players check. Never the clubs:
-        // they see the result when the FA approves the report (4c).
-        allow get: if request.auth != null && mayReadPlayerCheck(fixtureId);
+        // Isaac, 25 Dec 2026: only the officials who keep it (the 4th
+        // official, the commissioner) and the referee, whose report is
+        // filled from it. Not the clubs, and not the FA: the FA gets the
+        // report.
+        allow get: if request.auth != null && isLiveLogReader(fixtureId);
         allow create, update: if request.auth != null && isValidLiveLog(fixtureId);
+      }
+
+      // ---------- matchReports/{fixtureId} (4b, 4c) ----------
+      // The referee's signed report. submitted -> approved, or returned
+      // (sent back with a reason) -> submitted again. The two clubs read
+      // it only when it is approved (Isaac, 25 Dec 2026). What only the FA
+      // may see is in matchReportNotes, written in the same batch.
+      function matchReportNotesDoc(fixtureId) {
+        return /databases/$(database)/documents/districts/$(districtId)/matchReportNotes/$(fixtureId);
+      }
+
+      function isReportBody(data) {
+        return data.events is list && data.events.size() <= 100
+          && data.addedTime is map && data.addedTime.size() <= 4
+          && data.end is map
+          // Never where the clubs read
+          && !data.end.keys().hasAny(['incidents', 'ownIncident', 'notes'])
+          && isScore(data.score)
+          && data.ending in ['fullTime', 'abandoned', 'noShow', 'walkover'];
+      }
+
+      function isReportSent(fixtureId) {
+        let data = request.resource.data;
+        let fixture = get(fixtureDoc(fixtureId)).data;
+        let me = get(fixtureOfficialDoc(fixtureId)).data.get('officials', {}).get('referee', {});
+        return me.get('uid', '') == request.auth.uid
+          && data.keys().hasOnly(['fixtureId', 'season', 'teamIds', 'refereeId', 'refereeName',
+                                  'status', 'events', 'addedTime', 'squads', 'end', 'score',
+                                  'ending', 'minute', 'penalties', 'signedAt', 'sentAt'])
+          && data.fixtureId == fixtureId
+          && data.season == fixture.season
+          && data.teamIds == fixture.teamIds
+          && data.refereeId == request.auth.uid
+          && isText(data.refereeName, 1, 80)
+          && data.status == 'submitted'
+          && isReportBody(data)
+          && data.squads is map && data.squads.keys().hasOnly(fixture.teamIds)
+          && data.sentAt == request.time
+          // Signed after kick-off, and not in the future (5 minutes for a
+          // phone whose clock runs ahead)
+          && fixture.status == 'scheduled'
+          && fixture.get('kickoffAt', null) != null
+          && data.signedAt is timestamp
+          && data.signedAt >= fixture.kickoffAt
+          && data.signedAt <= request.time + duration.value(5, 'm')
+          && getAfter(fixtureDoc(fixtureId)).data.get('result', {}).get('status', '') == 'submitted'
+          && isScoreOfReport(getAfter(fixtureDoc(fixtureId)).data.result, data)
+          && getAfter(matchReportNotesDoc(fixtureId)).data.updatedAt == request.time;
+      }
+
+      function isReportByFa(fixtureId) {
+        let data = request.resource.data;
+        let changed = data.diff(resource.data).affectedKeys();
+        let result = getAfter(fixtureDoc(fixtureId)).data.result;
+        return resource.data.status == 'submitted'
+          && (// Corrects a detail
+              (data.status == 'submitted'
+                && changed.hasOnly(['events', 'addedTime', 'end', 'score', 'ending', 'minute',
+                                    'penalties', 'correctedBy', 'correctedAt'])
+                && data.correctedBy == request.auth.uid
+                && data.correctedAt == request.time
+                && isReportBody(data)
+                && isScoreOfReport(result, data))
+              // Approves
+              || (data.status == 'approved'
+                && changed.hasOnly(['status', 'approvedBy', 'approvedByName', 'approvedAt'])
+                && data.approvedBy == request.auth.uid
+                && isText(data.approvedByName, 1, 80)
+                && data.approvedAt == request.time
+                && result.status == 'approved')
+              // Sends it back to the referee, with why
+              || (data.status == 'returned'
+                && changed.hasOnly(['status', 'returnReason', 'returnedBy', 'returnedAt'])
+                && isText(data.returnReason, 3, 300)
+                && data.returnedBy == request.auth.uid
+                && data.returnedAt == request.time));
+      }
+
+      function isReportClub() {
+        let user = get(userDoc(request.auth.uid)).data;
+        return user.get('role', '') == 'teamAdmin'
+          && resource.data.teamIds.hasAny([user.get('teamId', '-')]);
+      }
+
+      match /matchReports/{fixtureId} {
+        allow get, list: if isFaAdmin();
+        // The referee who wrote it; before Send there is nothing to find
+        allow get, list: if request.auth != null && resource != null
+          && resource.data.refereeId == request.auth.uid;
+        allow get: if request.auth != null && resource == null
+          && get(fixtureOfficialDoc(fixtureId)).data.get('officials', {})
+               .get('referee', {}).get('uid', '') == request.auth.uid;
+        // The two clubs: only once the FA has approved it
+        allow get: if request.auth != null && resource != null
+          && resource.data.status == 'approved' && isReportClub();
+        allow create: if request.auth != null && isReportSent(fixtureId);
+        allow update: if isFaAdmin() && isReportByFa(fixtureId);
+        allow update: if request.auth != null
+          && resource.data.status == 'returned' && isReportSent(fixtureId);
+      }
+
+      // Incidents, notes and serious injuries: the FA and the referee only,
+      // before and after the approval
+      match /matchReportNotes/{fixtureId} {
+        allow get: if isFaAdmin()
+          || (request.auth != null && resource != null
+              && resource.data.refereeId == request.auth.uid);
+        allow create, update: if request.auth != null
+          && request.resource.data.keys().hasOnly(['fixtureId', 'refereeId', 'incidents',
+               'ownIncident', 'notes', 'serious', 'updatedAt'])
+          && request.resource.data.fixtureId == fixtureId
+          && request.resource.data.refereeId == request.auth.uid
+          && request.resource.data.incidents is list
+          && request.resource.data.incidents.size() <= 10
+          && isOptionalText(request.resource.data, 'ownIncident', 60)
+          && isOptionalText(request.resource.data, 'notes', 1000)
+          && request.resource.data.serious is list
+          && request.resource.data.serious.size() <= 30
+          && request.resource.data.updatedAt == request.time
+          // Only together with the report
+          && getAfter(matchReportDoc(fixtureId)).data.sentAt == request.time
+          && getAfter(matchReportDoc(fixtureId)).data.refereeId == request.auth.uid;
       }
 
       // ---------- fixtureDrafts/{draftId} (3.0b) ----------

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
@@ -10,16 +12,19 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_sheets.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_steps.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sign_and_send.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
@@ -32,7 +37,9 @@ import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_v
 /// theirs, and later entries wait in "New from the live log".
 ///
 /// Then two more pages (4a3): how it ended, and the notes with a last
-/// check; a cup match may add extra time and penalties. Sending is 4b.
+/// check; a cup match may add extra time and penalties. The referee signs
+/// by holding a button (4b): from then on it is locked, unless the FA sends
+/// it back.
 class MatchReportScreen extends ConsumerStatefulWidget {
   const MatchReportScreen({super.key, required this.fixtureId, this.now});
 
@@ -75,22 +82,53 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         'Only the referee',
         "The match's main referee writes this report.",
       ),
-      builder: (context, f, _) => PopScope(
+      builder: (context, f, officials) => PopScope(
         canPop: _step == _Step.timeline,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && _before.isNotEmpty) _back();
         },
-        child: _report(context, f, now),
+        child: _report(context, f, now, officials[OfficialPlace.referee]!.name),
       ),
     );
   }
 
-  Widget _report(BuildContext context, Fixture f, DateTime now) {
+  Widget _report(BuildContext context, Fixture f, DateTime now, String myName) {
     final draft = ref.watch(reportDraftProvider(f.id));
-    final saved = draft.report;
+    final sentRead = ref.watch(sentReportProvider(f.id));
+    final sent = sentRead.value;
+    final signedHere = draft.report?.signedAt;
+    // Signed: on its way, or with GEDFA. Locked (Isaac, 25 Dec 2026).
+    if (signedHere != null || (sent != null && !sent.isReturned)) {
+      return _sent(f, draft.report, signedHere == null ? sent : null);
+    }
+    if (!sentRead.hasValue) {
+      return Scaffold(
+        appBar: GedfaAppBar(
+          title: 'Match report',
+          leading: AppBackButton(fallback: _fallback),
+        ),
+        body: sentRead.hasError
+            ? ErrorView(
+                message: appErrorMessage(sentRead.error!),
+                onRetry: () => ref.invalidate(sentReportProvider(f.id)),
+              )
+            : const LoadingView(message: 'Opening the match report…'),
+      );
+    }
+    // Sent back: from what GEDFA has (with the FA's corrections), unless
+    // the referee has already worked on it again
+    final notes = sent == null
+        ? null
+        : ref.watch(reportNotesProvider(f.id)).value;
+    final saved =
+        sent == null ||
+            (draft.report?.savedAt?.isAfter(sent.returnedAt ?? now) ?? false)
+        ? draft.report
+        : withNotes(sent.report, notes);
     final logRead = ref.watch(liveLogProvider(f.id));
+    // A report sent back is the referee's own: the log has had its say
     final log = switch (logRead.value) {
-      final l? when !l.isEmpty => l,
+      final l? when !l.isEmpty && sent == null => l,
       _ => null,
     };
     final sheets = watchSquads(ref, f, saved?.squads ?? const {});
@@ -113,7 +151,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
           ? AppBackButton(fallback: _fallback)
           : BackButton(onPressed: _back),
       actions: [
-        if (saved != null)
+        if (draft.report != null)
           SavedMark.device(
             context,
             failed: draft.saveFailed,
@@ -205,26 +243,36 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
             ...report.end.times,
           },
         );
+        final whole = report.copyWith(end: end);
+        final checks = reportChecks(
+          whole,
+          fixture: f,
+          clock: clock,
+          subsBase: settings.matchdaySubs,
+        );
+        final todo = checks.where((c) => !c.ok).length;
         return ReportStepPage(
           appBar: appBar,
           button: FilledButton(
-            onPressed: () {
-              saveEnd(end);
-              context.goBack(_fallback);
-            },
-            child: const Text('Save report'),
+            onPressed: todo > 0 ? null : () => _sign(f, whole, myName),
+            child: OneLine(
+              Text(switch (todo) {
+                0 => 'Sign and send',
+                1 => '1 thing is missing',
+                _ => '$todo things are missing',
+              }),
+            ),
           ),
           children: [
             CheckFields(
               fixture: f,
               end: end,
-              checks: reportChecks(
-                report.copyWith(end: end),
-                fixture: f,
-                clock: clock,
-                subsBase: settings.matchdaySubs,
-              ),
+              checks: checks,
               onChanged: saveEnd,
+              onFix: () => setState(() {
+                _before.clear();
+                _step = _Step.timeline;
+              }),
             ),
           ],
         );
@@ -289,6 +337,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
           : null,
       sheetsUnread: sheets.unread,
       top: [
+        if (sent?.returnReason case final why?) _SentBack(reason: why),
         if (logRead.hasError)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -320,6 +369,95 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
     );
   }
 
+  // ---------- Signing (4b) ----------
+
+  Future<void> _sign(Fixture f, MatchReport report, String name) async {
+    final now = widget.now ?? DateTime.now();
+    final signed = await showSignSheet(
+      context,
+      fixture: f,
+      report: report,
+      name: name,
+      now: now,
+    );
+    if (signed != true || !mounted) return;
+    await ref
+        .read(reportDraftProvider(f.id).notifier)
+        .save(report.signed(now, name));
+    if (!mounted) return;
+    setState(() {
+      _before.clear();
+      _step = _Step.timeline;
+    });
+    await ref.read(reportSenderProvider(f.id).notifier).send();
+  }
+
+  Widget _sent(Fixture f, MatchReport? draft, SentReport? sent) {
+    // Listening sends it (again), and clears the draft when GEDFA has it
+    final refused = ref.watch(reportSenderProvider(f.id));
+    final report = sent?.report ?? draft!;
+    final (home, away) = report.score();
+    return ReportStepPage(
+      appBar: GedfaAppBar(
+        title: 'Match report',
+        subtitle: '${f.competitionLabel} · Matchday ${f.round}',
+        leading: AppBackButton(fallback: _fallback),
+        actions: [
+          SavedMark(
+            text: refused
+                ? 'Not sent'
+                : sent == null
+                ? 'Waiting'
+                : 'Sent',
+            short: sent == null ? 'Waiting' : 'Sent',
+            bad: refused,
+          ),
+        ],
+      ),
+      top: FlipScoreBoard(
+        fixture: f,
+        score: (home, away),
+        line: '${formatShortDate(f.kickoffAt!)} · ${f.venue}',
+      ),
+      button: refused
+          ? Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        ref.read(reportSenderProvider(f.id).notifier).unlock(),
+                    child: const OneLine(Text('Open it')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        ref.read(reportSenderProvider(f.id).notifier).send(),
+                    child: const OneLine(Text('Try again')),
+                  ),
+                ),
+              ],
+            )
+          : FilledButton(
+              onPressed: () => context.goBack(_fallback),
+              child: const Text('Back to the match'),
+            ),
+      children: [
+        SentSteps(
+          fixture: f,
+          signedAt: sent?.signedAt ?? draft!.signedAt!,
+          sent: sent,
+          refused: refused,
+          dueAt: SentReport.dueAt(
+            f,
+            finalWhistle: report.end.times[ReportTime.finalWhistle],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// How many halves are over: their closing line, with the added time.
   /// By the clock, or because something was written in the next half.
   static int _periodsOver(
@@ -344,5 +482,38 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
       if (p + 1 > over) over = p + 1;
     }
     return over.clamp(0, clock.edges.length);
+  }
+}
+
+/// The FA's reason, on a report it sent back.
+class _SentBack extends StatelessWidget {
+  const _SentBack({required this.reason});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = AccentTone.gold.foreground(dark);
+    return ColoredBox(
+      color: AccentTone.gold.background(dark),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.reply_rounded, size: 20, color: ink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'The FA sent it back: "$reason". Correct it, then sign and '
+                'send it again.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

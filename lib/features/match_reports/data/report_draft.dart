@@ -46,6 +46,13 @@ class ReportDraftNotifier extends Notifier<ReportDraft> {
     }
   }
 
+  /// GEDFA has it: the copy on this device is not needed any more.
+  Future<void> clear() async {
+    final key = _key;
+    state = const ReportDraft();
+    if (key != null) await ref.read(sharedPreferencesProvider).remove(key);
+  }
+
   Future<void> save(MatchReport report) async {
     final key = _key;
     final saved = report.copyWith(savedAt: DateTime.now());

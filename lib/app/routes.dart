@@ -163,6 +163,9 @@ class Routes {
   static String refereeMatchReport(String id) =>
       '$refereeMatches/match/$id/report';
 
+  /// The FA checks the referee's report (4c).
+  static String adminReportReview(String id) => '$adminFixtures/match/$id/report';
+
   /// The live log from the bench (4a2): the 4th official, or the
   /// commissioner (who may be an FA official, in the FA's area).
   static String refereeLiveLog(String id) => '$refereeMatches/match/$id/live-log';

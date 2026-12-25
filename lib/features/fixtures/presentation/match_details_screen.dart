@@ -25,7 +25,9 @@ import 'package:gedfa_connect/features/match_reports/data/live_log_repository.da
 import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_outcome.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
@@ -170,6 +172,10 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                   children: [
                     // The main referee's report, from kick-off (4a1)
                     if (widget.isOfficial) _MatchReportCard(fixture: f, now: now),
+                    // 4c: the FA reviews; the clubs see what happened
+                    if (widget.isFa) FaReportCard(fixture: f, now: now),
+                    if (!widget.isOfficial)
+                      MatchOutcome(fixture: f),
                     // The live log from the bench (4a2)
                     if (widget.isOfficial || widget.isFa)
                       _LiveLogCard(fixture: f, now: now, isFa: widget.isFa),
@@ -246,7 +252,8 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = fixture;
-    final played = f.isPlayed(now);
+    // A report may come before two hours have passed (4b)
+    final played = f.isPlayed(now) || (f.isScheduled && f.result != null);
     final kickoff = f.kickoffAt;
     final top = MediaQuery.paddingOf(context).top;
     const white = TextStyle(color: Colors.white);
@@ -264,8 +271,17 @@ class _Hero extends StatelessWidget {
       middle = const _Middle(big: 'TBC', small: 'POSTPONED');
     } else if (played) {
       middle = _Middle(
-        big: '– : –',
-        small: 'PLAYED · ${formatShortDate(kickoff).toUpperCase()}',
+        big: switch (f.result?.counted) {
+          final s? => '${s.home} : ${s.away}',
+          null => '– : –',
+        },
+        small:
+            '${f.result?.counted == null
+                ? 'PLAYED'
+                : f.result!.awarded != null
+                ? 'AWARDED'
+                : 'FULL TIME'}'
+            ' · ${formatShortDate(kickoff).toUpperCase()}',
       );
     } else {
       final t = formatTime(kickoff).split(' ');
@@ -401,6 +417,15 @@ class _Hero extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Under the score (Isaac): "Report with the FA"…
+                if (f.result case final result?
+                    when result.labels.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ResultLabels(
+                    result: result,
+                    colour: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ],
                 if (f.isScheduled && !played && kickoff != null) ...[
                   const SizedBox(height: 16),
                   _Countdown(kickoff: kickoff),
@@ -423,15 +448,15 @@ class _Hero extends StatelessWidget {
                 ),
                 if (played) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    "The score, scorers and cards come with the referee's "
-                    'report (Phase 4)',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.7),
-                      fontSize: 11.5,
+                  if (f.result == null)
+                    Text(
+                      "The score comes with the referee's report",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        fontSize: 11.5,
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),
@@ -1126,8 +1151,21 @@ class _MatchReportCard extends ConsumerWidget {
     final draft = ref.watch(reportDraftProvider(f.id)).report;
     final log = ref.watch(liveLogProvider(f.id)).value;
     final savedAt = draft?.savedAt;
+    final sent = ref.watch(sentReportProvider(f.id)).value;
     final String detail, button;
-    if (savedAt != null) {
+    if (draft?.signedAt != null) {
+      detail = 'Signed. It goes to GEDFA as soon as there is signal.';
+      button = 'See where it is';
+    } else if (sent != null && !sent.isReturned) {
+      detail = sent.isApproved
+          ? 'Approved by the FA. The clubs can see the details.'
+          : 'Sent to GEDFA ${formatShortDate(sent.signedAt)} at '
+                '${formatTime(sent.signedAt)}. The FA is checking it.';
+      button = 'See where it is';
+    } else if (sent != null) {
+      detail = 'The FA sent it back: "${sent.returnReason}"';
+      button = 'Correct the report';
+    } else if (savedAt != null) {
       final waiting = log == null ? 0 : newsFromLog(draft!, log).length;
       detail =
           'Draft saved on this device, ${formatShortDate(savedAt)} at '
@@ -1183,6 +1221,7 @@ class _LiveLogCard extends ConsumerWidget {
         commissioner &&
         fourth != null &&
         f.isScheduled &&
+        f.result == null &&
         f.lockedViewsOpen(now);
 
     Future<void> setAbsent(bool absent) async {
@@ -1239,6 +1278,8 @@ class _LiveLogCard extends ConsumerWidget {
         onPressed: () => setAbsent(false),
       );
     }
+    // Closed once the referee has sent the report (4b)
+    if (f.result != null) return const SizedBox.shrink();
     if (!isLiveLogger(officials, uid) || !canWriteReport(f, now)) {
       return const SizedBox.shrink();
     }

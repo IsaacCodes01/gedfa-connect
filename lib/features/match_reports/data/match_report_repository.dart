@@ -1,0 +1,321 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/theme_mode_provider.dart';
+import 'package:gedfa_connect/core/constants/firestore_paths.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+
+const _timeout = Duration(seconds: 15);
+
+/// The signed reports (4b, 4c). Three documents move together, like a meal
+/// going out: the **score** on the match (everyone sees it), the
+/// **report** (the clubs after the FA's approval) and the **notes** for
+/// the FA only.
+class MatchReportRepository {
+  MatchReportRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> _report(String id) =>
+      _db.doc(FirestorePaths.matchReport(id));
+  DocumentReference<Map<String, dynamic>> _notes(String id) =>
+      _db.doc(FirestorePaths.matchReportNotes(id));
+  DocumentReference<Map<String, dynamic>> _match(String id) =>
+      _db.doc(FirestorePaths.fixture(id));
+
+  Stream<SentReport?> watch(String fixtureId) =>
+      _report(fixtureId).snapshots().map((s) => _read(s.data()));
+
+  Stream<Map<String, dynamic>?> watchNotes(String fixtureId) =>
+      _notes(fixtureId).snapshots().map((s) => s.data());
+
+  static SentReport? _read(Map<String, dynamic>? m) {
+    if (m == null) return null;
+    final teams = m['teamIds'] as List;
+    final report = MatchReport.fromMap({
+      ...m,
+      'homeId': teams[0],
+      'awayId': teams[1],
+    });
+    if (report == null) return null;
+    DateTime? time(String key) => (m[key] as Timestamp?)?.toDate();
+    return SentReport(
+      report: report,
+      status:
+          ReportStatus.values.where((s) => s.name == m['status']).firstOrNull ??
+          ReportStatus.submitted,
+      refereeName: m['refereeName'] as String? ?? '',
+      signedAt: time('signedAt') ?? DateTime(2000),
+      sentAt: time('sentAt'),
+      approvedAt: time('approvedAt'),
+      returnReason: m['returnReason'] as String?,
+      returnedAt: time('returnedAt'),
+    );
+  }
+
+  /// The referee's Send. No time limit: with no signal Firestore keeps it.
+  Future<void> send({
+    required String fixtureId,
+    required String season,
+    required MatchReport report,
+    required DateTime signedAt,
+    required String uid,
+    required String name,
+    Map<String, dynamic>? award,
+  }) {
+    final batch = _db.batch()
+      ..set(_report(fixtureId), {
+        'fixtureId': fixtureId,
+        'season': season,
+        'teamIds': [report.homeId, report.awayId],
+        'refereeId': uid,
+        'refereeName': name,
+        'status': ReportStatus.submitted.name,
+        ...reportBody(report),
+        'squads': {
+          for (final e in report.squads.entries) e.key: e.value.toMap(),
+        },
+        'signedAt': Timestamp.fromDate(signedAt),
+        'sentAt': FieldValue.serverTimestamp(),
+      })
+      ..set(_notes(fixtureId), {
+        'fixtureId': fixtureId,
+        'refereeId': uid,
+        ...reportNotes(report),
+        'updatedAt': FieldValue.serverTimestamp(),
+      })
+      ..update(_match(fixtureId), {
+        // An award already made stays (a report sent back and sent again)
+        'result': {...resultMap(report), 'awarded': ?award},
+      });
+    return batch.commit();
+  }
+
+  /// The raw award on the match, to keep it word for word.
+  Future<Map<String, dynamic>?> award(String fixtureId) async {
+    final snap = await _match(fixtureId).get();
+    final result = snap.data()?['result'];
+    return result is Map
+        ? (result['awarded'] as Map?)?.cast<String, dynamic>()
+        : null;
+  }
+
+  // ---------- The FA (4c) ----------
+
+  /// Saves the FA's correction. The match is only touched when the score
+  /// or the ending changed; then the referee's score is kept beside it.
+  Future<void> correct(Fixture f, MatchReport after, {required String by}) {
+    final before = f.result!;
+    final played = playedScore(after);
+    final batch = _db.batch();
+    final body = reportBody(after);
+    batch.update(_report(f.id), {
+      ...body,
+      for (final key in const ['minute', 'penalties'])
+        if (!body.containsKey(key)) key: FieldValue.delete(),
+      'correctedBy': by,
+      'correctedAt': FieldValue.serverTimestamp(),
+    });
+    final same =
+        played == before.score &&
+        penaltyScore(after) == before.penalties &&
+        after.end.ending.name == before.ending &&
+        after.end.minute == before.minute;
+    if (!same) {
+      final result = resultMap(after);
+      batch.update(_match(f.id), {
+        for (final e in result.entries) 'result.${e.key}': e.value,
+        for (final key in const ['minute', 'penalties'])
+          if (!result.containsKey(key)) 'result.$key': FieldValue.delete(),
+        if (played != before.score)
+          'result.sent': scoreMap(before.sent ?? before.score),
+      });
+    }
+    return batch.commit().timeout(_timeout);
+  }
+
+  Future<void> approve(
+    String fixtureId, {
+    required String by,
+    required String byName,
+  }) =>
+      (_db.batch()
+            ..update(_report(fixtureId), {
+              'status': ReportStatus.approved.name,
+              'approvedBy': by,
+              'approvedByName': byName,
+              'approvedAt': FieldValue.serverTimestamp(),
+            })
+            ..update(_match(fixtureId), {
+              'result.status': ReportStatus.approved.name,
+            }))
+          .commit()
+          .timeout(_timeout);
+
+  Future<void> sendBack(
+    String fixtureId, {
+    required String reason,
+    required String by,
+  }) => _report(fixtureId)
+      .update({
+        'status': ReportStatus.returned.name,
+        'returnReason': reason.trim(),
+        'returnedBy': by,
+        'returnedAt': FieldValue.serverTimestamp(),
+      })
+      .timeout(_timeout);
+
+  /// The FA gives the result ([score] null takes it back).
+  Future<void> setAward(
+    String fixtureId, {
+    required MatchScore? score,
+    String reason = '',
+    required String by,
+  }) => _match(fixtureId)
+      .update({
+        'result.awarded': score == null
+            ? FieldValue.delete()
+            : {
+                ...scoreMap(score),
+                'reason': reason.trim(),
+                'by': by,
+                'at': FieldValue.serverTimestamp(),
+              },
+      })
+      .timeout(_timeout);
+}
+
+final matchReportRepositoryProvider = Provider<MatchReportRepository>(
+  (ref) => MatchReportRepository(sessionFirestore(ref)),
+);
+
+/// One match's sent report. A club may only listen once the match says it
+/// is approved: before that the rules refuse it.
+final sentReportProvider = StreamProvider.family<SentReport?, String>(
+  (ref, fixtureId) => ref.watch(matchReportRepositoryProvider).watch(fixtureId),
+);
+
+final reportNotesProvider =
+    StreamProvider.family<Map<String, dynamic>?, String>(
+      (ref, fixtureId) =>
+          ref.watch(matchReportRepositoryProvider).watchNotes(fixtureId),
+    );
+
+/// Sends a signed draft (4b). The phone's copy goes only when GEDFA has
+/// confirmed the report ([SentReport.sentAt] is GEDFA's own time): with no
+/// signal Firestore already shows it as if it were there.
+/// True = GEDFA refused it.
+class ReportSender extends Notifier<bool> {
+  ReportSender(this.fixtureId);
+
+  final String fixtureId;
+  bool _sending = false;
+
+  @override
+  bool build() {
+    ref.watch(appUserProvider.select((a) => a.value?.uid));
+    _sending = false;
+    ref.listen(sentReportProvider(fixtureId), (_, next) => _look(next.value));
+    scheduleMicrotask(send);
+    return false;
+  }
+
+  MatchReport? get _draft => ref.read(reportDraftProvider(fixtureId)).report;
+
+  bool _isMine(SentReport? there) {
+    final signed = _draft?.signedAt;
+    return there != null &&
+        signed != null &&
+        sameMoment(there.signedAt, signed);
+  }
+
+  void _look(SentReport? there) {
+    if (_isMine(there) && there!.sentAt != null) {
+      ref.read(reportDraftProvider(fixtureId).notifier).clear();
+    }
+  }
+
+  Future<void> send() async {
+    if (_sending || !ref.mounted) return;
+    final draft = _draft;
+    final user = ref.read(appUserProvider).value;
+    final signed = draft?.signedAt;
+    if (draft == null || signed == null || user == null) return;
+    _sending = true;
+    state = false;
+    try {
+      final repository = ref.read(matchReportRepositoryProvider);
+      final there = await ref.read(sentReportProvider(fixtureId).future);
+      if (!ref.mounted) return;
+      if (_isMine(there)) {
+        // There already, or still in Firestore's own queue: [_look] waits
+        _look(there);
+        return;
+      }
+      final fixture = await ref.read(fixtureProvider(fixtureId).future);
+      if (fixture == null || !ref.mounted) return;
+      await repository.send(
+        fixtureId: fixtureId,
+        season: fixture.season,
+        report: draft,
+        signedAt: signed,
+        uid: user.uid,
+        name: draft.signedBy ?? 'Referee',
+        award: fixture.result?.awarded == null
+            ? null
+            : await repository.award(fixtureId),
+      );
+      if (ref.mounted) _look(ref.read(sentReportProvider(fixtureId)).value);
+    } catch (_) {
+      if (ref.mounted) state = true;
+    } finally {
+      _sending = false;
+    }
+  }
+
+  /// Refused: the referee may open it again, correct it and sign again.
+  void unlock() {
+    final draft = _draft;
+    if (draft == null) return;
+    state = false;
+    ref
+        .read(reportDraftProvider(fixtureId).notifier)
+        .save(draft.withoutSignature());
+  }
+}
+
+/// Firestore keeps microseconds, the web only milliseconds.
+bool sameMoment(DateTime a, DateTime b) =>
+    a.millisecondsSinceEpoch == b.millisecondsSinceEpoch;
+
+final reportSenderProvider =
+    NotifierProvider.family<ReportSender, bool, String>(ReportSender.new);
+
+/// When the app opens: a signed report still on this phone goes out.
+final reportResumeProvider = Provider<void>((ref) {
+  final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+  if (uid == null) return;
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final prefix = ReportDraftNotifier.keyFor(uid, '');
+  for (final key in prefs.getKeys().where((k) => k.startsWith(prefix))) {
+    try {
+      final m = jsonDecode(prefs.getString(key) ?? '{}') as Map;
+      if (m['signedAt'] == null) continue;
+    } catch (_) {
+      continue;
+    }
+    ref.listen(
+      reportSenderProvider(key.substring(prefix.length)),
+      (_, _) {},
+      fireImmediately: true,
+    );
+  }
+});

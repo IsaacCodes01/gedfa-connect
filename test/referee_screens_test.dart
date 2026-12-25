@@ -16,6 +16,7 @@ import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_s
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
@@ -38,6 +39,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_live_logs.dart';
+import 'fake_match_reports.dart';
 
 /// Records "The 4th official isn't here" instead of writing.
 class _FakeOfficials implements OfficialsRepository {
@@ -228,6 +230,7 @@ void main() {
           // 4a2: the live log so far (none), and a signal
           liveLogRepositoryProvider.overrideWithValue(FakeLiveLogs(log)),
           isOnlineProvider.overrideWith((ref) => Stream.value(true)),
+          matchReportRepositoryProvider.overrideWithValue(FakeReports()),
           appUserProvider.overrideWith(
             (ref) => Stream.value(
               const AppUser(

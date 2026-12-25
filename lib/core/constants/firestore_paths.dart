@@ -92,6 +92,12 @@ class FirestorePaths {
   /// What the 4th official logs from the bench (4a2).
   static String liveLog(String fixtureId) => '$district/liveLogs/$fixtureId';
 
+  /// The referee's signed report (4b), and what only the FA may read of it.
+  static String matchReport(String fixtureId) =>
+      '$district/matchReports/$fixtureId';
+  static String matchReportNotes(String fixtureId) =>
+      '$district/matchReportNotes/$fixtureId';
+
   /// All team sheets (3.1c: a team lists its own).
   static const teamSheets = '$district/teamSheets';
 

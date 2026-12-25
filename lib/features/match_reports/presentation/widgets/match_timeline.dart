@@ -19,6 +19,7 @@ class MatchTimeline extends StatelessWidget {
     this.onAddedTime,
     this.newId,
     this.closing,
+    this.readOnly = false,
   });
 
   final MatchReport report;
@@ -38,6 +39,9 @@ class MatchTimeline extends StatelessWidget {
 
   /// "Abandoned at 64'": the last line when it didn't finish.
   final String? closing;
+
+  /// The approved timeline (4c): nothing is asked or marked red.
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -61,11 +65,13 @@ class MatchTimeline extends StatelessWidget {
                       key: ValueKey(e.id),
                       event: e,
                       report: report,
-                      problem: report.problemOf(
-                        e,
-                        clock: clock,
-                        subsBase: subsBase,
-                      ),
+                      problem: readOnly
+                          ? null
+                          : report.problemOf(
+                              e,
+                              clock: clock,
+                              subsBase: subsBase,
+                            ),
                       isNew: e.id == newId,
                       onTap: onEvent == null ? null : () => onEvent!(e),
                     ),
@@ -84,7 +90,11 @@ class MatchTimeline extends StatelessWidget {
     final added = report.addedTime[p];
     return _Mark(
       text: '${clock.periodEnd(p)} $home–$away',
-      added: added == null ? 'Added time?' : '+$added added',
+      added: added != null
+          ? '+$added added'
+          : readOnly
+          ? null
+          : 'Added time?',
       missing: added == null,
       onTap: onAddedTime == null ? null : () => onAddedTime!(p),
     );

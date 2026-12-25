@@ -41,6 +41,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/season_draft_screen
 import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
@@ -431,6 +432,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, state) => OfficialSheetScreen(
                       fixtureId: state.pathParameters['id']!,
                       viewer: SheetViewer.fa,
+                    ),
+                  ),
+                  // The FA checks the referee's report (4c)
+                  GoRoute(
+                    path: 'match/:id/report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => FaReportScreen(
+                      fixtureId: state.pathParameters['id']!,
                     ),
                   ),
                   // An FA official who is the commissioner (3.6b, 4a2)

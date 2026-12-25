@@ -273,10 +273,13 @@ extension ReportEnding on MatchReport {
 
 /// One line of the last check: right, or still to do.
 class ReportCheck {
-  const ReportCheck(this.text, {this.ok = true});
+  const ReportCheck(this.text, {this.ok = true, this.isHere = false});
 
   final String text;
   final bool ok;
+
+  /// Put right on the same page (the times, an incident).
+  final bool isHere;
 }
 
 /// The last look before the report is saved (mockup RP4). It only tells:
@@ -295,7 +298,8 @@ List<ReportCheck> reportChecks(
       (id == r.homeId ? fixture.home : fixture.away).shortName;
   final out = <ReportCheck>[];
   void good(String t) => out.add(ReportCheck(t));
-  void todo(String t) => out.add(ReportCheck(t, ok: false));
+  void todo(String t, {bool here = false}) =>
+      out.add(ReportCheck(t, ok: false, isHere: here));
 
   final missing = end.problem(clock);
   final reason = end.reason?.trim();
@@ -389,17 +393,17 @@ List<ReportCheck> reportChecks(
   final second = end.times[ReportTime.secondHalf];
   final last = end.times[ReportTime.finalWhistle];
   if (last == null) {
-    todo('The time of the final whistle is missing');
+    todo('The time of the final whistle is missing', here: true);
   } else if ((kick != null && !kick.isBefore(last)) ||
       (second != null && !second.isBefore(last)) ||
       (kick != null && second != null && !kick.isBefore(second))) {
-    todo('The times are not in order');
+    todo('The times are not in order', here: true);
   } else {
     good('Final whistle at ${formatTime(last)}');
   }
 
   if (end.ownIncident != null && end.ownIncident!.trim().isEmpty) {
-    todo('Type the incident, or untick it');
+    todo('Type the incident, or untick it', here: true);
   }
   return out;
 }

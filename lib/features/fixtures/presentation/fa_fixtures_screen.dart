@@ -319,8 +319,13 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
           Padding(padding: const EdgeInsets.only(bottom: 12), child: season),
       ];
     } else if (_list == FixtureList.results) {
-      // MT-g: the league's results so far (scores come with Phase 4)
-      final played = FixtureList.results.pick(league, now).length;
+      // MT-g: the league's results so far; the reports (4b, 4c)
+      final results = FixtureList.results.pick(league, now);
+      final played = results.length;
+      final sent = results.where((f) => f.result != null).length;
+      final toReview = results
+          .where((f) => f.result != null && !f.result!.isApproved)
+          .length;
       summary = [
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
@@ -331,8 +336,8 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
             watermark: Icons.scoreboard_rounded,
             colors: AppColors.resultsGradient,
             glass: [
-              GlassFact(number: '$played', word: 'results to come'),
-              const GlassFact(number: 'Phase 4', word: 'scores from reports'),
+              GlassFact(number: '${played - sent}', word: 'results to come'),
+              GlassFact(number: '$toReview', word: 'to review'),
             ],
           ),
         ),
@@ -431,6 +436,7 @@ class _FaFixturesScreenState extends ConsumerState<FaFixturesScreen> {
             if (_list == FixtureList.results)
               ResultCard(
                 fixture: f,
+                score: f.result?.counted,
                 onTap: () => context.push(Routes.adminMatchResult(f.id)),
               )
             else

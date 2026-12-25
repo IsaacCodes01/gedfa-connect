@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
-
-/// A match's score: home goals, away goals.
-typedef MatchScore = ({int home, int away});
 
 /// W, D, L for one team; null when there is no score yet.
 enum ResultMark {
@@ -64,7 +62,8 @@ class ResultCard extends StatelessWidget {
 
   final Fixture fixture;
 
-  /// The approved score; null until Phase 4's reports.
+  /// The score that counts (`MatchResult.counted`); null before the
+  /// report, and while the FA decides a match that didn't finish.
   final MatchScore? score;
 
   /// The team looking (team Fixtures): its W / D / L on the right.
@@ -110,7 +109,8 @@ class ResultCard extends StatelessWidget {
         button: onTap != null,
         label:
             '${f.home.name} ${score?.home ?? ''} , ${f.away.name} '
-            '${score?.away ?? ''}, ${score == null ? 'result to come' : 'full time'}',
+            '${score?.away ?? ''}, ${score == null ? 'result to come' : 'full time'}'
+            '${f.result == null ? '' : '. ${f.result!.labels.join('. ')}'}',
         excludeSemantics: true,
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -185,7 +185,7 @@ class ResultCard extends StatelessWidget {
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                if (score == null) ...[
+                                if (score == null && f.result == null) ...[
                                   // Up to 3/5 of the row, so it stays whole
                                   // on a phone and never pushes out
                                   const Flexible(
@@ -223,6 +223,10 @@ class ResultCard extends StatelessWidget {
                                 ),
                               ],
                             ),
+                            // "Report with the FA", "awarded by the FA…"
+                            for (final label
+                                in f.result?.labels ?? const <String>[])
+                              Text(label, style: small.copyWith(height: 1.5)),
                           ],
                         ),
                       ),

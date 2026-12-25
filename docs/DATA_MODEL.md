@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.97, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.98, matches the rules after step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -851,8 +851,27 @@ What the 4th official writes while the match is played. The referee's report is 
 - **The 4th official isn't here** (Isaac, 25 Dec 2026): `fixtureOfficials.fourthAbsent` = `{ by, at }`, written only by the match's commissioner from the lock, taken off when the person arrives or the FA appoints someone else. While it is there, the commissioner writes the live log and the 4th official can't.
 - **When:** from kick-off (the rules allow 5 minutes before, for a phone whose clock runs ahead) while the match stands. It will close at the referee's Send (4b). There is no end before that: entries made with no signal arrive later.
 - **Offline:** the phone keeps its own copy (shared preferences, key `liveLog_{uid}_{fixtureId}`) with the entries GEDFA hasn't confirmed; they are sent again whenever the app opens.
-- **Read:** the FA, and the match's officials (same rule as the players check, `mayReadPlayerCheck`). **Never the clubs**: they see the result when the FA approves the report (4c).
+- **Read (Isaac, 25 Dec 2026):** only the match's referee, 4th official and commissioner (`isLiveLogReader`). **Not the FA, never the clubs.** Closed for writing once `fixtures.result` exists (the referee has sent the report).
 - **The referee's draft** (still only on the device) remembers in `fromLog` which entries it took (ID → its content then), so nothing comes twice and a later correction in the log is noticed.
+
+### 2.15g The match report: `fixtures.result`, `matchReports/{fixtureId}`, `matchReportNotes/{fixtureId}` (4b, 4c)
+
+**The rule (Isaac, 25 Dec 2026, as the GFA does it): score now, details after the FA's approval.** Everyone saw the score at the ground, and the referee's decisions on facts are final. The FA checks the **details** (scorers, own goals, minutes, assists, cards and reasons, substitutions, incidents). A rule can't hide half a document, so there are three, written in one batch by the referee's Send:
+
+| Where | What | Who reads |
+| ----- | ---- | --------- |
+| `fixtures/{id}.result` | the score and its labels | everyone who sees the match, from Send |
+| `matchReports/{id}` | events, added time, squads, how it ended, the signature | the FA and the referee; **the two clubs once `status` is `approved`** |
+| `matchReportNotes/{id}` | incidents, notes, serious injuries | the FA and the referee, **never a club** |
+
+`fixtures.result`: `home`, `away` (what was played, with the FA's correction), `status` (`submitted` / `approved`), `ending` (`fullTime` / `abandoned` / `noShow` / `walkover`), `minute`?, `penalties`? `{ home, away }`, `sent`? `{ home, away }` (the referee's score, kept when the FA's correction changed it), `awarded`? `{ home, away, reason, by, at }`.
+
+`matchReports`: `fixtureId`, `season`, `teamIds`, `refereeId`, `refereeName`, `status` (`submitted` / `returned` / `approved`), `events` (as in the live log, without `serious`), `addedTime`, `squads`, `end` (without incidents and notes), `score`, `ending`, `minute`?, `penalties`?, `signedAt` (the referee's phone, after kick-off, at most 5 minutes ahead), `sentAt` (server), then `correctedBy` / `correctedAt`, `approvedBy` / `approvedByName` / `approvedAt`, `returnReason` / `returnedBy` / `returnedAt`.
+
+- **Send:** only the match's main referee, once. Locked after that. **In time** = signed within 24 h of the final whistle, even when it arrives later with the signal; the FA sees both times.
+- **The FA** corrects a detail before approving. A correction that changes the score warns first, keeps the referee's score in `sent`, and everyone sees "Score corrected by the FA". Or sends it back with a reason: the referee corrects, signs and sends again. After the approval nothing in the report changes.
+- **Awarded result** (upheld protest, or a match that didn't finish): any FA official, any time after Send, with a reason (starts at 3–0, GFA Art. 33; a bigger win on the pitch stands). The played score is never overwritten.
+- **For Phase 5** (`MatchResult`): the **league table** uses `counted` from Send: the awarded score, or the played one; a match that didn't finish counts only when the FA has awarded it. **Top scorers, player stats and suspensions from cards** use a report only when `detailsCount` (approved).
 
 ## 3. Who can do what (summary)
 
@@ -1018,7 +1037,7 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 
 1. **Two reports.** The main referee writes the **match report**. The commissioner writes a separate **commissioner's report** (organisation, crowd and security, pitch, team arrival, the referee's and assistants' performance), seen **only by the FA**.
 2. **Deadline:** 24 h after the final whistle. The referee is reminded before it; the FA's bell is told when a report is late.
-3. **Clubs see only the approved result:** score, goals, cards and substitutions, each with its minute. The referee's notes and the commissioner's report stay with the FA.
+3. *(Replaced on 25 Dec 2026: the score at once, the details after the approval; Section 2.15g.)* **Clubs see only the approved result:** score, goals, cards and substitutions, each with its minute. The referee's notes and the commissioner's report stay with the FA.
 4. **Paperless.** The referee's Send is their signature (who and when are recorded); the FA's approval completes it. A signed-sheet photo is built too, behind a League setting **"Require a signed sheet photo"** (chairman, off by default): on, Send needs the photo; off, the step doesn't show.
 5. **Minutes:** every goal, card and substitution has one, stoppage time too (45+2).
 6. **Cards:** yellow, second yellow (= red), straight red. Team officials can be carded too. **A reason is required** (one tap; "Other" needs a short note). The list is from Law 12 until GEDFA's card form is attached:
@@ -1098,6 +1117,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 25 Dec 2026 | v2.98 (4b, 4c): **score now, details after the FA's approval** (Isaac). New `matchReports/{fixtureId}`, `matchReportNotes/{fixtureId}` and `fixtures.result`; the live log is read only by the referee, the 4th official and the commissioner (no longer the FA), and closes at Send. **Rules changed**, 508 rules tests. |
 | 25 Dec 2026 | v2.97: `fixtureOfficials.fourthAbsent` (`{ by, at }`): the match's commissioner, from the lock, says the 4th official isn't here (or takes it back) and then writes the live log. The FA's saves keep or clear it. **Rules changed**, 497 rules tests. |
 | 25 Dec 2026 | v2.96 (4a3): no data or rules change. The draft on the device gains `end` (`ending`, `teamId` or `both`, `reason`, `minute`, `afterNinety`, `awayKicksFirst`, `kicks`, `times`, `incidents`, `ownIncident`, `notes`); it reaches Firestore with 4b. A **cup match** is one whose `competitionId` doesn't end in `-league` (`Fixture.isCupMatch`): keep that when 3.0c2 makes them. |
 | 25 Dec 2026 | v2.95 (4a2 touch-ups: Skip, the injury icon): no data or rules change. |

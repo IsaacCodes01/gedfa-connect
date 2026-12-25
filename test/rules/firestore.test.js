@@ -5618,13 +5618,208 @@ describe('Live log (4a2)', () => {
     await assertFails(deleteDoc(ref(db)));
   });
 
-  it('read by the FA and the match officials, with nothing logged yet too; never by a club', async () => {
+  it('read only by the officials who keep it and the referee; never by a club or the FA', async () => {
     await seedMatch();
-    for (const uid of ['fa1', 'ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
+    for (const uid of ['ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
     await assertSucceeds(log(dbAs('ref2'), goal()));
-    for (const uid of ['fa1', 'ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
-    await assertFails(getDoc(ref(dbAs('admin1'))));
-    await assertFails(getDoc(ref(dbAs('ref4'))));
+    for (const uid of ['ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
+    for (const uid of ['admin1', 'fa1', 'ref4']) await assertFails(getDoc(ref(dbAs(uid))));
+  });
+
+  it('closed once the referee has sent the report', async () => {
+    await seedMatch({ fixture: { result: { home: 1, away: 0, status: 'submitted', ending: 'fullTime' } } });
+    await assertFails(log(dbAs('ref2'), goal()));
+  });
+});
+
+describe('Match reports: score now, details after approval (4b, 4c)', () => {
+  const MIN = 60000;
+  const at = (db, c) => doc(db, `${D}/${c}/f1`);
+  const EVENTS = [{ id: 1, type: 'goal', teamId: 'royal', playerId: 'p1', minute: 23, goal: 'open' }];
+
+  /** f1 ended 10 minutes ago; ref1 is the main referee, ref2 the 4th. */
+  async function seed({ fixture = {} } = {}) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const uid of ['ref2', 'ref4']) await setDoc(doc(db, `${D}/users/${uid}`), { role: 'referee', name: uid });
+      await setDoc(doc(db, `${D}/users/clubStars`), { role: 'teamAdmin', teamId: 'stars' });
+      await setDoc(doc(db, `${D}/users/clubOther`), { role: 'teamAdmin', teamId: 'other' });
+      await updateDoc(doc(db, `${D}/teams/royal`), { shortName: 'RUF', logoUrl: null, kits: ROYAL_KITS });
+      await updateDoc(doc(db, `${D}/teams/stars`), { shortName: 'GST', logoUrl: null, kits: STARS_KITS });
+      await setDoc(at(db, 'fixtures'), fixtureData({ kickoffAt: Timestamp.fromMillis(Date.now() - 130 * MIN), ...fixture }));
+      await setDoc(at(db, 'fixtureOfficials'), {
+        fixtureId: 'f1', season: '2026-27',
+        officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' }, fourth: { uid: 'ref2', name: 'Esi' } },
+        officialIds: ['ref1', 'ref2'], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+    });
+  }
+
+  /** The app's Send: the report, its private notes and the score. */
+  function send(db, { by = 'ref1', score = { home: 2, away: 1 }, onMatch, report = {}, notes = {}, result = {}, skip = [] } = {}) {
+    const batch = writeBatch(db);
+    if (!skip.includes('report')) {
+      batch.set(at(db, 'matchReports'), {
+        fixtureId: 'f1', season: '2026-27', teamIds: ['royal', 'stars'], refereeId: by, refereeName: 'Ebo Quaye',
+        status: 'submitted', events: EVENTS, addedTime: { 0: 2 }, squads: { royal: {}, stars: {} },
+        end: { ending: 'fullTime' }, score, ending: 'fullTime',
+        signedAt: Timestamp.fromMillis(Date.now() - MIN), sentAt: serverTimestamp(), ...report,
+      });
+    }
+    if (!skip.includes('notes')) {
+      batch.set(at(db, 'matchReportNotes'), {
+        fixtureId: 'f1', refereeId: by, incidents: ['Crowd trouble'], notes: 'Late kick-off', serious: [],
+        updatedAt: serverTimestamp(), ...notes,
+      });
+    }
+    if (!skip.includes('score')) {
+      batch.update(at(db, 'fixtures'), { result: { ...(onMatch ?? score), status: 'submitted', ending: 'fullTime', ...result } });
+    }
+    return batch.commit();
+  }
+  function correct(db, score, { sent = { home: 2, away: 1 }, by = 'fa1', skipScore = false } = {}) {
+    const batch = writeBatch(db);
+    batch.update(at(db, 'matchReports'), { events: [], score, correctedBy: by, correctedAt: serverTimestamp() });
+    if (!skipScore) {
+      batch.update(at(db, 'fixtures'), { result: { ...score, status: 'submitted', ending: 'fullTime', ...(sent ? { sent } : {}) } });
+    }
+    return batch.commit();
+  }
+  function approve(db, { by = 'fa1', both = true } = {}) {
+    const batch = writeBatch(db);
+    batch.update(at(db, 'matchReports'), { status: 'approved', approvedBy: by, approvedByName: 'Ama Boateng', approvedAt: serverTimestamp() });
+    if (both) batch.update(at(db, 'fixtures'), { 'result.status': 'approved' });
+    return batch.commit();
+  }
+  const award = (db, by = 'fa1', extra = {}) => updateDoc(at(db, 'fixtures'),
+    { 'result.awarded': { home: 0, away: 3, reason: 'Art. 33', by, at: serverTimestamp(), ...extra } });
+  const sendBack = (db, reason = 'Check the scorer at 23') => updateDoc(at(db, 'matchReports'),
+    { status: 'returned', returnReason: reason, returnedBy: 'fa1', returnedAt: serverTimestamp() });
+
+  it('a club BEFORE the approval: the score yes, the events no', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    for (const uid of ['admin1', 'clubStars', 'clubOther']) {
+      const match = await assertSucceeds(getDoc(at(dbAs(uid), 'fixtures')));
+      assert.deepEqual(match.data().result, { home: 2, away: 1, status: 'submitted', ending: 'fullTime' });
+      await assertFails(getDoc(at(dbAs(uid), 'matchReports')));
+      await assertFails(getDoc(at(dbAs(uid), 'matchReportNotes')));
+      await assertFails(getDocs(collection(dbAs(uid), `${D}/matchReports`)));
+    }
+  });
+
+  it('a club AFTER the approval: both; never the notes; not another club', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertSucceeds(approve(dbAs('fa1')));
+    for (const uid of ['admin1', 'clubStars']) {
+      assert.equal((await assertSucceeds(getDoc(at(dbAs(uid), 'matchReports')))).data().events.length, 1);
+      await assertFails(getDoc(at(dbAs(uid), 'matchReportNotes')));
+    }
+    await assertFails(getDoc(at(dbAs('clubOther'), 'matchReports')));
+    await assertSucceeds(getDoc(at(dbAs('fa1'), 'matchReportNotes')));
+    await assertSucceeds(getDoc(at(dbAs('ref1'), 'matchReportNotes')));
+    await assertFails(getDoc(at(dbAs('ref2'), 'matchReportNotes')));
+  });
+
+  it('only the main referee sends, with all three parts and the same score', async () => {
+    await seed();
+    await assertFails(send(dbAs('ref2'), { by: 'ref2' }));
+    await assertFails(send(dbAs('ref4'), { by: 'ref4' }));
+    await assertFails(send(dbAs('admin1'), { by: 'admin1' }));
+    await assertFails(send(dbAs('fa1'), { by: 'fa1' }));
+    const db = dbAs('ref1');
+    await assertFails(send(db, { onMatch: { home: 5, away: 1 } }));
+    for (const part of ['report', 'notes', 'score']) await assertFails(send(db, { skip: [part] }));
+    await assertFails(send(db, { score: { home: -1, away: 0 } }));
+    await assertFails(send(db, { report: { status: 'approved' } }));
+    await assertFails(send(db, { result: { status: 'approved' } }));
+    await assertFails(send(db, { report: { end: { ending: 'fullTime', notes: 'seen by clubs' } } }));
+    await assertFails(send(db, { result: { awarded: { home: 3, away: 0, reason: 'Art. 33', by: 'ref1', at: serverTimestamp() } } }));
+    await assertSucceeds(send(db));
+    await assertFails(send(db, { score: { home: 9, away: 0 } })); // sent is sent
+  });
+
+  it('signed after kick-off and not in the future; signed earlier with no signal is fine', async () => {
+    await seed();
+    const db = dbAs('ref1');
+    await assertFails(send(db, { report: { signedAt: Timestamp.fromMillis(Date.now() - 200 * MIN) } }));
+    await assertFails(send(db, { report: { signedAt: Timestamp.fromMillis(Date.now() + 30 * MIN) } }));
+    await assertSucceeds(send(db, { report: { signedAt: Timestamp.fromMillis(Date.now() - 9 * MIN) } }));
+    await seed({ fixture: { kickoffAt: Timestamp.fromMillis(Date.now() + 60 * MIN) } });
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(at(c.firestore(), 'matchReports')));
+    await assertFails(send(db, { report: { signedAt: Timestamp.now() } }));
+  });
+
+  it("only the FA approves: not the referee, not a club, not half of it", async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertFails(approve(dbAs('ref1'), { by: 'ref1' }));
+    await assertFails(approve(dbAs('admin1'), { by: 'admin1' }));
+    await assertFails(approve(dbAs('fa1'), { both: false }));
+    await assertFails(updateDoc(at(dbAs('fa1'), 'fixtures'), { 'result.status': 'approved' }));
+    await assertSucceeds(approve(dbAs('fa1')));
+  });
+
+  it('the FA corrects before approving; a changed score keeps the first one', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertFails(correct(dbAs('ref1'), { home: 1, away: 1 }, { by: 'ref1' }));
+    await assertFails(correct(dbAs('admin1'), { home: 1, away: 1 }, { by: 'admin1' }));
+    await assertFails(correct(dbAs('fa1'), { home: 1, away: 1 }, { sent: null })); // no record
+    await assertFails(correct(dbAs('fa1'), { home: 1, away: 1 }, { sent: { home: 9, away: 9 } }));
+    await assertFails(correct(dbAs('fa1'), { home: 1, away: 1 }, { skipScore: true }));
+    await assertSucceeds(correct(dbAs('fa1'), { home: 2, away: 1 }, { skipScore: true })); // a scorer only
+    await assertSucceeds(correct(dbAs('fa1'), { home: 1, away: 1 }));
+    await assertSucceeds(correct(dbAs('fa1'), { home: 1, away: 0 })); // again: still the referee's
+    await assertSucceeds(approve(dbAs('fa1')));
+    await assertFails(correct(dbAs('fa1'), { home: 3, away: 0 })); // too late
+  });
+
+  it('only the FA awards a result, with a reason, in its own name; the played score stays', async () => {
+    await seed();
+    await assertFails(award(dbAs('fa1'))); // nothing played yet
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertFails(award(dbAs('admin1'), 'admin1'));
+    await assertFails(award(dbAs('ref1'), 'ref1'));
+    await assertFails(award(dbAs('fa1'), 'ref1'));
+    await assertFails(award(dbAs('fa1'), 'fa1', { reason: '' }));
+    await assertFails(updateDoc(at(dbAs('fa1'), 'fixtures'), { 'result.home': 0, 'result.away': 3 }));
+    await assertSucceeds(award(dbAs('fa1')));
+    await assertSucceeds(approve(dbAs('fa1')));
+    await assertSucceeds(award(dbAs('fa1'), 'fa1', { away: 4 })); // after the approval too
+    const { result } = (await getDoc(at(dbAs('admin1'), 'fixtures'))).data();
+    assert.deepEqual([result.home, result.away, result.awarded.away], [2, 1, 4]);
+    await assertSucceeds(updateDoc(at(dbAs('fa1'), 'fixtures'), { 'result.awarded': deleteField() }));
+  });
+
+  it('sent back with a reason: the referee sends again; the clubs still see only the score', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertFails(sendBack(dbAs('fa1'), ''));
+    await assertSucceeds(sendBack(dbAs('fa1')));
+    await assertFails(approve(dbAs('fa1')));
+    await assertFails(getDoc(at(dbAs('admin1'), 'matchReports')));
+    await assertSucceeds(send(dbAs('ref1'), { score: { home: 2, away: 2 } }));
+    await assertSucceeds(approve(dbAs('fa1')));
+  });
+
+  it("the FA's ordinary changes to a match can't touch the score", async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    const { result, ...data } = (await getDoc(at(dbAs('fa1'), 'fixtures'))).data();
+    const save = (r) => setDoc(at(dbAs('fa1'), 'fixtures'), { ...data, venue: 'Ojobi Park', updatedBy: 'fa1', updatedAt: serverTimestamp(), ...(r ? { result: r } : {}) });
+    await assertFails(save({ ...result, home: 9 }));
+    await assertFails(save(null));
+    await assertSucceeds(save(result));
+  });
+
+  it('the referee may look before sending; an official or a club with nothing to find may not', async () => {
+    await seed();
+    await assertSucceeds(getDoc(at(dbAs('ref1'), 'matchReports')));
+    await assertSucceeds(getDoc(at(dbAs('fa1'), 'matchReports')));
+    await assertFails(getDoc(at(dbAs('ref4'), 'matchReports')));
+    await assertFails(getDoc(at(dbAs('admin1'), 'matchReports')));
   });
 });
 

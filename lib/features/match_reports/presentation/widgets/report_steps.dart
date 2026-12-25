@@ -497,12 +497,16 @@ class CheckFields extends StatefulWidget {
     required this.end,
     required this.checks,
     required this.onChanged,
+    this.onFix,
   });
 
   final Fixture fixture;
   final ReportEnd end;
   final List<ReportCheck> checks;
   final ValueChanged<ReportEnd> onChanged;
+
+  /// A tap on a red line: to the timeline.
+  final VoidCallback? onFix;
 
   @override
   State<CheckFields> createState() => _CheckFieldsState();
@@ -557,31 +561,36 @@ class _CheckFieldsState extends State<CheckFields> {
       children: [
         const _Heading('Check'),
         for (final c in widget.checks)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  c.ok ? Icons.check_rounded : Icons.priority_high_rounded,
-                  size: 20,
-                  color: c.ok
-                      ? (dark ? AppColors.darkApprovedText : AppColors.greenInk)
-                      : scheme.error,
-                  semanticLabel: c.ok ? 'Right' : 'To do',
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    c.text,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.45,
-                      fontWeight: c.ok ? FontWeight.w400 : FontWeight.w600,
+          InkWell(
+            onTap: c.ok || c.isHere ? null : widget.onFix,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    c.ok ? Icons.check_rounded : Icons.priority_high_rounded,
+                    size: 20,
+                    color: c.ok
+                        ? (dark
+                              ? AppColors.darkApprovedText
+                              : AppColors.greenInk)
+                        : scheme.error,
+                    semanticLabel: c.ok ? 'Right' : 'To do',
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      c.text,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        fontWeight: c.ok ? FontWeight.w400 : FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         if (end.ending != MatchEnding.noShow) ...[

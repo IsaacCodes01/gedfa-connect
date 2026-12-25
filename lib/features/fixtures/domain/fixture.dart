@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/color_hex.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
@@ -163,6 +164,7 @@ class Fixture {
     this.previousNames = const {},
     this.banned = const {},
     this.sheetsLockedAt,
+    this.result,
   });
 
   final String id;
@@ -199,6 +201,9 @@ class Fixture {
   /// locked keeps when they locked (the FA's postpone writes it, the rules
   /// check it), so the officials keep seeing the locked sheets, read-only.
   final DateTime? sheetsLockedAt;
+
+  /// The score, from the moment the referee sends the report (4b).
+  final MatchResult? result;
 
   bool isBanned(String teamId, String playerId) =>
       banned[teamId]?.contains(playerId) ?? false;
@@ -282,6 +287,7 @@ class Fixture {
       status: FixtureStatus.fromString(data['status'] as String?),
       note: data['note'] as String?,
       sheetsLockedAt: (data['sheetsLockedAt'] as Timestamp?)?.toDate(),
+      result: MatchResult.fromMap(data['result']),
       previousNames: {
         for (final MapEntry(:key, :value)
             in ((data['previousNames'] as Map<String, dynamic>?) ?? {}).entries)

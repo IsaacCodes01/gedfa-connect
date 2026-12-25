@@ -6,6 +6,7 @@ import 'package:gedfa_connect/core/connectivity/connectivity_banner.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/app/router.dart';
 
 class GedfaApp extends ConsumerWidget {
@@ -16,6 +17,8 @@ class GedfaApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     // Live log entries still waiting on this phone are sent (4a2)
     ref.watch(liveLogResumeProvider);
+    // and a signed match report (4b)
+    ref.watch(reportResumeProvider);
 
     // The season and fee come from the FA's league settings
     // (2.13d). They change rarely (the chairman, once a season), so the

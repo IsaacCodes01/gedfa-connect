@@ -11,15 +11,16 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
-import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_outcome.dart';
 import 'package:go_router/go_router.dart';
 
 /// A played match's result (MT-g, mockup MT4b "Match result"), opened by
 /// tapping a result on Fixtures. A navy scoreboard (crests, the score, the
-/// day and the ground); then, once the referee's report is approved
-/// (Phase 4), the timeline, match facts and officials. Until then "Result
-/// to come" with three steps: Played, Report sent, Approved. Match details
+/// day and the ground); the score as soon as the referee sends the report,
+/// the timeline once the FA approves it (Isaac, 25 Dec 2026). Before the
+/// report "Result to come" with three steps: Played, Report sent, Approved. Match details
 /// stays as it is and opens from the button at the bottom.
 class MatchResultScreen extends ConsumerWidget {
   const MatchResultScreen({
@@ -64,9 +65,13 @@ class MatchResultScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ScoreBoard(fixture: f),
-                        const SizedBox(height: 12),
-                        ResultToCome(fixture: f),
+                        ScoreBoard(fixture: f, score: f.result?.counted),
+                        if (f.result == null) ...[
+                          const SizedBox(height: 12),
+                          ResultToCome(fixture: f),
+                        ] else
+                          MatchOutcome(fixture: f),
+                        if (isFa) FaReportCard(fixture: f, now: DateTime.now()),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
@@ -213,7 +218,11 @@ class ScoreBoard extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  score == null ? 'PLAYED' : 'FULL-TIME',
+                                  score == null
+                                      ? 'PLAYED'
+                                      : f.result?.awarded != null
+                                      ? 'AWARDED'
+                                      : 'FULL-TIME',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
@@ -229,6 +238,13 @@ class ScoreBoard extends StatelessWidget {
                         side(f.away),
                       ],
                     ),
+                    if (f.result case final result?) ...[
+                      const SizedBox(height: 10),
+                      ResultLabels(
+                        result: result,
+                        colour: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -305,8 +321,8 @@ class ResultToCome extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'The score, scorers, assists and cards appear here once the '
-            "referee's report is approved.",
+            "The score appears here when the referee sends the report. The "
+            'scorers, assists and cards follow when the FA approves it.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

@@ -96,6 +96,9 @@ class MatchEvent {
     serious: serious,
   );
 
+  /// Put back from the FA's notes (4b).
+  MatchEvent asSerious() => MatchEvent.fromMap({...toMap(), 'serious': true})!;
+
   /// Everything about it in one line: two events with the same
   /// fingerprint are the same event, word for word (4a2).
   String get fingerprint => jsonEncode(toMap());
@@ -297,6 +300,8 @@ class MatchReport {
     this.live = false,
     this.fromLog = const {},
     this.end = const ReportEnd(),
+    this.signedAt,
+    this.signedBy,
   });
 
   final String fixtureId;
@@ -325,6 +330,23 @@ class MatchReport {
   /// How it ended, penalties, times, incidents and notes (4a3).
   final ReportEnd end;
 
+  /// Signed and on its way to GEDFA, or there (4b): locked.
+  final DateTime? signedAt;
+  final String? signedBy;
+
+  /// The draft with the referee's signature.
+  MatchReport signed(DateTime at, String by) => MatchReport.fromMap({
+    ...toMap(),
+    'signedAt': at.toIso8601String(),
+    'signedBy': by,
+  })!;
+
+  MatchReport withoutSignature() => MatchReport.fromMap(
+    toMap()
+      ..remove('signedAt')
+      ..remove('signedBy'),
+  )!;
+
   String otherTeam(String teamId) => teamId == homeId ? awayId : homeId;
   ReportSquad squad(String teamId) => squads[teamId] ?? const ReportSquad();
 
@@ -346,6 +368,8 @@ class MatchReport {
     live: live,
     fromLog: fromLog ?? this.fromLog,
     end: end ?? this.end,
+    signedAt: signedAt,
+    signedBy: signedBy,
   );
 
   int get nextId => events.fold(0, (m, e) => e.id > m ? e.id : m) + 1;
@@ -554,6 +578,8 @@ class MatchReport {
     'squads': {for (final e in squads.entries) e.key: e.value.toMap()},
     'savedAt': ?savedAt?.toIso8601String(),
     'end': end.toMap(),
+    'signedAt': ?signedAt?.toIso8601String(),
+    'signedBy': ?signedBy,
     if (fromLog.isNotEmpty)
       'fromLog': {for (final e in fromLog.entries) '${e.key}': e.value},
   };
@@ -581,6 +607,8 @@ class MatchReport {
       },
       savedAt: DateTime.tryParse('${m['savedAt']}'),
       end: ReportEnd.fromMap(m['end']),
+      signedAt: DateTime.tryParse('${m['signedAt']}'),
+      signedBy: m['signedBy'] as String?,
       fromLog: {
         for (final e in (m['fromLog'] as Map? ?? const {}).entries)
           ?int.tryParse('${e.key}'): '${e.value}',
