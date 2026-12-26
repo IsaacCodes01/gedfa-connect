@@ -623,9 +623,20 @@ Match day (a match today):
 - [ ] The referee sends the report: Watch shows "The referee's report, official" and **Review the report**.
 - [ ] The next day, if a report is missing after 24 hours: Yesterday shows "Late" with Call and Remind.
 
+**HT7 Season stats** (no rules to deploy)
+- [ ] As the FA, on Home tap **Open** on Season stats. The Home tab stays selected; the back arrow comes back.
+- [ ] Overview: Matches (played of planned, postponed, cancelled, awarded), Goals, Results, Players, Discipline.
+- [ ] Approve a match report, then open the page again: played, goals and scorers have moved.
+- [ ] Tap the dropdown and pick Goals: everybody who scored, from the most down to 1. The same number shares a place (1, 2, 2, 4).
+- [ ] Scroll down: the next names come by themselves, until "All … shown".
+- [ ] Tap **Teams**. In All cards a team's bar is split yellow and red.
+- [ ] Search part of a name: the place stays the same. An unknown name says "No match for …".
+- [ ] Tap U15, then Cup: with nothing played there the page says so.
+- [ ] On a laptop players and teams are side by side.
+
 ## Known and accepted
 
-- Season stats on the FA's Home has no page yet: "Open" is switched off until HT7.
+- Season stats: a card for a coach or manager counts for the team and the totals, not in the players' list.
 - Remind goes to the bell in the app, not to the phone's notifications: that comes with push notifications.
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.

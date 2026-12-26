@@ -28,6 +28,9 @@ class Routes {
   /// (2.12a).
   static const adminHome = '/admin/home';
 
+  /// FA: Season stats (HT7), a page on the Home tab.
+  static const adminStats = '/admin/home/stats';
+
   /// A screen opened from a "Needs you" row on Home gets `from=home`, so it
   /// shows a back arrow to Home. Opened from the tabs, it has none.
   static String fromHome(String route) =>

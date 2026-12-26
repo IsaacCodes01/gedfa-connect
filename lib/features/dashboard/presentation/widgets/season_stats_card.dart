@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/navy_card.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_leaders.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 
 /// The Season stats card (2.12b, mockup D): top scorer, assists, clean
 /// sheets, best attack and best defence, with a name and a number since
-/// HT6 (the Division's approved reports). A dash until the first one. Its
-/// page comes with HT7: until then "Open" is switched off.
+/// HT6 (the Division's approved reports). A dash until the first one. A tap
+/// opens the Season stats page (HT7).
 class SeasonStatsCard extends StatelessWidget {
   const SeasonStatsCard({super.key, this.leaders = const SeasonLeaders()});
 
@@ -28,7 +30,7 @@ class SeasonStatsCard extends StatelessWidget {
     return NavyCard(
       title: 'Season stats ${Season.label(Season.current)}',
       line: 'Top scorers, assists, clean sheets and the best teams',
-      soon: true,
+      onOpen: () => context.open(Routes.adminStats),
       child: Column(children: [for (final r in rows) _row(r)]),
     );
   }

@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.109, matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.110 (HT7 Season stats changed no data or rules), matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1132,6 +1132,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 26 Dec 2026 | v2.110 (HT7): no data or rules change. Season stats is worked out from the approved `matchReports` and the `fixtures`: goals, cards and clean sheets as played; wins and draws from `MatchResult.counted`; a goalkeeper's clean sheet only when they started and were still on at the end. Postponements are already recorded in `fixtures/{id}/history`. |
 | 26 Dec 2026 | v2.109 (HT6): notification kinds `sheetReminder` and `reportReminder` (one per match and day, 10 minutes apart, checked in the rules; read by the FA too); `liveLogs` can be read by every FA admin (watch only; clubs still never). No new collections: Season stats on Home is worked out from the approved `matchReports`. 545 rules tests. |
 | 26 Dec 2026 | v2.108 (HT5): goal kinds `header` and `freeKick` (old goals stay open play), an assist also for a header, and the entry type `miss` (penalty missed) in `liveLogs.events` and the report's `events`. 538 rules tests. |
 | 26 Dec 2026 | v2.107 (HT4): Team Home; no data or rules change. The result pill chosen on Home is kept on the phone only (`home.resultsPill`). |

@@ -47,6 +47,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/fa_reports_scr
 import 'package:gedfa_connect/features/match_reports/presentation/fa_timeline_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/domain/referee_matches.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
@@ -180,6 +181,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.adminHome,
                 builder: (_, _) => const FaDashboardScreen(),
+                routes: [
+                  // Season stats (HT7): the Home tab stays selected
+                  GoRoute(
+                    path: 'stats',
+                    builder: (_, _) => const SeasonStatsScreen(),
+                  ),
+                ],
               ),
             ],
           ),

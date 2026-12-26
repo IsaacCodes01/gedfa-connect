@@ -11,11 +11,7 @@ class NavyCard extends StatelessWidget {
     required this.line,
     required this.child,
     this.onOpen,
-    this.soon = false,
   });
-
-  /// Its page isn't there yet: "Open" shows, switched off.
-  final bool soon;
 
   final String title;
   final String line;
@@ -93,12 +89,9 @@ class NavyCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (onOpen != null || soon) ...[
+                        if (onOpen != null) ...[
                           const SizedBox(width: 10),
-                          Opacity(
-                            opacity: onOpen == null ? 0.55 : 1,
-                            child: const _OpenPill(),
-                          ),
+                          const _OpenPill(),
                         ],
                       ],
                     ),

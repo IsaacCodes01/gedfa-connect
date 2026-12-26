@@ -189,6 +189,10 @@ class AppColors {
   static const darkCardBorder = Color(0xFF22385A);
   static const heroGradient = [heroDark, deepBlue, brandBlue];
   static const darkHeroBlue = Color(0xFF15467F);
+
+  // Season stats (HT7), always on navy: away sides, the quiet words
+  static const statBlue = Color(0xFF8FC4FA);
+  static const onNavySoft = Color(0xFFC5D6EA);
   static const darkHeroGradient = [
     Color(0xFF081A30),
     heroDark,
