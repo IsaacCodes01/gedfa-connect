@@ -3,189 +3,12 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/dashboard/domain/team_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/match_card_parts.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
-import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/renamed_pill.dart';
-import 'package:gedfa_connect/features/players/domain/age_group.dart';
-import 'package:gedfa_connect/features/teams/domain/competition.dart';
-import 'package:gedfa_connect/features/teams/presentation/widgets/kit_preview.dart';
-import 'package:gedfa_connect/core/widgets/one_line.dart';
-import 'package:gedfa_connect/core/widgets/app_icon.dart';
+import 'package:gedfa_connect/features/teams/domain/kit.dart';
 
 /// The team's Home (TDa, mockup td-team-dashboard TD1–TD3): its cards.
-
-/// "Division | Juvenile" (clubs in both only): two halves of one card, the
-/// chosen one filled blue, each with how many matches it has.
-class MatchSwitch extends StatelessWidget {
-  const MatchSwitch({
-    super.key,
-    required this.selected,
-    required this.divisionNote,
-    required this.juvenileNote,
-    required this.onChanged,
-  });
-
-  final Competition selected;
-  final String divisionNote;
-  final String juvenileNote;
-  final ValueChanged<Competition> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget half(Competition c, IconData icon, String note) => Expanded(
-      child: _SwitchHalf(
-        icon: icon,
-        label: c.label,
-        note: note,
-        on: c == selected,
-        onTap: () => onChanged(c),
-      ),
-    );
-
-    return DashboardCard(
-      padding: const EdgeInsets.all(6),
-      child: Row(
-        children: [
-          half(Competition.division, AppIcons.teamCrest, divisionNote),
-          const SizedBox(width: 6),
-          half(Competition.juvenile, Icons.child_care_rounded, juvenileNote),
-        ],
-      ),
-    );
-  }
-}
-
-class _SwitchHalf extends StatelessWidget {
-  const _SwitchHalf({
-    required this.icon,
-    required this.label,
-    required this.note,
-    required this.on,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String note;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ink = on ? scheme.onPrimary : scheme.onSurfaceVariant;
-
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '$label matches, $note',
-      excludeSemantics: true,
-      child: Material(
-        color: on ? scheme.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              children: [
-                AppIcon(icon, size: 22, color: ink),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
-                        ),
-                      ),
-                      Text(
-                        note,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: ink),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Juvenile: "All · U15 · U17" chips under the switch (only the groups
-/// the club plays). Null = All.
-class AgeGroupChips extends StatelessWidget {
-  const AgeGroupChips({
-    super.key,
-    required this.groups,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final List<AgeGroup> groups;
-  final AgeGroup? selected;
-  final ValueChanged<AgeGroup?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
-
-    Widget chip(String label, AgeGroup? group) {
-      final on = group == selected;
-      return Semantics(
-        button: true,
-        selected: on,
-        child: Material(
-          color: on ? AccentTone.gold.background(isDark) : scheme.surface,
-          shape: StadiumBorder(
-            side: on
-                ? BorderSide.none
-                : BorderSide(color: dashboardBorder(context)),
-          ),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () => onChanged(group),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: on
-                      ? AccentTone.gold.foreground(isDark)
-                      : scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [chip('All', null), for (final g in groups) chip(g.label, g)],
-      ),
-    );
-  }
-}
 
 /// A small pill: "in 4 days" (blue), "Postponed" (gold).
 class HomeChip extends StatelessWidget {
@@ -216,19 +39,9 @@ class HomeChip extends StatelessWidget {
   }
 }
 
-/// "NEXT MATCH · DIVISION · ROUND 3" (juvenile: "JUVENILE U15").
-String _matchLabel(Fixture f) {
-  final group = f.ageGroup;
-  final competition = group == null
-      ? f.category.label
-      : '${f.category.label} ${group.label}';
-  return 'Next match · $competition · Round ${f.round}'.toUpperCase();
-}
-
-/// The team's next match (TD1, TD2): both crests (ours marked "You"), the
-/// kick-off in the middle, the countdown chip, the ground and the kit we
-/// wear, the "Previously" pill of a renamed team, then Match details and
-/// Kits.
+/// The next match of one side (HT4): both crests and the kick-off, both
+/// kits (ours in bold), the ground and the team sheet. A tap opens the
+/// match. A renamed team keeps its "Previously" pill.
 class HomeNextMatchCard extends StatefulWidget {
   const HomeNextMatchCard({
     super.key,
@@ -236,18 +49,14 @@ class HomeNextMatchCard extends StatefulWidget {
     required this.teamId,
     required this.now,
     required this.onDetails,
-    required this.onKits,
-    this.sheetLine,
+    required this.sheetLine,
   });
 
   final Fixture fixture;
   final String teamId;
   final DateTime now;
   final VoidCallback onDetails;
-  final VoidCallback onKits;
-
-  /// The team sheet line and its buttons (3.1c, MS1), above Match details.
-  final Widget? sheetLine;
+  final Widget sheetLine;
 
   @override
   State<HomeNextMatchCard> createState() => _HomeNextMatchCardState();
@@ -260,57 +69,20 @@ class _HomeNextMatchCardState extends State<HomeNextMatchCard> {
   @override
   Widget build(BuildContext context) {
     final f = widget.fixture;
-    final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurfaceVariant;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final kickoff = f.kickoffAt!;
-    final kit = f.kitOf(widget.teamId);
+    final home = f.isHome(widget.teamId);
     final renamed = f.renamedSides;
     final open = renamed.where((r) => r.$1.id == _openTeamId).firstOrNull;
 
-    Widget side(FixtureSide s, String where) {
-      final us = s.id == widget.teamId;
-      return Column(
-        children: [
-          FixtureCrest(side: s, size: 56),
-          const SizedBox(height: 6),
-          Text.rich(
-            TextSpan(
-              text: s.name,
-              children: [
-                if (us)
-                  TextSpan(
-                    text: ' · You',
-                    style: TextStyle(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11,
-                    ),
-                  ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              height: 1.25,
-            ),
-          ),
-          Text(where, style: TextStyle(fontSize: 11, color: muted)),
-        ],
-      );
-    }
-
-    Widget fact(IconData icon, Widget child) => Padding(
-      padding: const EdgeInsets.only(top: 7),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: muted),
-          const SizedBox(width: 9),
-          Expanded(child: child),
-        ],
-      ),
+    ({Kit kit, String words, bool ours}) kit(
+      KitChoice k,
+      FixtureSide side,
+      bool ours,
+    ) => (
+      kit: k.kit,
+      words: ours ? 'You: ${k.slot.label.toLowerCase()}' : side.name,
+      ours: ours,
     );
 
     return DashboardCard(
@@ -323,14 +95,14 @@ class _HomeNextMatchCardState extends State<HomeNextMatchCard> {
             children: [
               Expanded(
                 child: Text(
-                  _matchLabel(f),
+                  '${f.ageGroup == null ? '' : 'Juvenile '}'
+                  '${f.competitionLabel} · Matchday ${f.round}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: muted,
-                    letterSpacing: 0.3,
                   ),
                 ),
               ),
@@ -363,87 +135,33 @@ class _HomeNextMatchCardState extends State<HomeNextMatchCard> {
               isHome: f.isHome(open.$1.id),
               onClose: () => setState(() => _openTeamId = null),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 14, 0, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(child: side(f.home, 'Home')),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Column(
-                    children: [
-                      Text(
-                        formatTime(kickoff),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                      ),
-                      Text(
-                        formatShortDate(kickoff),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(child: side(f.away, 'Away')),
-              ],
-            ),
+          MatchVersus(
+            fixture: f,
+            big: formatTime(kickoff),
+            small: formatShortDate(kickoff),
           ),
-          Divider(height: 1, color: dashboardBorder(context)),
-          const SizedBox(height: 4),
-          fact(
-            Icons.location_on_rounded,
-            Text(
-              f.venue,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
-            ),
+          KitPair(
+            left: kit(f.kits.home, f.home, home),
+            right: kit(f.kits.away, f.away, !home),
+            width: bigKitWidth,
+            lines: true,
           ),
-          fact(
-            Icons.checkroom_rounded,
-            Row(
-              children: [
-                const Text('You wear: ', style: TextStyle(fontSize: 12.5)),
-                KitPreview(kit: kit.kit, width: 16),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    kit.slot.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ?widget.sheetLine,
-          const SizedBox(height: 12),
+          const SizedBox(height: 9),
           Row(
             children: [
+              Icon(Icons.location_on_outlined, size: 18, color: muted),
+              const SizedBox(width: 9),
               Expanded(
-                child: FilledButton.tonal(
-                  onPressed: widget.onDetails,
-                  child: const OneLine(Text('Match details')),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.tonal(
-                  onPressed: widget.onKits,
-                  child: const OneLine(Text('Kits')),
+                child: Text(
+                  '${f.venue} · ${home ? 'home' : 'away'}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
                 ),
               ),
             ],
           ),
+          widget.sheetLine,
         ],
       ),
     );
@@ -497,143 +215,6 @@ class NoMatchCard extends StatelessWidget {
   }
 }
 
-/// Coming up: the next 2 matches as short rows (day, opponent's crest,
-/// "Kwanyako United (away)", competition, round, time, ground).
-class ComingUpCard extends StatelessWidget {
-  const ComingUpCard({
-    super.key,
-    required this.fixtures,
-    required this.teamId,
-    required this.onTap,
-  });
-
-  final List<Fixture> fixtures;
-  final String teamId;
-  final ValueChanged<Fixture> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return DashboardCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Column(
-        children: [
-          for (var i = 0; i < fixtures.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: dashboardBorder(context)),
-            _UpRow(
-              fixture: fixtures[i],
-              teamId: teamId,
-              onTap: () => onTap(fixtures[i]),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _UpRow extends StatelessWidget {
-  const _UpRow({
-    required this.fixture,
-    required this.teamId,
-    required this.onTap,
-  });
-
-  final Fixture fixture;
-  final String teamId;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = fixture;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final k = f.kickoffAt;
-    final opponent = f.opponentOf(teamId);
-    final where = f.isHome(teamId) ? 'home' : 'away';
-    final competition = f.ageGroup == null
-        ? f.category.label
-        : '${f.category.label} ${f.ageGroup!.label}';
-    final detail = [
-      competition,
-      'Round ${f.round}',
-      if (k != null && !f.isPostponed) formatTime(k),
-      if (!f.isPostponed) f.venue,
-    ].join(' · ');
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 46,
-              child: Column(
-                children: [
-                  Text(
-                    k == null
-                        ? 'NEW'
-                        : formatShortDate(k).substring(0, 3).toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: muted,
-                    ),
-                  ),
-                  Text(
-                    k == null ? 'TBC' : '${k.toLocal().day}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            FixtureCrest(side: opponent, size: 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${opponent.name} ($where)',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: muted),
-                        ),
-                      ),
-                      if (f.isPostponed) ...[
-                        const SizedBox(width: 6),
-                        const HomeChip('Postponed', tone: AccentTone.gold),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: muted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// One "Needs you" row, in words.
 class TeamNeedRow {
   const TeamNeedRow({
@@ -642,7 +223,7 @@ class TeamNeedRow {
     required this.label,
     required this.detail,
     required this.onTap,
-    this.count,
+    this.short = '',
   });
 
   final IconData icon;
@@ -651,8 +232,8 @@ class TeamNeedRow {
   final String detail;
   final VoidCallback onTap;
 
-  /// The gold number on the right (players sent back), if any.
-  final int? count;
+  /// In a few words, for a closed list ("season fee", "U15 squad"), HT4.
+  final String short;
 }
 
 /// The team's "Needs you" card (TD1): only what the team must do.
@@ -713,27 +294,6 @@ class TeamNeedsCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (rows[i].count case final n?) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          constraints: const BoxConstraints(minWidth: 28),
-                          height: 24,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.ghanaGold,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            n > 99 ? '99+' : '$n',
-                            style: const TextStyle(
-                              color: AppColors.onGold,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
                       Icon(Icons.chevron_right_rounded, color: muted),
                     ],
                   ),

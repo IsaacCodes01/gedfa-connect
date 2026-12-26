@@ -13,7 +13,9 @@ import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/dashboard/domain/team_home.dart';
 import 'package:gedfa_connect/features/fa/presentation/widgets/suspension_widgets.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/notifications/presentation/pinned_announcement_card.dart';
@@ -28,6 +30,7 @@ import 'package:gedfa_connect/features/players/presentation/widgets/position_row
 import 'package:gedfa_connect/features/screening/presentation/widgets/screening_card.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
+import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
 import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -54,7 +57,12 @@ enum SquadFilter {
   approved,
   pending,
   rejected,
-  suspended;
+  suspended,
+
+  /// Opened from Home's tiles (HT4), without a box of their own: approved
+  /// and free to play; suspended, injured or unavailable.
+  ready,
+  out;
 
   /// "Showing pending players"
   String word({required bool juvenile}) => switch (this) {
@@ -62,14 +70,23 @@ enum SquadFilter {
     pending => juvenile ? 'screening' : 'pending',
     rejected => juvenile ? 'not passed' : 'rejected',
     suspended => 'suspended',
+    ready => 'free',
+    out => 'not available',
   };
 
-  /// Is [p] in this box? [bans] = the team's suspended players by ID.
-  bool keeps(Player p, Map<String, Object?> bans) => switch (this) {
+  /// Is [p] in this box? [bans] = the team's suspended players by ID;
+  /// [profiles] say who is injured or unavailable.
+  bool keeps(
+    Player p,
+    Map<String, BanStatus> bans, [
+    Map<String, PlayerProfile> profiles = const {},
+  ]) => switch (this) {
     approved => p.status == ApprovalStatus.approved,
     pending => p.status == ApprovalStatus.pending,
     rejected => p.status == ApprovalStatus.rejected,
     suspended => bans.containsKey(p.id),
+    ready => p.isApproved && PlayerOut.of(p, bans, profiles) == null,
+    out => PlayerOut.of(p, bans, profiles) != null,
   };
 }
 
@@ -78,7 +95,13 @@ enum SquadFilter {
 /// four boxes are the filters, the players by position on photo cards, and
 /// the blue "Add player" pill.
 class TeamHomeScreen extends ConsumerStatefulWidget {
-  const TeamHomeScreen({super.key});
+  const TeamHomeScreen({super.key, this.side, this.show, this.opened});
+
+  /// Opened from Home (HT4): the side ("Division", "U15"), only these
+  /// players, and a number that is new for every tap.
+  final String? side;
+  final SquadFilter? show;
+  final String? opened;
 
   @override
   ConsumerState<TeamHomeScreen> createState() => _TeamHomeScreenState();
@@ -95,9 +118,38 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
         ? _chosenGroup!
         : groups.firstOrNull ?? AgeGroup.u13;
   }
+
   SquadFilter? _filter; // null = show everyone
   bool _searching = false;
   String _search = '';
+
+  /// The tap on Home that is still lit up (the gold ring), if any
+  String? _lit;
+
+  @override
+  void initState() {
+    super.initState();
+    _openAt();
+  }
+
+  @override
+  void didUpdateWidget(TeamHomeScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.opened != old.opened) _openAt();
+  }
+
+  void _openAt() {
+    final side = widget.side;
+    if (widget.opened == null || side == null) return;
+    _chosenGroup = AgeGroup.fromString(side);
+    _competition = _chosenGroup == null
+        ? Competition.division
+        : Competition.juvenile;
+    _filter = widget.show;
+    _searching = false;
+    _search = '';
+    _lit = widget.opened;
+  }
 
   void _toggleSearch() => setState(() {
     _searching = !_searching;
@@ -173,6 +225,9 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
         0;
     // MT-k: the players that match float under the search box
     final bans = ref.watch(myBansProvider);
+    final profiles =
+        ref.watch(teamProfilesProvider).value ??
+        const <String, PlayerProfile>{};
     final found = !_searching || _search.trim().isEmpty
         ? const <SearchSuggestion>[]
         : [
@@ -182,7 +237,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
                       (p) =>
                           p.category == competition &&
                           (isDivision || p.ageGroup == _ageGroup) &&
-                          (_filter?.keeps(p, bans) ?? true) &&
+                          (_filter?.keeps(p, bans, profiles) ?? true) &&
                           p.matches(_search),
                     )
                     .toList()
@@ -222,6 +277,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
             onChanged: (value) => setState(() {
               _competition = value;
               _filter = null;
+              _lit = null;
             }),
           )
         : null;
@@ -305,9 +361,15 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
             onAgeGroupChanged: (group) => setState(() {
               _chosenGroup = group;
               _filter = null;
+              _lit = null;
             }),
             filter: _filter,
-            onFilterChanged: (filter) => setState(() => _filter = filter),
+            onFilterChanged: (filter) => setState(() {
+              _filter = filter;
+              _lit = null;
+            }),
+            profiles: profiles,
+            lit: _lit,
             search: _search,
             closed: !registrationOpen && suspension == null,
             onAddPlayer: add,
@@ -327,6 +389,8 @@ class _SquadBody extends ConsumerWidget {
     required this.onAgeGroupChanged,
     required this.filter,
     required this.onFilterChanged,
+    required this.profiles,
+    required this.lit,
     required this.search,
     required this.closed,
     required this.onAddPlayer,
@@ -345,6 +409,10 @@ class _SquadBody extends ConsumerWidget {
   /// Which box is chosen (null = show everyone).
   final SquadFilter? filter;
   final ValueChanged<SquadFilter?> onFilterChanged;
+  final Map<String, PlayerProfile> profiles;
+
+  /// Opened from a tile on Home: the players get the gold ring.
+  final String? lit;
   final String search;
 
   /// The FA closed player registration (2.13d): the grey card.
@@ -476,7 +544,7 @@ class _SquadBody extends ConsumerWidget {
             .where((p) => p.status == ApprovalStatus.rejected && !p.notEligible)
             .length;
 
-        bool inFilter(Player p) => filter?.keeps(p, bans) ?? true;
+        bool inFilter(Player p) => filter?.keeps(p, bans, profiles) ?? true;
         final shown = squad
             .where(inFilter)
             .where((p) => p.matches(search))
@@ -610,28 +678,37 @@ class _SquadBody extends ConsumerWidget {
                     title:
                         'No ${filter?.word(juvenile: !isDivision) ?? ''} '
                         'players',
-                    message: 'Tap the box again to show everyone.',
+                    message: switch (filter) {
+                      SquadFilter.ready ||
+                      SquadFilter.out => 'Tap Show everyone to see the squad.',
+                      _ => 'Tap the box again to show everyone.',
+                    },
                     icon: Icons.person_search_rounded,
                     tick:
                         filter == SquadFilter.pending ||
                         filter == SquadFilter.rejected ||
-                        filter == SquadFilter.suspended,
+                        filter == SquadFilter.suspended ||
+                        filter == SquadFilter.out,
                   )
           else
-            PositionRows(
-              sections: sectionsByGroup(shown, isDark: isDark),
-              cardLine: CardLine.squad,
-              query: search,
-              onTap: (player) => context.open(Routes.player(player.id)),
-              // The gold C / VC (set on Profiles) and, suspended by the
-              // FA (3.1e1, SP3), the red strip
-              extras: {
-                for (final p in shown)
-                  p.id: CardExtra(
-                    badge: armbands.badgeFor(p.id),
-                    banLeft: bans[p.id]?.left,
-                  ),
-              },
+            Spotlight(
+              key: ValueKey('squad-$lit'),
+              on: lit != null,
+              child: PositionRows(
+                sections: sectionsByGroup(shown, isDark: isDark),
+                cardLine: CardLine.squad,
+                query: search,
+                onTap: (player) => context.open(Routes.player(player.id)),
+                // The gold C / VC (set on Profiles) and, suspended by the
+                // FA (3.1e1, SP3), the red strip
+                extras: {
+                  for (final p in shown)
+                    p.id: CardExtra(
+                      badge: armbands.badgeFor(p.id),
+                      banLeft: bans[p.id]?.left,
+                    ),
+                },
+              ),
             ),
           // 3.1d1: a club in both competitions names up to 7 juveniles
           if (isDivision && team.hasBoth && filter == null && !searching) ...[

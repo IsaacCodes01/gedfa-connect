@@ -56,12 +56,17 @@ class TeamSheetScreen extends ConsumerWidget {
     super.key,
     required this.fixtureId,
     this.startOnCheck = false,
+    this.startFromLast = false,
   });
 
   final String fixtureId;
 
   /// Open on step 3, Check ("View sheet" on Home and Match details).
   final bool startOnCheck;
+
+  /// Home › Start from last sheet (HT4): "Use last sheet" is pressed for
+  /// the team as soon as everything has loaded.
+  final bool startFromLast;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,6 +117,7 @@ class TeamSheetScreen extends ConsumerWidget {
         matchdaySubs: s.matchdaySubs,
       ),
       startOnCheck: startOnCheck,
+      startFromLast: startFromLast,
     );
   }
 }
@@ -123,6 +129,7 @@ class _Builder extends ConsumerStatefulWidget {
     required this.players,
     required this.limits,
     required this.startOnCheck,
+    required this.startFromLast,
   });
 
   final Fixture fixture;
@@ -130,6 +137,7 @@ class _Builder extends ConsumerStatefulWidget {
   final List<Player> players;
   final SheetLimits limits;
   final bool startOnCheck;
+  final bool startFromLast;
 
   @override
   ConsumerState<_Builder> createState() => _BuilderState();
@@ -146,6 +154,7 @@ class _BuilderState extends ConsumerState<_Builder> {
   /// The ticked officials (indexes into Team profile's list); null = the
   /// saved sheet's, or all of them.
   Set<int>? _officialPicks;
+  late bool _wantsLast = widget.startFromLast;
   late _View _view = widget.startOnCheck ? _View.check : _View.players;
   String _search = '';
   bool _busy = false;
@@ -433,6 +442,20 @@ class _BuilderState extends ConsumerState<_Builder> {
         'Copied your sheet saved ${formatShortDate(l.savedAt!)}. '
         'Check it, then save.',
       );
+    }
+
+    // Once, and only over an empty sheet: never over one already saved
+    if (_wantsLast &&
+        ref.watch(teamSheetProvider((f.id, team.id))).hasValue &&
+        ref.watch(myTeamSheetsProvider).hasValue &&
+        ref.watch(myDivisionJuvenilesProvider).hasValue &&
+        ref.watch(myTeamDetailsProvider).hasValue) {
+      _wantsLast = false;
+      if (last != null && saved == null && !locked && _picks == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) useLast();
+        });
+      }
     }
 
     final opponent = f.opponentOf(team.id).name;

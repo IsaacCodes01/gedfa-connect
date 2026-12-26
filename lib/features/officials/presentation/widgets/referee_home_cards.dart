@@ -5,11 +5,11 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
-import 'package:gedfa_connect/core/utils/open_link.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/features/dashboard/domain/team_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/match_card_parts.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/navy_card.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
@@ -28,130 +28,11 @@ import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.da
 // HT2 (mockup ht-home-screens.html, Referee): the cards of the referee's
 // Home.
 
-/// How wide the big kits are.
-const bigKitWidth = 42.0;
-
 /// "2–1", or a dash while nobody knows the score.
 String _score(LiveLog? log, Fixture f) {
   if (log == null || log.isEmpty) return '–';
   final (home, away) = log.toReport(f, const {}).score();
   return scoreText((home: home, away: away));
-}
-
-// ---------- Small pieces ----------
-
-/// Two buttons side by side, or one.
-class _Buttons extends StatelessWidget {
-  const _Buttons(this.children);
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Row(
-      children: [
-        for (final (i, child) in children.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: child),
-        ],
-      ],
-    ),
-  );
-}
-
-ButtonStyle _smallButton(BuildContext context) => FilledButton.styleFrom(
-  minimumSize: const Size(0, 36),
-  padding: const EdgeInsets.symmetric(horizontal: 12),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-);
-
-class DirectionsButton extends StatelessWidget {
-  const DirectionsButton({super.key, required this.venue});
-
-  final String venue;
-
-  @override
-  Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: _smallButton(context),
-    onPressed: () => openLink(directionsLink(venue)),
-    icon: const Icon(Icons.directions_rounded, size: 18),
-    label: const Text(
-      'Directions',
-      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-    ),
-  );
-}
-
-/// Both crests with something between them: the kick-off, or the score.
-class _Versus extends StatelessWidget {
-  const _Versus({
-    required this.fixture,
-    required this.big,
-    required this.small,
-    this.mini = false,
-  });
-
-  final Fixture fixture;
-  final String big;
-  final String small;
-
-  /// Smaller crests with the short names (the cards of match day).
-  final bool mini;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget side(FixtureSide s) => Expanded(
-      child: Column(
-        children: [
-          FixtureCrest(side: s, size: mini ? 40 : 50),
-          const SizedBox(height: 5),
-          Text(
-            mini ? s.shortName : s.name,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.25,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(0, mini ? 4 : 12, 0, mini ? 0 : 10),
-      child: Row(
-        children: [
-          side(fixture.home),
-          const SizedBox(width: 6),
-          Column(
-            children: [
-              Text(
-                big,
-                style: const TextStyle(
-                  fontSize: 19,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                small,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 6),
-          side(fixture.away),
-        ],
-      ),
-    );
-  }
 }
 
 /// The three kits, the referee's own between the two teams'.
@@ -371,7 +252,7 @@ class NextAppointmentCard extends ConsumerWidget {
               ),
             ],
           ),
-          _Versus(
+          MatchVersus(
             fixture: f,
             big: kickoff == null ? 'TBC' : formatTime(kickoff),
             small: kickoff == null ? 'Postponed' : formatShortDate(kickoff),
@@ -397,7 +278,7 @@ class NextAppointmentCard extends ConsumerWidget {
             const SizedBox(height: 12),
             CrewRow(officials: a.officials, uid: uid),
           ],
-          _Buttons([
+          CardButtons([
             FilledButton(
               onPressed: () => context.open(Routes.refereeMatch(f.id)),
               child: const OneLine(Text('Match details')),
@@ -701,7 +582,7 @@ class MatchDaySteps extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, s) in steps.indexed) step(i, s),
-          _Buttons([
+          CardButtons([
             FilledButton(
               onPressed: () => context.open(Routes.refereeMatch(f.id)),
               child: const OneLine(Text('Match details')),
@@ -764,7 +645,7 @@ class WithYouToday extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 FilledButton.tonal(
-                  style: _smallButton(context),
+                  style: smallButton(context),
                   onPressed: () => askCantMakeIt(context, ref, a),
                   child: const Text(
                     "Can't make it",
@@ -774,79 +655,6 @@ class WithYouToday extends ConsumerWidget {
               ],
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Where a match stands, on one card: the crests with the time or score,
-/// a coloured box that says what it is, and the button for it.
-class MatchStateCard extends StatelessWidget {
-  const MatchStateCard({
-    super.key,
-    required this.fixture,
-    required this.big,
-    required this.small,
-    required this.icon,
-    required this.tone,
-    required this.title,
-    required this.detail,
-    this.button,
-  });
-
-  final Fixture fixture;
-  final String big;
-  final String small;
-  final IconData icon;
-  final AccentTone tone;
-  final String title;
-  final String detail;
-  final Widget? button;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return DashboardCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Versus(fixture: fixture, big: big, small: small, mini: true),
-          Container(
-            margin: const EdgeInsets.only(top: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: tone.background(dark),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: tone.foreground(dark)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        detail,
-                        style: const TextStyle(fontSize: 12, height: 1.35),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (button case final button?) _Buttons([button]),
         ],
       ),
     );

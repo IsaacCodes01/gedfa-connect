@@ -195,6 +195,7 @@ Future<void> _pump(
   Map<String, List<String>> banned = const {},
   List<PlayerSuspension> suspensions = const [],
   List<Fixture> otherMatches = const [],
+  bool fromLast = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -257,7 +258,8 @@ Future<void> _pump(
           routes: [
             GoRoute(
               path: '/sheet',
-              builder: (_, _) => const TeamSheetScreen(fixtureId: 'm1'),
+              builder: (_, _) =>
+                  TeamSheetScreen(fixtureId: 'm1', startFromLast: fromLast),
             ),
           ],
         ),
@@ -548,6 +550,46 @@ void main() {
     expect(find.text('#5 Kwabena Mensah-Bonsu Asamoah 4'), findsOneWidget);
     expect(find.text('#1 Kwabena Mensah-Bonsu Asamoah 0'), findsOneWidget);
     expect(find.text('11 numbers · 1 changed'), findsOneWidget);
+  });
+
+  testWidgets('HT4: opened by Start from last sheet it is filled in already, '
+      'but never over a saved sheet', (tester) async {
+    TeamSheet sheet(String match, int from) => TeamSheet(
+      fixtureId: match,
+      teamId: 'ruf',
+      category: Competition.division,
+      starters: [for (var i = from; i <= from + 10; i++) 'p$i'],
+      captainId: 'p4',
+      goalkeeperId: from == 0 ? 'p0' : 'p11',
+      numbers: {for (var i = from; i <= from + 10; i++) 'p$i': i + 1},
+      savedAt: DateTime(2026, 11, 1),
+    );
+    const size = Size(400, 2600);
+    await _pump(
+      tester,
+      size,
+      Brightness.light,
+      sheets: {'m0': sheet('m0', 0)},
+      fromLast: true,
+    );
+    _noError(tester);
+    await tester.tap(find.text('Next: Roles & numbers'));
+    await tester.pumpAndSettle();
+    expect(find.text('#1 Kwabena Mensah-Bonsu Asamoah 0'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      size,
+      Brightness.light,
+      sheets: {'m0': sheet('m0', 0), 'm1': sheet('m1', 2)},
+      saved: sheet('m1', 2),
+      fromLast: true,
+    );
+    await tester.tap(find.text('Next: Roles & numbers'));
+    await tester.pumpAndSettle();
+    expect(find.text('#12 Kwabena Mensah-Bonsu Asamoah 11'), findsOneWidget);
+    expect(find.text('#1 Kwabena Mensah-Bonsu Asamoah 0'), findsNothing);
   });
 
   testWidgets('shirt numbers: the page and the picker fit a small phone', (

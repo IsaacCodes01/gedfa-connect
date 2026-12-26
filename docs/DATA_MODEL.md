@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.106, matches the rules after step HT3 (a club's juvenile age groups, 26 Dec 2026); before it HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.107, matches the rules after step HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; before it HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1131,6 +1131,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 26 Dec 2026 | v2.107 (HT4): Team Home; no data or rules change. The result pill chosen on Home is kept on the phone only (`home.resultsPill`). |
 | 26 Dec 2026 | v2.106 (HT3): `juvenileCategories` on `teamRequests`, `teams` and Add Juvenile requests (missing = all three); change kind `ageGroups`; new `settings/publishedGroups`; note kind `ageGroupsChanged`; juvenile players only in a group the club has entered. 537 rules tests. |
 | 26 Dec 2026 | v2.105 (HT2): `fixtureOfficials.cantMake.{uid}.at`; the official may take their line back until kick-off; note kinds `officialsChanged` (the match's two clubs, from 24 h before) and `canComeAfterAll` (FA). 519 rules tests. |
 | 26 Dec 2026 | v2.104 (HT1): no data or rules change. The selected tab's gold edge, back to the top, the boot for assists. |

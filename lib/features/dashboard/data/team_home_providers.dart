@@ -43,6 +43,24 @@ class MatchViewNotifier extends Notifier<MatchView> {
   }
 }
 
+/// Home › Recent results (HT4): the pill chosen last ("Division", "U15",
+/// "All"), remembered on this phone. Null = none chosen yet.
+class ResultsPillNotifier extends Notifier<String?> {
+  static const _key = 'home.resultsPill';
+
+  @override
+  String? build() => ref.watch(sharedPreferencesProvider).getString(_key);
+
+  void choose(String label) {
+    state = label;
+    ref.read(sharedPreferencesProvider).setString(_key, label);
+  }
+}
+
+final resultsPillProvider = NotifierProvider<ResultsPillNotifier, String?>(
+  ResultsPillNotifier.new,
+);
+
 final matchViewProvider = NotifierProvider<MatchViewNotifier, MatchView>(
   MatchViewNotifier.new,
 );

@@ -39,6 +39,7 @@ import 'package:gedfa_connect/features/team_sheets/presentation/team_sheet_view_
 import 'package:gedfa_connect/features/team_sheets/presentation/team_sheet_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/season_draft_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
@@ -601,7 +602,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.team,
-                builder: (_, _) => const TeamHomeScreen(),
+                // ?side=U15&show=out: from a tile on Home (HT4)
+                builder: (_, state) => TeamHomeScreen(
+                  side: state.uri.queryParameters['side'],
+                  show: SquadFilter.values
+                      .asNameMap()[state.uri.queryParameters['show']],
+                  opened: state.uri.queryParameters['n'],
+                ),
                 routes: [
                   // Notifications (bell) and one announcement.
                   GoRoute(
@@ -659,7 +666,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.teamFixtures,
-                builder: (_, _) => const TeamFixturesScreen(),
+                // ?list=results: from Recent results on Home (HT4)
+                builder: (_, state) => TeamFixturesScreen(
+                  list: FixtureList.values
+                          .asNameMap()[state.uri.queryParameters['list']] ??
+                      FixtureList.coming,
+                  opened: state.uri.queryParameters['n'],
+                ),
                 routes: [
                   GoRoute(
                     path: 'kits/:id',
@@ -710,6 +723,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                       fixtureId: state.pathParameters['id']!,
                       startOnCheck:
                           state.uri.queryParameters['view'] == 'check',
+                      startFromLast:
+                          state.uri.queryParameters['view'] == 'last',
                     ),
                   ),
                 ],

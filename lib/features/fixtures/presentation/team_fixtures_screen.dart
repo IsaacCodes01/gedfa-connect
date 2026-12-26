@@ -53,7 +53,17 @@ final _refreshLists = <ProviderOrFamily>[
 /// Results (MT-g); Postponed and cancelled. The 📅 in the app bar shows the
 /// month calendar instead (TDc, unchanged). Tap a match for its details.
 class TeamFixturesScreen extends ConsumerStatefulWidget {
-  const TeamFixturesScreen({super.key});
+  const TeamFixturesScreen({
+    super.key,
+    this.list = FixtureList.coming,
+    this.opened,
+  });
+
+  /// The list it opens on (Home › Recent results opens Results, HT4).
+  final FixtureList list;
+
+  /// New for every tap on Home, so the list is chosen again.
+  final String? opened;
 
   @override
   ConsumerState<TeamFixturesScreen> createState() => _TeamFixturesScreenState();
@@ -67,7 +77,7 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
   bool _calendar = false;
 
   /// The list on show (MT-f); it opens on Coming up every time.
-  FixtureList _list = FixtureList.coming;
+  late FixtureList _list = widget.list;
 
   /// The matchday chosen in the matchday pill; null = all.
   int? _round;
@@ -78,6 +88,16 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  @override
+  void didUpdateWidget(TeamFixturesScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.opened != null && widget.opened != old.opened) {
+      _list = widget.list;
+      _round = null;
+      _calendar = false;
+    }
   }
 
   @override

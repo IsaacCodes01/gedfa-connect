@@ -581,6 +581,19 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] A club without U15: no U15 tab on Squad; Make the season for U15 leaves the club out
 - [ ] Publish the U13 season: U13 can't be added or taken out any more, U15 still can
 
+**HT4 Team Home** (no rules to deploy)
+- [ ] A club with Division and juvenile groups: a pill for each side with a match, the soonest first; swipe or tap a pill; a gold dot = sheet not started
+- [ ] A Division club: one match card, no pills, no Juvenile tile
+- [ ] Needs you: a player sent back shows the name and the FA's reason; a tap opens the player to fix
+- [ ] Recent results: choose U15, close the app, open it again: still U15; All results opens Fixtures on Results, on that side
+- [ ] Squad tiles: Not available opens the Squad with only the suspended, injured and unavailable; Can play with only the others
+- [ ] With GEDFA: tap "things wait for the FA": the list opens there
+- [ ] Match day, no sheet: the header counts to the lock, red card; Start from last sheet opens the sheet filled in (nothing is saved until Save)
+- [ ] Match day, sheet saved: the eleven small shirts show this match's numbers, the goalkeeper first
+- [ ] After the lock (+ 1 minute): See their sheet, without reloading; after kick-off "The match is on"; after the referee sends the report, the score
+- [ ] Two sides on the same day: a pill each with its time
+- [ ] Laptop: matches and Squad on the left, the rest on the right; dark mode too
+
 ## Known and accepted
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.

@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/features/dashboard/domain/team_home.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
+import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
+import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
@@ -37,6 +40,7 @@ Fixture _match(
   Competition category = Competition.division,
   AgeGroup? ageGroup,
   FixtureStatus status = FixtureStatus.scheduled,
+  MatchResult? result,
 }) => Fixture(
   id: id,
   season: '2026-27',
@@ -55,6 +59,7 @@ Fixture _match(
   kickoffAt: kickoff,
   venue: 'Apam Park',
   status: status,
+  result: result,
 );
 
 var _n = 0;
@@ -111,40 +116,157 @@ void main() {
     });
   });
 
-  group('UpcomingMatches', () {
-    test('next is the first scheduled match not played, then 2 more', () {
-      final all = [
-        _match('played', DateTime(2026, 11, 7, 15)),
-        _match('c', DateTime(2026, 11, 28, 15)),
-        _match('a', DateTime(2026, 11, 14, 15)),
-        _match('b', DateTime(2026, 11, 21, 15)),
-        _match('d', DateTime(2026, 12, 5, 15)),
-        _match('off', DateTime(2026, 11, 15), status: FixtureStatus.cancelled),
-      ];
-      final up = UpcomingMatches.of(all, now);
-      expect(up.next?.id, 'a');
-      expect(up.comingUp.map((f) => f.id), ['b', 'c']);
+  group('A page for each side (HT4)', () {
+    Fixture juvenile(String id, DateTime at, AgeGroup g) =>
+        _match(id, at, category: Competition.juvenile, ageGroup: g);
+    final all = [
+      _match('played', DateTime(2026, 11, 7, 15)),
+      _match('div2', DateTime(2026, 11, 21, 15)),
+      _match('div1', DateTime(2026, 11, 14, 15)),
+      juvenile('u15', DateTime(2026, 11, 11, 15), AgeGroup.u15),
+      juvenile('u15b', DateTime(2026, 11, 18, 15), AgeGroup.u15),
+      _match('off', DateTime(2026, 11, 12), status: FixtureStatus.cancelled),
+      _match('later', null, status: FixtureStatus.postponed),
+    ];
+
+    test('the next match of each side, the soonest first', () {
+      expect(nextOfEachSide(all, now).map((f) => f.id), ['u15', 'div1']);
     });
 
-    test('a match still on (under 2 hours) stays the next match', () {
-      final up = UpcomingMatches.of([
-        _match('on', DateTime(2026, 11, 10, 20)),
-      ], now);
-      expect(up.next?.id, 'on');
+    test('a match still on (under 2 hours) stays the next one', () {
+      final on = _match('on', DateTime(2026, 11, 10, 20));
+      expect(nextOfEachSide([...all, on], now).first.id, 'on');
     });
 
-    test('postponed ones come after the scheduled ones, no date last', () {
-      final up = UpcomingMatches.of([
-        _match('a', DateTime(2026, 11, 14, 15)),
-        _match('later', null, status: FixtureStatus.postponed),
-        _match('moved', DateTime(2026, 12, 1), status: FixtureStatus.postponed),
-      ], now);
-      expect(up.comingUp.map((f) => f.id), ['moved', 'later']);
+    test('sidesOf: the Division, then only the age groups the club has', () {
+      expect(
+        sidesOf(
+          {Competition.division, Competition.juvenile},
+          const [AgeGroup.u15, AgeGroup.u17],
+        ).map((s) => s.label),
+        ['Division', 'U15', 'U17'],
+      );
+      expect(sidesOf({Competition.division}, AgeGroup.values).length, 1);
+    });
+  });
+
+  group('Match day (HT4)', () {
+    final morning = _match('u15', DateTime(2026, 11, 14, 10));
+    final afternoon = _match('div', DateTime(2026, 11, 14, 15));
+    final both = [afternoon, morning];
+    DateTime at(int h, [int m = 0]) => DateTime(2026, 11, 14, h, m);
+
+    test('only today, until midnight; the played ones go last', () {
+      expect(matchesToday(both, now), isEmpty);
+      expect(matchesToday(both, at(0, 1)).map((f) => f.id), ['u15', 'div']);
+      expect(matchesToday(both, at(13)).map((f) => f.id), ['div', 'u15']);
+      expect(matchesToday(both, at(23, 59)).length, 2);
+      expect(matchesToday(both, DateTime(2026, 11, 15)), isEmpty);
     });
 
-    test('nothing scheduled: no next match', () {
-      expect(UpcomingMatches.of(const [], now).next, isNull);
+    test('counts to the first lock still open, then the first kick-off', () {
+      ({String id, bool toLock})? board(DateTime t) {
+        final c = countdownOf(matchesToday(both, t), t);
+        return c == null ? null : (id: c.match.id, toLock: c.toLock);
+      }
+
+      expect(board(at(8)), (id: 'u15', toLock: true));
+      // The U15 sheet is locked: now the Division one matters
+      expect(board(at(9, 30)), (id: 'div', toLock: true));
+      expect(board(at(14)), (id: 'div', toLock: false));
+      expect(board(at(15)), isNull);
     });
+  });
+
+  test('Recent results: newest first, by side, five at most, only a score '
+      'that counts', () {
+    Fixture result(int day, {AgeGroup? group, String ending = 'fullTime'}) =>
+        _match(
+          'm$day',
+          DateTime(2026, 10, day, 15),
+          category: group == null ? Competition.division : Competition.juvenile,
+          ageGroup: group,
+          result: MatchResult(score: (home: 1, away: 0), ending: ending),
+        );
+    final all = [
+      for (var d = 1; d <= 6; d++) result(d),
+      result(7, group: AgeGroup.u15),
+      result(8, ending: 'abandoned'),
+      _match('none', DateTime(2026, 10, 9, 15)),
+    ];
+    List<String> ids(TeamSide? side) => [
+      for (final f in lastResults(all, side: side)) f.id,
+    ];
+    expect(ids(null), ['m7', 'm6', 'm5', 'm4', 'm3']);
+    expect(ids(const TeamSide.division()), ['m6', 'm5', 'm4', 'm3', 'm2']);
+    expect(ids(const TeamSide.juvenile(AgeGroup.u15)), ['m7']);
+    expect(ids(const TeamSide.juvenile(AgeGroup.u17)), isEmpty);
+  });
+
+  test('when a sheet is due, and "Can play on …"', () {
+    expect(dueWords(DateTime(2026, 11, 10, 22), now), '10:00 pm');
+    expect(dueWords(DateTime(2026, 11, 11, 14), now), 'tomorrow, 2:00 pm');
+    expect(dueWords(DateTime(2026, 11, 14, 14), now), 'Sat, 2:00 pm');
+    // The same weekday next week needs its date
+    expect(dueWords(DateTime(2026, 11, 17, 14), now), 'Tue 17 Nov, 2:00 pm');
+    expect(canPlayLabel(null, now), 'Can play');
+    expect(canPlayLabel(DateTime(2026, 11, 10, 22), now), 'Can play today');
+    expect(
+      canPlayLabel(DateTime(2026, 11, 14, 15), now),
+      'Can play on Saturday',
+    );
+    expect(
+      canPlayLabel(DateTime(2026, 11, 17, 15), now),
+      'Can play on Tue 17 Nov',
+    );
+  });
+
+  test('SideSquad: approved players of the side, less the suspended, the '
+      'injured and the unavailable', () {
+    final injured = _player();
+    final banned = _player();
+    final waiting = _player(status: ApprovalStatus.pending);
+    final child = _player(
+      category: Competition.juvenile,
+      ageGroup: AgeGroup.u15,
+    );
+    final squad = SideSquad.of(
+      const TeamSide.division(),
+      [injured, banned, _player(), waiting, child],
+      {
+        banned.id: BanStatus(
+          suspension: PlayerSuspension(
+            id: 's',
+            playerId: banned.id,
+            playerName: banned.fullName,
+            teamId: 'ruf',
+            teamName: 'Royal Unique FC',
+            season: '2026-27',
+            competition: const TeamSide.division(),
+            reason: BanReason.redCard,
+            matches: 1,
+            fixtureIds: const [],
+          ),
+          left: 1,
+          toMiss: const [],
+          notInCalendar: 1,
+        ),
+      },
+      {
+        for (final p in [injured, waiting, child])
+          p.id: PlayerProfile(
+            playerId: p.id,
+            teamId: 'ruf',
+            availability: Availability.injured,
+          ),
+      },
+    );
+    expect(squad.approved, 3);
+    expect(squad.canPlay, 1);
+    // The suspended first; a player waiting for the FA isn't counted
+    expect(squad.out.map((o) => o.player.id), [banned.id, injured.id]);
+    expect(squad.out.first.reason, 'Suspended: red card, 1 match left');
+    expect(squad.out.last.reason, 'Marked injured in Profiles');
   });
 
   group('MatchView: the Division | Juvenile switch', () {
@@ -307,62 +429,19 @@ void main() {
     });
   });
 
-  group('Squad at a glance (TDb)', () {
-    test('counts the Division by status, juvenile by age group, matches', () {
-      final glance = SquadGlance.of(
-        [
-          _player(),
-          _player(),
-          _player(status: ApprovalStatus.pending),
-          _player(status: ApprovalStatus.rejected),
-          _player(category: Competition.juvenile, ageGroup: AgeGroup.u15),
-        ],
-        [
-          _match('played', DateTime(2026, 11, 7, 15)),
-          _match('next', DateTime(2026, 11, 14, 15)),
-          _match(
-            'off',
-            DateTime(2026, 11, 21),
-            status: FixtureStatus.cancelled,
-          ),
-        ],
-        now,
-      );
-      expect(glance.division, 4);
-      expect(glance.divisionApproved, 2);
-      expect(glance.divisionWaiting, 1);
-      expect(glance.divisionSentBack, 1);
-      expect(glance.juvenileByGroup[AgeGroup.u15], 1);
-      expect(glance.juvenile, 1);
-      expect(glance.matches, 2);
-      expect(glance.played, 1);
-    });
-
-    test('Match-ready: the Division, or the weakest juvenile age group', () {
-      final players = [
-        for (var i = 0; i < 12; i++)
-          _player(category: Competition.juvenile, ageGroup: AgeGroup.u13),
-        for (var i = 0; i < 5; i++)
-          _player(category: Competition.juvenile, ageGroup: AgeGroup.u17),
-      ];
-      final juvenileOnly = matchReadyTile(
-        categories: {Competition.juvenile},
-        players: players,
-        juvenileGroups: const [AgeGroup.u13, AgeGroup.u17],
-        matchdaySquad: 18,
-        minPlayers: 7,
-      );
-      expect(juvenileOnly.group, AgeGroup.u17);
-      expect(juvenileOnly.readiness.canPlay, isFalse);
-      final both = matchReadyTile(
-        categories: {Competition.division, Competition.juvenile},
-        players: players,
-        juvenileGroups: AgeGroup.values,
-        matchdaySquad: 18,
-        minPlayers: 7,
-      );
-      expect(both.group, isNull);
-      expect(both.readiness.approved, 0);
-    });
+  test('Squad tiles: the Division by status, juvenile by age group', () {
+    final glance = SquadGlance.of([
+      _player(),
+      _player(),
+      _player(status: ApprovalStatus.pending),
+      _player(status: ApprovalStatus.rejected),
+      _player(category: Competition.juvenile, ageGroup: AgeGroup.u15),
+    ]);
+    expect(glance.division, 4);
+    expect(glance.divisionApproved, 2);
+    expect(glance.divisionWaiting, 1);
+    expect(glance.divisionSentBack, 1);
+    expect(glance.juvenileByGroup[AgeGroup.u15], 1);
+    expect(glance.juvenile, 1);
   });
 }

@@ -12,6 +12,7 @@ import 'package:gedfa_connect/features/fixtures/domain/season_plan.dart';
 import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
 import 'package:gedfa_connect/features/fixtures/domain/cup_changes.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_job.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/competitions_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/cup_form_screen.dart';
@@ -717,6 +718,19 @@ void main() {
       });
     }
   }
+  testWidgets('HT4: All results on Home opens the Results list', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const TeamFixturesScreen(list: FixtureList.results, opened: '1'),
+      const Size(360, 2400),
+      Brightness.light,
+    );
+    expect(find.text('Result to come'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nextMatch')), findsNothing);
+  });
+
   testWidgets("A cup's page with large text on a small phone", (tester) async {
     await _pump(
       tester,

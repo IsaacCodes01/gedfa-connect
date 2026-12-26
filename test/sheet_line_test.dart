@@ -6,7 +6,7 @@ import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/sheet_line.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 
-/// The team sheet line on the Home card (3.1c, MS1 and MS1b).
+/// The team sheet line on the Home card (3.1c; one box since HT4).
 void main() {
   final due = DateTime(2026, 11, 14, 14);
   final sheet = TeamSheet(
@@ -29,6 +29,7 @@ void main() {
         home: Scaffold(
           body: SheetLine(
             status: status,
+            now: DateTime(2026, 11, 10, 21),
             onOpen: () => tapped.add('open'),
             onView: () => tapped.add('view'),
           ),
@@ -39,46 +40,37 @@ void main() {
     return tapped;
   }
 
-  testWidgets('not started: gold, Make team sheet', (tester) async {
+  testWidgets('not started: gold, Make it', (tester) async {
     final tapped = await pump(
       tester,
       SheetStatus(SheetState.notStarted, due: due),
     );
     expect(find.text('Team sheet: not started'), findsOneWidget);
-    expect(
-      find.text('Due Sat 14 Nov, 2:00 pm (1 hour before kick-off)'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Make team sheet'));
+    expect(find.text('Due Sat, 2:00 pm'), findsOneWidget);
+    await tester.tap(find.text('Make it'));
     expect(tapped, ['open']);
   });
 
-  testWidgets('saved: green, View sheet and Change', (tester) async {
+  testWidgets('saved: green, a tap shows the sheet', (tester) async {
     final tapped = await pump(
       tester,
       SheetStatus(SheetState.saved, due: due, sheet: sheet),
     );
-    expect(find.text('Team sheet saved · 16 players'), findsOneWidget);
-    expect(
-      find.text(
-        '11 starting, 5 on the bench · saved Tue 4:12 pm · '
-        'change until Sat 2:00 pm',
-      ),
-      findsOneWidget,
+    expect(find.text('You can change it until Sat, 2:00 pm'), findsOneWidget);
+    await tester.tap(find.text('Team sheet saved · 16 players'));
+    expect(tapped, ['view']);
+  });
+
+  testWidgets('locked: a tap still shows it', (tester) async {
+    final tapped = await pump(
+      tester,
+      SheetStatus(SheetState.locked, due: due, sheet: sheet),
     );
-    await tester.tap(find.text('View sheet'));
-    await tester.tap(find.text('Change'));
-    expect(tapped, ['view', 'open']);
+    await tester.tap(find.text('Team sheet locked · 16 players'));
+    expect(tapped, ['view']);
   });
 
-  testWidgets('locked: only View sheet', (tester) async {
-    await pump(tester, SheetStatus(SheetState.locked, due: due, sheet: sheet));
-    expect(find.text('Team sheet locked · 16 players'), findsOneWidget);
-    expect(find.text('View sheet'), findsOneWidget);
-    expect(find.text('Change'), findsNothing);
-  });
-
-  testWidgets('missed: red, no buttons', (tester) async {
+  testWidgets('missed: red, nothing to tap', (tester) async {
     await pump(tester, SheetStatus(SheetState.missed, due: due));
     expect(find.text('No team sheet'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);

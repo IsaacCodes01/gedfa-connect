@@ -196,14 +196,12 @@ class SeasonStatsCard extends StatelessWidget {
 /// Coming later (2.12b): dashed boxes for what Phase 4 brings. Real tiles
 /// replace them when those screens exist.
 class ComingLater extends StatelessWidget {
-  const ComingLater({super.key, required this.wide, this.items = faItems});
+  const ComingLater({super.key, required this.wide});
 
   final bool wide;
 
-  /// Four boxes: icon, title, detail. The team's Home has its own (TDb).
-  final List<(IconData, String, String)> items;
-
-  static const faItems = [
+  /// Four boxes: icon, title, detail.
+  static const items = [
     (Icons.calendar_month_outlined, 'Fixtures', 'Match days and venues'),
     (Icons.sports_outlined, 'Referee appointments', 'Officials for each match'),
     (Icons.style_outlined, 'Yellow and red cards', 'From match reports'),

@@ -177,12 +177,18 @@ class GlanceTile extends StatelessWidget {
     // The bottom: the bar, or the pill, or the room they would take, so
     // the tiles in a row line up without being measured
     final Widget bottom = progress != null
-        ? Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: GrowingBar(
-              fraction: progress!,
-              colors: progressColors,
-              height: 5,
+        ? SizedBox(
+            height: textScale.scale(17),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: GrowingBar(
+                  fraction: progress!,
+                  colors: progressColors,
+                  height: 5,
+                ),
+              ),
             ),
           )
         : chip != null

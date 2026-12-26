@@ -344,7 +344,7 @@ class _MatchCalendarCardState extends State<MatchCalendarCard> {
             trailing: '${picked.length} matches',
           ),
           widget.dayList?.call(picked) ??
-              ComingUpCard(
+              _DayMatches(
                 fixtures: picked,
                 teamId: widget.teamId,
                 onTap: widget.onOpen,
@@ -414,6 +414,142 @@ class _CalendarBackdrop extends StatelessWidget {
             children: [const FlagStripe(height: 3), child],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A day with several matches, as short rows (day, opponent's crest,
+/// "Kwanyako United (away)", competition, round, time, ground).
+class _DayMatches extends StatelessWidget {
+  const _DayMatches({
+    required this.fixtures,
+    required this.teamId,
+    required this.onTap,
+  });
+
+  final List<Fixture> fixtures;
+  final String teamId;
+  final ValueChanged<Fixture> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DashboardCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Column(
+        children: [
+          for (var i = 0; i < fixtures.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: dashboardBorder(context)),
+            _UpRow(
+              fixture: fixtures[i],
+              teamId: teamId,
+              onTap: () => onTap(fixtures[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UpRow extends StatelessWidget {
+  const _UpRow({
+    required this.fixture,
+    required this.teamId,
+    required this.onTap,
+  });
+
+  final Fixture fixture;
+  final String teamId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = fixture;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final k = f.kickoffAt;
+    final opponent = f.opponentOf(teamId);
+    final where = f.isHome(teamId) ? 'home' : 'away';
+    final competition = f.ageGroup == null
+        ? f.category.label
+        : '${f.category.label} ${f.ageGroup!.label}';
+    final detail = [
+      competition,
+      'Round ${f.round}',
+      if (k != null && !f.isPostponed) formatTime(k),
+      if (!f.isPostponed) f.venue,
+    ].join(' · ');
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 46,
+              child: Column(
+                children: [
+                  Text(
+                    k == null
+                        ? 'NEW'
+                        : formatShortDate(k).substring(0, 3).toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: muted,
+                    ),
+                  ),
+                  Text(
+                    k == null ? 'TBC' : '${k.toLocal().day}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            FixtureCrest(side: opponent, size: 26),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${opponent.name} ($where)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: muted),
+                        ),
+                      ),
+                      if (f.isPostponed) ...[
+                        const SizedBox(width: 6),
+                        const HomeChip('Postponed', tone: AccentTone.gold),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: muted),
+          ],
+        ),
       ),
     );
   }

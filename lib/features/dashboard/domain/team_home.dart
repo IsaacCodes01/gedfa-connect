@@ -1,15 +1,18 @@
 import 'package:gedfa_connect/core/constants/approval_status.dart';
+import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
+import 'package:gedfa_connect/features/players/domain/player_profile.dart';
+import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 
 /// What the team's Home shows (TDa, mockup td-team-dashboard), worked out
 /// from lists the team app already reads. No Flutter here, so it is easy
 /// to test (test/team_home_test.dart).
 
-/// The Division | Juvenile switch on Home (and Fixtures, TDc). It only
-/// picks which MATCHES show. [ageGroup] null = all age groups.
+/// The Division | Juvenile switch on Fixtures (TDc; Home has pills since
+/// HT4). It only picks which MATCHES show. [ageGroup] null = all age groups.
 class MatchView {
   const MatchView({this.competition, this.ageGroup});
 
@@ -48,36 +51,179 @@ class MatchView {
   }
 }
 
-/// Next match and Coming up.
-class UpcomingMatches {
-  const UpcomingMatches({required this.next, required this.comingUp});
+/// A side of the club: the Division, or one juvenile age group (HT4).
+typedef TeamSide = BanCompetition;
 
-  /// The very next scheduled match not played yet (one still on, less
-  /// than 2 hours after kick-off, counts).
-  final Fixture? next;
+/// The sides of a club, the Division first.
+List<TeamSide> sidesOf(Set<Competition> categories, List<AgeGroup> groups) => [
+  if (categories.contains(Competition.division)) const TeamSide.division(),
+  if (categories.contains(Competition.juvenile))
+    for (final g in groups) TeamSide.juvenile(g),
+];
 
-  /// The 2 after it: scheduled ones by kick-off, then postponed ones
-  /// (with a new date by date, without one last).
-  final List<Fixture> comingUp;
+TeamSide sideOf(Fixture f) => f.ageGroup == null
+    ? const TeamSide.division()
+    : TeamSide.juvenile(f.ageGroup!);
 
-  static UpcomingMatches of(List<Fixture> shown, DateTime now) {
-    final coming = [
-      for (final f in shown)
-        if (f.isScheduled && f.kickoffAt != null && !f.isPlayed(now)) f,
-    ]..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!));
-    final postponed = shown.where((f) => f.isPostponed).toList()
-      ..sort((a, b) {
-        final ka = a.kickoffAt;
-        final kb = b.kickoffAt;
-        if (ka == null) return kb == null ? 0 : 1;
-        if (kb == null) return -1;
-        return ka.compareTo(kb);
-      });
-    return UpcomingMatches(
-      next: coming.firstOrNull,
-      comingUp: [...coming.skip(1), ...postponed].take(2).toList(),
+DateTime _day(DateTime d) {
+  final l = d.toLocal();
+  return DateTime(l.year, l.month, l.day);
+}
+
+/// Whole calendar days from [now] to [d] (0 = today).
+int daysTo(DateTime d, DateTime now) =>
+    (_day(d).difference(_day(now)).inHours / 24).round();
+
+List<Fixture> _byKickoff(Iterable<Fixture> all) =>
+    all.toList()..sort((a, b) => a.kickoffAt!.compareTo(b.kickoffAt!));
+
+/// Every match still to play, soonest first.
+List<Fixture> matchesToCome(List<Fixture> all, DateTime now) => _byKickoff([
+  for (final f in all)
+    if (f.isScheduled && f.kickoffAt != null && !f.isPlayed(now)) f,
+]);
+
+/// One page for each side with a match to come: its next one, the soonest
+/// first, whatever day of the week it is.
+List<Fixture> nextOfEachSide(List<Fixture> all, DateTime now) {
+  final seen = <TeamSide>{};
+  return [
+    for (final f in matchesToCome(all, now))
+      if (seen.add(sideOf(f))) f,
+  ];
+}
+
+/// Match day: today's matches by kick-off, the played ones last. They stay
+/// until midnight, so the score is seen here too.
+List<Fixture> matchesToday(List<Fixture> all, DateTime now) {
+  final today = _byKickoff([
+    for (final f in all)
+      if (f.isScheduled &&
+          f.kickoffAt != null &&
+          daysTo(f.kickoffAt!, now) == 0)
+        f,
+  ]);
+  return [
+    for (final f in today)
+      if (!f.isPlayed(now)) f,
+    for (final f in today)
+      if (f.isPlayed(now)) f,
+  ];
+}
+
+/// What the header counts down to on match day: the first team sheet that
+/// locks, then the first kick-off; null once every match has started.
+({Fixture match, bool toLock})? countdownOf(List<Fixture> today, DateTime now) {
+  for (final f in today) {
+    if (now.isBefore(f.sheetDueAt!)) return (match: f, toLock: true);
+  }
+  for (final f in today) {
+    if (now.isBefore(f.kickoffAt!)) return (match: f, toLock: false);
+  }
+  return null;
+}
+
+/// The last [count] results, newest first: matches whose score counts (from
+/// the moment the referee sends the report). [side] null = all of them.
+List<Fixture> lastResults(List<Fixture> all, {TeamSide? side, int count = 5}) =>
+    _byKickoff([
+      for (final f in all)
+        if (f.isScheduled &&
+            f.kickoffAt != null &&
+            f.result?.counted != null &&
+            (side == null || side.covers(f)))
+          f,
+    ]).reversed.take(count).toList();
+
+/// When a sheet is due: "2:00 pm" today, "tomorrow, 2:30 pm", "Sat, 2:00
+/// pm" this week, "Wed 6 Jan, 2:30 pm" later.
+String dueWords(DateTime due, DateTime now) {
+  final time = formatTime(due);
+  return switch (daysTo(due, now)) {
+    <= 0 => time,
+    1 => 'tomorrow, $time',
+    < 7 => '${formatShortDate(due).substring(0, 3)}, $time',
+    _ => '${formatShortDate(due)}, $time',
+  };
+}
+
+/// "Can play on Saturday", "Can play today", "Can play on Sat 9 Jan".
+String canPlayLabel(DateTime? kickoff, DateTime now) {
+  if (kickoff == null) return 'Can play';
+  return switch (daysTo(kickoff, now)) {
+    <= 0 => 'Can play today',
+    1 => 'Can play tomorrow',
+    < 7 => 'Can play on ${formatLongDate(kickoff).split(',').first}',
+    _ => 'Can play on ${formatShortDate(kickoff)}',
+  };
+}
+
+/// An approved player who can't be picked now: suspended by the FA, or
+/// marked injured or unavailable by the club in Profiles.
+class PlayerOut {
+  const PlayerOut(this.player, {this.ban, this.availability});
+
+  final Player player;
+  final BanStatus? ban;
+  final Availability? availability;
+
+  bool get isSuspended => ban != null;
+
+  /// "suspended", "injured", "unavailable"
+  String get word =>
+      isSuspended ? 'suspended' : availability!.label.toLowerCase();
+
+  /// "Suspended: red card, 1 match left", "Marked injured in Profiles"
+  String get reason => isSuspended
+      ? 'Suspended: ${ban!.suspension.reasonLabel.toLowerCase()}, '
+            '${ban!.leftText}'
+      : 'Marked $word in Profiles';
+
+  static PlayerOut? of(
+    Player p,
+    Map<String, BanStatus> bans,
+    Map<String, PlayerProfile> profiles,
+  ) {
+    if (!p.isApproved) return null;
+    final ban = bans[p.id];
+    if (ban != null) return PlayerOut(p, ban: ban);
+    final a = profiles[p.id]?.availability ?? Availability.available;
+    return a == Availability.available ? null : PlayerOut(p, availability: a);
+  }
+}
+
+/// One side's approved players: who can play, and who can't (the suspended
+/// first).
+class SideSquad {
+  const SideSquad({required this.approved, required this.out});
+
+  factory SideSquad.of(
+    TeamSide side,
+    List<Player> players,
+    Map<String, BanStatus> bans,
+    Map<String, PlayerProfile> profiles,
+  ) {
+    final squad = [
+      for (final p in players)
+        if (p.isApproved &&
+            p.category == side.category &&
+            (side.ageGroup == null || p.ageGroup == side.ageGroup))
+          p,
+    ];
+    final out = [for (final p in squad) ?PlayerOut.of(p, bans, profiles)];
+    return SideSquad(
+      approved: squad.length,
+      out: [
+        ...out.where((o) => o.isSuspended),
+        ...out.where((o) => !o.isSuspended),
+      ],
     );
   }
+
+  final int approved;
+  final List<PlayerOut> out;
+
+  int get canPlay => approved - out.length;
 }
 
 /// The blue chip on the Next match card: "Today", "Tomorrow", "in 4 days",
@@ -138,7 +284,7 @@ class TeamNeed {
   const TeamNeed({
     required this.kind,
     this.count = 0,
-    this.names = const [],
+    this.players = const [],
     this.competition,
     this.ageGroup,
     this.readiness,
@@ -150,8 +296,8 @@ class TeamNeed {
   /// Players sent back, children waiting for screening.
   final int count;
 
-  /// Up to 3 player names (sent back).
-  final List<String> names;
+  /// The players sent back.
+  final List<Player> players;
 
   /// Squad short: which squad.
   final Competition? competition;
@@ -213,7 +359,7 @@ List<TeamNeed> teamNeeds({
       TeamNeed(
         kind: TeamNeedKind.playersSentBack,
         count: sentBack.length,
-        names: [for (final p in sentBack.take(3)) p.fullName],
+        players: sentBack,
         urgent: true,
       ),
     if (correctionAsked) const TeamNeed(kind: TeamNeedKind.correctionAsked),
@@ -239,7 +385,7 @@ TeamNeed? _squadNeed(
         urgent: !r.canPlay,
       );
 
-/// Squad at a glance (TDb): the numbers on the four tiles.
+/// Squad (TDb, HT4): the numbers on the tiles.
 class SquadGlance {
   const SquadGlance({
     required this.division,
@@ -247,8 +393,6 @@ class SquadGlance {
     required this.divisionWaiting,
     required this.divisionSentBack,
     required this.juvenileByGroup,
-    required this.matches,
-    required this.played,
   });
 
   /// Every Division player on the list (counts against the 30).
@@ -260,19 +404,10 @@ class SquadGlance {
   /// Juvenile players (any status) per age group.
   final Map<AgeGroup, int> juvenileByGroup;
 
-  /// Matches this season (not cancelled), and how many are played.
-  final int matches;
-  final int played;
-
   int get juvenile => juvenileByGroup.values.fold(0, (a, b) => a + b);
 
-  static SquadGlance of(
-    List<Player> players,
-    List<Fixture> fixtures,
-    DateTime now,
-  ) {
+  static SquadGlance of(List<Player> players) {
     final division = players.where((p) => p.category == Competition.division);
-    final live = fixtures.where((f) => !f.isCancelled);
     return SquadGlance(
       division: division.length,
       divisionApproved: division.where((p) => p.isApproved).length,
@@ -286,39 +421,6 @@ class SquadGlance {
         for (final g in AgeGroup.values)
           g: players.where((p) => p.isJuvenile && p.ageGroup == g).length,
       },
-      matches: live.length,
-      played: live.where((f) => f.isPlayed(now)).length,
     );
   }
-}
-
-/// The squad on the Match-ready tile: the Division for a club in it,
-/// otherwise the juvenile age group with the fewest approved players
-/// (the one the club must work on first).
-({SquadReadiness readiness, AgeGroup? group}) matchReadyTile({
-  required Set<Competition> categories,
-  required List<Player> players,
-  required List<AgeGroup> juvenileGroups,
-  required int matchdaySquad,
-  required int minPlayers,
-}) {
-  SquadReadiness of(Iterable<Player> squad) => SquadReadiness(
-    approved: squad.where((p) => p.isApproved).length,
-    full: matchdaySquad,
-    minimum: minPlayers,
-  );
-  if (categories.contains(Competition.division) || juvenileGroups.isEmpty) {
-    return (
-      readiness: of(players.where((p) => p.category == Competition.division)),
-      group: null,
-    );
-  }
-  final byGroup = [
-    for (final g in juvenileGroups)
-      (
-        readiness: of(players.where((p) => p.isJuvenile && p.ageGroup == g)),
-        group: g,
-      ),
-  ]..sort((a, b) => a.readiness.approved.compareTo(b.readiness.approved));
-  return (readiness: byGroup.first.readiness, group: byGroup.first.group);
 }

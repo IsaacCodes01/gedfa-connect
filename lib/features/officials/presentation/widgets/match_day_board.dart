@@ -6,20 +6,31 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row
 import 'package:gedfa_connect/features/officials/domain/referee_home.dart';
 
 /// Match day, in the header (HT2): both crests and the time left to
-/// kick-off on a stadium board. A number flips when it changes.
+/// kick-off, or until the team sheet locks (the team's Home, HT4), on a
+/// stadium board. A number flips when it changes.
 class MatchDayBoard extends StatelessWidget {
-  const MatchDayBoard({super.key, required this.fixture, required this.now});
+  const MatchDayBoard({
+    super.key,
+    required this.fixture,
+    required this.now,
+    this.toLock = false,
+  });
 
   final Fixture fixture;
   final DateTime now;
 
+  /// Counts down to the sheet's lock instead of the kick-off.
+  final bool toLock;
+
   @override
   Widget build(BuildContext context) {
     final f = fixture;
-    final left = timeLeft(f.kickoffAt!, now);
+    final left = timeLeft(toLock ? f.sheetDueAt! : f.kickoffAt!, now);
     final h = left.hours.toString().padLeft(2, '0');
     final m = left.minutes.toString().padLeft(2, '0');
-    final line = 'to kick-off · ${formatTime(f.kickoffAt!)} · ${f.venue}';
+    final line = toLock
+        ? 'until your team sheet locks · ${formatTime(f.sheetDueAt!)}'
+        : 'to kick-off · ${formatTime(f.kickoffAt!)} · ${f.venue}';
 
     Widget side(FixtureSide s) => Expanded(
       child: Column(
@@ -67,23 +78,28 @@ class MatchDayBoard extends StatelessWidget {
               child: Column(
                 children: [
                   Row(
+                    // The crests stay level when one name takes two lines
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       side(f.home),
                       const SizedBox(width: 6),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FlapDigit(h[0]),
-                          const SizedBox(width: 4),
-                          FlapDigit(h[1]),
-                          const SizedBox(width: 4),
-                          unit('h'),
-                          FlapDigit(m[0]),
-                          const SizedBox(width: 4),
-                          FlapDigit(m[1]),
-                          const SizedBox(width: 4),
-                          unit('min'),
-                        ],
+                      Padding(
+                        padding: const EdgeInsets.only(top: 9),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FlapDigit(h[0]),
+                            const SizedBox(width: 4),
+                            FlapDigit(h[1]),
+                            const SizedBox(width: 4),
+                            unit('h'),
+                            FlapDigit(m[0]),
+                            const SizedBox(width: 4),
+                            FlapDigit(m[1]),
+                            const SizedBox(width: 4),
+                            unit('min'),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 6),
                       side(f.away),

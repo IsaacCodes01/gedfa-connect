@@ -194,9 +194,19 @@ class Routes {
       '$teamFixtures/match/$id/official-sheet';
 
   /// Team: the team sheet for one match (3.1a2), full screen.
-  /// A team sheet; [check] opens it on the Check step ("View sheet").
-  static String teamSheet(String fixtureId, {bool check = false}) =>
-      '$teamFixtures/sheet/$fixtureId${check ? '?view=check' : ''}';
+  /// A team sheet; [check] opens it on the Check step ("View sheet"),
+  /// [fromLast] with the last sheet's players already in (HT4).
+  static String teamSheet(
+    String fixtureId, {
+    bool check = false,
+    bool fromLast = false,
+  }) =>
+      '$teamFixtures/sheet/$fixtureId'
+      '${check
+          ? '?view=check'
+          : fromLast
+          ? '?view=last'
+          : ''}';
 
   /// Team: the Home tab (TDa), where team admins land after signing in.
   static const teamHome = '/team/home';
@@ -204,8 +214,18 @@ class Routes {
   /// Team: the Squad tab.
   static const team = '/team';
 
+  /// Squad opened from a Home tile (HT4) on one [side] ("Division", "U15")
+  /// and, with [show] (a `SquadFilter` name), only those players. [n] is
+  /// new for every tap, so the same tile works twice.
+  static String teamSquad(String side, {String? show, required int n}) =>
+      '$team?side=$side${show == null ? '' : '&show=$show'}&n=$n';
+
   /// Team: the Fixtures tab (3.0a) and the kits of one match.
   static const teamFixtures = '/team/fixtures';
+
+  /// Fixtures with Results chosen (Home › Recent results, HT4).
+  static String teamResults({required int n}) =>
+      '$teamFixtures?list=results&n=$n';
   static String teamFixtureKits(String id) => '$teamFixtures/kits/$id';
   static const teamNotifications = '/team/notifications';
   static String teamNote(String id) => '$teamNotifications/note/$id';

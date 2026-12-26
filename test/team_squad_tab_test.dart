@@ -128,6 +128,7 @@ Future<void> pumpSquad(
   Brightness brightness = Brightness.light,
   List<Player>? players,
   bool registrationOpen = true,
+  TeamHomeScreen screen = const TeamHomeScreen(),
 }) async {
   tester.view.physicalSize = Size(width, 2600);
   tester.view.devicePixelRatio = 1;
@@ -155,6 +156,15 @@ Future<void> pumpSquad(
           (ref) => Stream.value(players ?? squad),
         ),
         myBansProvider.overrideWithValue({'kofi': _ban}),
+        teamProfilesProvider.overrideWith(
+          (ref) => Stream.value(const {
+            'ato': PlayerProfile(
+              playerId: 'ato',
+              teamId: 'ruf',
+              availability: Availability.injured,
+            ),
+          }),
+        ),
         armbandsProvider.overrideWith(
           (ref, category) => Stream.value(
             const Armbands(captainId: 'isaac', viceCaptainId: 'kofi'),
@@ -185,7 +195,7 @@ Future<void> pumpSquad(
         theme: brightness == Brightness.dark
             ? AppTheme.dark()
             : AppTheme.light(),
-        home: const TeamHomeScreen(),
+        home: screen,
       ),
     ),
   );
@@ -262,6 +272,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Yaw Asare'), findsOneWidget);
     expect(find.text('Yaw Boateng'), findsNothing);
+  });
+
+  testWidgets("HT4: opened by Home's tiles on exactly those players", (
+    tester,
+  ) async {
+    await pumpSquad(
+      tester,
+      screen: const TeamHomeScreen(
+        side: 'Division',
+        show: SquadFilter.out,
+        opened: '1',
+      ),
+    );
+    _noError(tester);
+    // Suspended by the FA, and injured in Profiles
+    expect(find.text('Kofi Amoah'), findsOneWidget);
+    expect(find.text('Ato Wilson'), findsOneWidget);
+    expect(find.text('Kwesi Arthur'), findsNothing);
+
+    // The next tap on Home: who can play
+    await pumpSquad(
+      tester,
+      screen: const TeamHomeScreen(
+        side: 'Division',
+        show: SquadFilter.ready,
+        opened: '2',
+      ),
+    );
+    expect(find.text('Kwesi Arthur'), findsOneWidget);
+    expect(find.text('Ato Wilson'), findsNothing);
+    expect(find.text('Kojo Mensah'), findsNothing); // waits for the FA
+    await tester.tap(find.text('Show everyone'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ato Wilson'), findsOneWidget);
+
+    // An age group
+    await pumpSquad(
+      tester,
+      screen: const TeamHomeScreen(side: 'U15', opened: '3'),
+    );
+    expect(find.text('Royal Unique FC B · Juvenile U15'), findsOneWidget);
   });
 
   testWidgets('the 🔍 in the app bar finds a name, an ID or a #number', (
