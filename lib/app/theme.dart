@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gedfa_connect/core/widgets/gold_edge_pill.dart';
 
 class AppColors {
   AppColors._();
@@ -527,6 +528,8 @@ class AppTheme {
         elevation: 0,
         height: 72,
         indicatorColor: navPill,
+        // The gold lower edge of the selected tab (HT1)
+        indicatorShape: const GoldEdgePill(gold: AppColors.ghanaGold),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
@@ -548,6 +551,7 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surface,
         indicatorColor: navPill,
+        indicatorShape: const GoldEdgePill(gold: AppColors.ghanaGold),
         selectedIconTheme: IconThemeData(color: navActive),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         selectedLabelTextStyle: GoogleFonts.poppins(

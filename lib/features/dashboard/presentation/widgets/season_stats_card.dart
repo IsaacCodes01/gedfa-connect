@@ -3,6 +3,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/widgets/dashed_border.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 
 /// The Season stats card (2.12b, mockup D for later): top scorer, assists,
 /// clean sheets, best attack and best defence. Until match reports exist
@@ -12,9 +13,10 @@ class SeasonStatsCard extends StatelessWidget {
 
   final bool wide;
 
-  static const _rows = [
+  /// Icon and words. No icon = the assist, drawn with our own boot (HT1).
+  static const _rows = <(IconData?, String)>[
     (Icons.sports_soccer_outlined, 'Top scorer'),
-    (Icons.assistant_navigation, 'Most assists'),
+    (null, 'Most assists'),
     (Icons.front_hand_outlined, 'Clean sheets'),
     (Icons.local_fire_department_outlined, 'Best attack'),
     (Icons.security_outlined, 'Best defence'),
@@ -24,11 +26,18 @@ class SeasonStatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    Widget row((IconData, String) r) {
+    Widget row((IconData?, String) r) {
       final (icon, label) = r;
       final content = Row(
         children: [
-          Icon(icon, size: 19, color: AppColors.ghanaGold),
+          if (icon == null)
+            const MatchIcon(
+              MatchGlyph.assist,
+              size: 20,
+              color: AppColors.ghanaGold,
+            )
+          else
+            Icon(icon, size: 19, color: AppColors.ghanaGold),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

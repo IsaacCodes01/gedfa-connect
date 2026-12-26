@@ -196,10 +196,10 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] R-c Buttons side by side on the smallest phone (320 px wide, or Chrome DevTools › iPhone SE): Match details / Kits on Home, Approve / Reject on the FA's reviews, the screening decision, Suspend / Lift, the correction banner → ✅ every label on **one line**, never words stacked; a long one a little smaller
 - [ ] R-c Web: moving between pages fades (no side slide); on the phone app it still slides
 - [ ] R-d Team tabs: Home (house), Squad (three people), Fixtures (calendar), Profiles (ID card), More (four squares). FA: Home, Teams (shield), Players (running man), Fixtures, More. Referee: Home, Matches (whistle), More
-- [ ] R-d The selected tab's icon is **filled** in a light-blue pill, the others are outlines; a small **gold bar** sits under the selected tab and **slides** when you tap another tab (light and dark mode)
+- [ ] R-d The selected tab's icon is **filled** in a light-blue pill, the others are outlines; the pill's lower edge is **gold** (HT1; light and dark mode)
 - [ ] R-e1 Nothing should look different: quick look in light **and** dark mode at a team's Home (fee bar, Needs you), the FA's player review (Approved / Waiting / Rejected pills), a suspension banner, People, Notification details, the intro and start-up
 - [ ] R-e2 Slight shade changes, look in **dark mode**: the Welcome screen's status box (approved / waiting / rejected), a violet notification icon (a touch bluer), the Gala dot on the calendar, the squad chart's middle-position green (a little darker); light mode: the suspension banner (background a touch pinker). The intro picture and the crests on Match details still have a soft shadow
-- [ ] R-d The gold numbers on Teams / Players (things waiting) still show; on a laptop the left rail has the new icons (no gold bar there)
+- [ ] R-d The gold numbers on Teams / Players (things waiting) still show; on a laptop the left rail has the new icons and the same gold-edged pill (HT1)
 - [ ] R-b A new phone / browser (Chrome: a guest or incognito window) → after the start-up screen, intro I1 "Your club" with Skip; → or swipe to I2 "Match day", then I3 "Stay in the game" with **Get started** (no Skip) → ✅ Log in
 - [ ] R-b Close and open the app again → ✅ straight to Log in, no intro
 - [ ] R-b On a fresh phone, Skip on I1 → ✅ Log in; the intro never comes back
@@ -275,7 +275,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 ## 22. Modern tabs (MT)
 
 **MT-a icons**
-- [ ] FA bar: the **crest** on Teams, the **passing player** on Players, the **calendar** on Fixtures; team bar: the calendar on Fixtures, the **resume sheet** on Profiles; each turns blue with the gold bar when chosen
+- [ ] FA bar: the **crest** on Teams, the **passing player** on Players, the **calendar** on Fixtures; team bar: the calendar on Fixtures, the **resume sheet** on Profiles; each turns blue on the gold-edged pill when chosen
 - [ ] ✅ The crest replaces the shield everywhere a team is meant: FA Home tile and Needs you, team Home switch, More › Team profile tile, Team profile's Club name row, Squad's Division segment, Division chips, Division announcements, team-request notes, the intro's first page, Register your team; light and dark
 
 **MT-b FA Teams (MT2)**
@@ -549,6 +549,15 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Set the three times; incidents (one typed) and a note; Save report goes back to the match; open it again: all there
 - [ ] ← and the phone's Back go one page back, not out of the report
 - [ ] Extra time and penalties: wait for cup matches (3.0c2)
+
+## 23. Home redesign (HT)
+
+**HT1 Everyone** (each role, phone and laptop)
+- [ ] The selected tab: a blue pill whose lower edge is gold, one shape; no separate gold line at the bottom
+- [ ] Scroll down on Home, tap **Home** again: ✅ it glides back to the top. The same on every other tab
+- [ ] More › Settings, then tap **More**: ✅ the first tap closes Settings; scroll down, tap again: ✅ back to the top
+- [ ] Scroll down on one tab, go to another and come back: ✅ the first is where you left it
+- [ ] FA Home › Season stats: **Most assists** has the gold boot (as in a match's timeline)
 
 ## Known and accepted
 

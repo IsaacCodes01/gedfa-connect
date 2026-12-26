@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
+import 'package:gedfa_connect/core/widgets/back_to_top.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:go_router/go_router.dart';
@@ -125,6 +126,18 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _goToTab(int index) {
+    // The tab you're already on, on its first screen: back to the top (HT1).
+    // With a page open on top of it, the tap closes that page (below), and
+    // the next tap scrolls.
+    if (index == navigationShell.currentIndex &&
+        !_openedFromHome.contains(index)) {
+      final tab = navigationShell.route.branches[index].navigatorKey;
+      final page = tab.currentContext;
+      if (page != null && !tab.currentState!.canPop()) {
+        scrollToTop(page);
+        return;
+      }
+    }
     // Tapping the tab you're already on takes you back to its first
     // screen, and so does a tab that was opened from Home.
     final fromHome = _openedFromHome.remove(index);
@@ -158,30 +171,19 @@ class _AppShellState extends ConsumerState<AppShell> {
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: scheme.outline)),
           ),
-          child: Stack(
-            children: [
-              NavigationBar(
-                selectedIndex: navigationShell.currentIndex,
-                onDestinationSelected: _goToTab,
-                destinations: [
-                  for (var i = 0; i < destinations.length; i++)
-                    NavigationDestination(
-                      icon: iconFor(i, selected: false),
-                      selectedIcon: iconFor(i, selected: true),
-                      label: destinations[i].label,
-                      tooltip: counts[i] > 0
-                          ? '${destinations[i].label}, ${counts[i]} waiting'
-                          : null,
-                    ),
-                ],
-              ),
-              // The gold mark under the selected tab (R6)
-              Positioned.fill(
-                child: SelectedTabMark(
-                  index: navigationShell.currentIndex,
-                  count: destinations.length,
+          child: NavigationBar(
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: _goToTab,
+            destinations: [
+              for (var i = 0; i < destinations.length; i++)
+                NavigationDestination(
+                  icon: iconFor(i, selected: false),
+                  selectedIcon: iconFor(i, selected: true),
+                  label: destinations[i].label,
+                  tooltip: counts[i] > 0
+                      ? '${destinations[i].label}, ${counts[i]} waiting'
+                      : null,
                 ),
-              ),
             ],
           ),
         ),
@@ -231,56 +233,6 @@ class TabIcon extends StatelessWidget {
       opticalSize: 24,
     );
   }
-}
-
-/// The small gold mark under the selected tab of the bottom bar (R6): 18 x 4,
-/// round ends, Ghana gold. It slides to a newly picked tab (none with less
-/// motion). The bar gives every tab the same width, so the mark sits in the
-/// middle of slot [index] of [count].
-class SelectedTabMark extends StatelessWidget {
-  const SelectedTabMark({super.key, required this.index, required this.count});
-
-  final int index;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final calm = MediaQuery.disableAnimationsOf(context);
-    return IgnorePointer(
-      child: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final slot = box.maxWidth / count;
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  // The middle of slot [index], less half the mark
-                  left: slot * (index + 0.5) - _width / 2,
-                  bottom: 3,
-                  duration: calm
-                      ? Duration.zero
-                      : const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  child: Container(
-                    key: const ValueKey('selectedTabMark'),
-                    width: _width,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.ghanaGold,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  static const _width = 18.0;
 }
 
 /// A tab icon with an optional gold number bubble, like the mockup.

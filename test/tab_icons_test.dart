@@ -1,9 +1,8 @@
-// R-d: the tab icons (Material Symbols Rounded, filled when selected) and the
-// gold mark under the selected tab (mockup refresh-light.html, R6).
+// R-d: the tab icons (Material Symbols Rounded, filled when selected; mockup
+// refresh-light.html, R6). The selected tab's pill: selected_tab_test.dart.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/app_shell.dart';
-import 'package:gedfa_connect/app/theme.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
@@ -52,42 +51,5 @@ void main() {
     expect(iconIn('on').weight, 500);
     expect(iconIn('off').fill, 0);
     expect(iconIn('off').weight, 400);
-  });
-
-  Future<Rect> markAt(WidgetTester tester, int index) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 400,
-              height: 72,
-              child: SelectedTabMark(index: index, count: 5),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    return tester.getRect(find.byKey(const ValueKey('selectedTabMark')));
-  }
-
-  testWidgets('the gold mark sits under the middle of the selected tab', (
-    tester,
-  ) async {
-    final first = await markAt(tester, 0);
-    expect(first.size, const Size(18, 4));
-    // 400 px / 5 tabs = 80 px each: the middle of tab 0 is 40 px from the left
-    final left = tester.getTopLeft(find.byType(SelectedTabMark)).dx;
-    expect(first.center.dx - left, closeTo(40, 0.5));
-
-    final third = await markAt(tester, 2);
-    expect(third.center.dx - left, closeTo(200, 0.5));
-
-    final box = tester.widget<Container>(
-      find.byKey(const ValueKey('selectedTabMark')),
-    );
-    expect((box.decoration! as BoxDecoration).color, AppColors.ghanaGold);
   });
 }
