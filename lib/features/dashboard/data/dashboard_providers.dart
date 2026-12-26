@@ -38,6 +38,10 @@ final faWaitingProvider = Provider<AsyncValue<FaWaiting>>((ref) {
   }
   if (all.any((a) => !a.hasValue)) return const AsyncLoading();
 
+  final toApprove = [
+    for (final p in players.value!)
+      if (!p.isJuvenile && p.status == ApprovalStatus.pending) p,
+  ];
   return AsyncData(
     FaWaiting(
       newTeams: requests.value!
@@ -48,11 +52,18 @@ final faWaitingProvider = Provider<AsyncValue<FaWaiting>>((ref) {
         for (final c in changes.value!)
           if (c.isPending) c.teamId,
       }.length,
-      players: players.value!
-          .where((p) => !p.isJuvenile && p.status == ApprovalStatus.pending)
-          .length,
+      players: toApprove.length,
+      oldestPlayer: toApprove
+          .map((p) => p.updatedAt ?? p.createdAt)
+          .nonNulls
+          .fold<DateTime?>(
+            null,
+            (first, d) => first == null || d.isBefore(first) ? d : first,
+          ),
       screening: players.value!.where((p) => p.isWaitingForScreening).length,
       payments: payments.value!.length,
+      paymentTeams: {for (final p in payments.value!) p.requestUid}.length,
+      paymentAmount: payments.value!.fold(0, (sum, p) => sum + (p.amount ?? 0)),
       correctionsBack: corrections.value!
           .where((c) => c.status == CorrectionStatus.sentBack)
           .length,

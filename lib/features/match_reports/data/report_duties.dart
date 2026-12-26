@@ -64,7 +64,7 @@ final lateReportsProvider = Provider<List<ReportDuty>>((ref) {
 });
 
 /// The FA: the matches whose report waits for a review.
-final reportsToReviewProvider = StreamProvider<List<String>>((ref) {
+final reportsToReviewProvider = StreamProvider<List<WaitingReport>>((ref) {
   if (_role(ref) != UserRole.faAdmin) return Stream.value(const []);
   return ref.watch(matchReportRepositoryProvider).watchToReview(Season.current);
 });

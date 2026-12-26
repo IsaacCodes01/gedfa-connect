@@ -43,6 +43,8 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/fa_reports_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/fa_timeline_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
@@ -189,6 +191,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                 // ?view=changes opens the Changes side (2.10b)
                 builder: (_, state) => FaRequestsScreen(
                   changes: state.uri.queryParameters['view'] == 'changes',
+                  league: state.uri.queryParameters['view'] == 'league',
+                  tap: state.uri.queryParameters['n'],
                   fromHome: Routes.isFromHome(state.uri),
                 ),
                 routes: [
@@ -270,6 +274,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                 // ?view=juvenile opens the Juvenile side (2.14b)
                 builder: (_, state) => FaPlayerTeamsScreen(
                   juvenile: state.uri.queryParameters['view'] == 'juvenile',
+                  notReady: state.uri.queryParameters['show'] == 'notReady',
+                  tap: state.uri.queryParameters['n'],
                   fromHome: Routes.isFromHome(state.uri),
                 ),
                 routes: [
@@ -444,6 +450,19 @@ final routerProvider = Provider<GoRouter>((ref) {
                       fixtureId: state.pathParameters['id']!,
                     ),
                   ),
+                  // Watch a match, then the referee's report (HT6)
+                  GoRoute(
+                    path: 'match/:id/timeline',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => FaTimelineScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'reports',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) => const FaReportsScreen(),
+                  ),
                   // An FA official who is the commissioner (3.6b, 4a2)
                   GoRoute(
                     path: 'match/:id/live-log',
@@ -535,6 +554,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'fees',
                     builder: (_, state) => FaFeesScreen(
+                      owing: state.uri.queryParameters['show'] == 'owing',
+                      tap: state.uri.queryParameters['n'],
                       fromHome: Routes.isFromHome(state.uri),
                     ),
                     routes: [

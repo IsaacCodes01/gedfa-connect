@@ -12,7 +12,16 @@ class HomePills extends StatefulWidget {
     required this.onChanged,
     this.dots = const {},
     this.dotMeaning = 'team sheet still to do',
+    this.counts = const {},
+    this.inner = false,
   });
+
+  /// A red number on a pill (HT6): how many matches have a problem.
+  final Map<int, int> counts;
+
+  /// Pills inside a page (two competitions on one date, U13 | U17): a
+  /// violet edge instead of the solid blue.
+  final bool inner;
 
   final List<String> labels;
   final int selected;
@@ -52,6 +61,15 @@ class _HomePillsState extends State<HomePills> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final violet = AccentTone.violet;
+    final (chosen, onChosen, edge) = widget.inner
+        ? (
+            violet.background(dark),
+            violet.foreground(dark),
+            violet.foreground(dark),
+          )
+        : (scheme.primary, scheme.onPrimary, scheme.primary);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
@@ -64,16 +82,19 @@ class _HomePillsState extends State<HomePills> {
               child: Semantics(
                 button: true,
                 selected: i == widget.selected,
-                label: widget.dots.contains(i)
-                    ? '$label, ${widget.dotMeaning}'
-                    : label,
+                label: [
+                  label,
+                  if (widget.dots.contains(i)) widget.dotMeaning,
+                  if (widget.counts[i] case final n? when n > 0)
+                    n == 1 ? '1 match needs you' : '$n matches need you',
+                ].join(', '),
                 excludeSemantics: true,
                 child: Material(
-                  color: i == widget.selected ? scheme.primary : scheme.surface,
+                  color: i == widget.selected ? chosen : scheme.surface,
                   shape: StadiumBorder(
                     side: BorderSide(
                       color: i == widget.selected
-                          ? scheme.primary
+                          ? edge
                           : dashboardBorder(context),
                     ),
                   ),
@@ -92,10 +113,36 @@ class _HomePillsState extends State<HomePills> {
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: i == widget.selected
-                                  ? scheme.onPrimary
+                                  ? onChosen
                                   : scheme.onSurfaceVariant,
                             ),
                           ),
+                          if (widget.counts[i] case final n? when n > 0) ...[
+                            const SizedBox(width: 7),
+                            Container(
+                              key: ValueKey('pillCount-$i'),
+                              constraints: const BoxConstraints(minWidth: 18),
+                              height: 18,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: AppColors.ghanaRed,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '$n',
+                                textScaler: TextScaler.noScaling,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                           if (widget.dots.contains(i)) ...[
                             const SizedBox(width: 6),
                             Container(
@@ -125,8 +172,44 @@ class _HomePillsState extends State<HomePills> {
   }
 }
 
-/// One page of a [SidePager].
-typedef SidePage = ({String label, bool dot, Widget child});
+/// Pills with one page under them, inside a page of a [SidePager] (HT6).
+/// One page: no pills.
+class InnerPages extends StatefulWidget {
+  const InnerPages({super.key, required this.pages});
+
+  final List<SidePage> pages;
+
+  @override
+  State<InnerPages> createState() => _InnerPagesState();
+}
+
+class _InnerPagesState extends State<InnerPages> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = widget.pages;
+    if (pages.length == 1) return pages.single.child;
+    final page = _page.clamp(0, pages.length - 1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HomePills(
+          inner: true,
+          labels: [for (final p in pages) p.label],
+          counts: {for (final (i, p) in pages.indexed) i: p.bad},
+          selected: page,
+          onChanged: (i) => setState(() => _page = i),
+        ),
+        const SizedBox(height: 10),
+        pages[page].child,
+      ],
+    );
+  }
+}
+
+/// One page of a [SidePager]. [bad]: the red number on its pill (HT6).
+typedef SidePage = ({String label, bool dot, int bad, Widget child});
 
 /// A swipe page for each side of the club (HT4), with pills above and dots
 /// under: a tap on a pill slides there. One page: no pills, no dots, no
@@ -206,6 +289,7 @@ class _SidePagerState extends State<SidePager> {
             for (final (i, p) in pages.indexed)
               if (p.dot) i,
           },
+          counts: {for (final (i, p) in pages.indexed) i: p.bad},
           selected: _page,
           onChanged: _goTo,
         ),

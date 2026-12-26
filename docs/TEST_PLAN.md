@@ -604,7 +604,29 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Check the report before sending: the paper says "Header · Assist …", "Free kick", and has "Penalties missed" only when there was one.
 - [ ] Open a report sent before HT5: its goals still count, with no kind written beside open play.
 
+**HT6 FA Home, Remind, watching live** (deploy `firestore:rules` first: until then Remind and Watch are refused)
+Another day:
+- [ ] As the FA, open Home. Needs you is first, then Next matches, League at a glance, Players, Season stats. The line under your name has the date and the season.
+- [ ] Next matches: one pill for each date, the soonest first. Swipe or tap. A red number = matches with a problem. Take a referee off a coming match: the number goes up and the match shows "No referee yet".
+- [ ] Tap **Appoint officials**: that matchday's officials open. The back arrow comes back to Home.
+- [ ] Needs you: tap "… more can wait": screening, team changes and corrections open under it.
+- [ ] Tiles: Teams opens the approved teams, Fees only who still owes, Squads ready only the squads that aren't ready ("Show all teams" brings the rest back), Match reports the late ones and those to review, Suspended players the list. A gold ring shows the place for a moment.
+- [ ] Players: Competition and Position change in the same place.
+- [ ] Search: tap the magnifier and type part of a player's name, a team, a manager's or a referee's name, or "RUF v OJO". Tap a result. On a laptop press **Ctrl K**; Esc closes it.
+Match day (a match today):
+- [ ] The header shows three numbers. Today is the first list, and matches with a problem are on top.
+- [ ] A club without a sheet: tap **Remind**. The button says "Reminded" and "Again from …" (10 minutes later). In the club's bell there is a note; it opens the team sheet. The club's Home says "GEDFA reminded you at …".
+- [ ] Tap **Call**: the phone dials the team manager (another official if the manager has no number).
+- [ ] An official says "Can't make it": the match shows it with Call and **Replace**.
+- [ ] After the lock, Remind is gone and only Call is left.
+- [ ] While the 4th official keeps the live log, the score shows with "Live, not final". Tap **Watch**: the timeline moves by itself and nothing can be changed.
+- [ ] The referee sends the report: Watch shows "The referee's report, official" and **Review the report**.
+- [ ] The next day, if a report is missing after 24 hours: Yesterday shows "Late" with Call and Remind.
+
 ## Known and accepted
+
+- Season stats on the FA's Home has no page yet: "Open" is switched off until HT7.
+- Remind goes to the bell in the app, not to the phone's notifications: that comes with push notifications.
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.
 

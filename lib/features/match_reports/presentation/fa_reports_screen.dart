@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/errors/app_error_messages.dart';
+import 'package:gedfa_connect/core/layout/responsive.dart';
+import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
+import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
+import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+
+/// The match reports that need the FA (HT6), from the tile and the "Needs
+/// you" rows on Home: late ones first, then those to review, the oldest on
+/// top.
+class FaReportsScreen extends ConsumerWidget {
+  const FaReportsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixtures = ref.watch(seasonFixturesProvider);
+    final review = ref.watch(reportsToReviewProvider);
+    final late_ = ref.watch(lateReportsProvider);
+    final now = ref.watch(minuteProvider);
+    final error = fixtures.error ?? review.error;
+    final Widget body;
+    if (error != null) {
+      body = ErrorView(
+        message: appErrorMessage(error),
+        onRetry: () => ref
+          ..invalidate(seasonFixturesProvider)
+          ..invalidate(reportsToReviewProvider),
+      );
+    } else if (!fixtures.hasValue || !review.hasValue) {
+      body = const SkeletonList(message: 'Getting the reports…');
+    } else {
+      final byId = {for (final f in fixtures.value!) f.id: f};
+      final toReview = [
+        for (final r in review.value!)
+          if (byId[r.fixtureId] case final f?) (f, r.sentAt),
+      ];
+      body = late_.isEmpty && toReview.isEmpty
+          ? const EmptyView(
+              icon: Icons.fact_check_rounded,
+              title: 'All caught up',
+              message:
+                  'No report is late and none waits for a review. Each '
+                  "match's report is on its own page in Fixtures.",
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+              children: [
+                ResponsiveCenter(
+                  maxWidth: 720,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (late_.isNotEmpty) ...[
+                        DashboardSectionTitle(
+                          title: 'Late',
+                          trailing: '${late_.length}',
+                          top: 2,
+                        ),
+                        _Rows([
+                          for (final d in late_)
+                            _ReportRow(
+                              fixture: d.fixture,
+                              line: '${d.referee.name}, ${d.left(now)}',
+                              bad: true,
+                              end: CallPersonButton(
+                                person: d.referee,
+                                small: true,
+                              ),
+                              route: Routes.adminMatch(d.fixture.id),
+                            ),
+                        ]),
+                      ],
+                      if (toReview.isNotEmpty) ...[
+                        DashboardSectionTitle(
+                          title: 'To review',
+                          trailing: '${toReview.length}',
+                          top: late_.isEmpty ? 2 : 20,
+                        ),
+                        _Rows([
+                          for (final (f, sentAt) in toReview)
+                            _ReportRow(
+                              fixture: f,
+                              line: [
+                                competitionName(f),
+                                if (f.result case final r?) scoreText(r.score),
+                                sentWhen(sentAt, now),
+                              ].join(' · '),
+                              route: Routes.adminReportReview(f.id),
+                            ),
+                        ]),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            );
+    }
+    return Scaffold(
+      appBar: GedfaAppBar(
+        title: 'Match reports',
+        subtitle: 'Late, and to review',
+        leading: const AppBackButton(fallback: Routes.adminHome),
+      ),
+      body: body,
+    );
+  }
+}
+
+class _Rows extends StatelessWidget {
+  const _Rows(this.rows);
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => DashboardCard(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+    child: Column(
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              indent: 12,
+              endIndent: 12,
+              color: dashboardBorder(context),
+            ),
+          row,
+        ],
+      ],
+    ),
+  );
+}
+
+class _ReportRow extends StatelessWidget {
+  const _ReportRow({
+    required this.fixture,
+    required this.line,
+    required this.route,
+    this.bad = false,
+    this.end,
+  });
+
+  final Fixture fixture;
+  final String line;
+  final String route;
+  final bool bad;
+  final Widget? end;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = fixture;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => context.open(route),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
+        child: Row(
+          children: [
+            CrestPair(fixture: f),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${f.home.shortName} v ${f.away.shortName}',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    line,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: bad
+                          ? AccentTone.red.foreground(dark)
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            end ??
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}

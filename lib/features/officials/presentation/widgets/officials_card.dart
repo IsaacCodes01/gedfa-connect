@@ -100,15 +100,22 @@ class OfficialsSection extends ConsumerWidget {
                       style: TextButton.styleFrom(
                         minimumSize: const Size(0, 36),
                       ),
-                      onPressed: () => _appoint(context, ref, f, o, place),
+                      onPressed: () =>
+                          appointOfficial(context, ref, f, o, place),
                       child: const Text('Appoint'),
                     )
                   : PopupMenuButton<bool>(
                       tooltip: 'Change or take off',
                       icon: const Icon(Icons.more_horiz_rounded),
                       onSelected: (change) => change
-                          ? _appoint(context, ref, f, o, place)
-                          : _save(context, ref, f, o, o.withPlace(place, null)),
+                          ? appointOfficial(context, ref, f, o, place)
+                          : _saveOfficials(
+                              context,
+                              ref,
+                              f,
+                              o,
+                              o.withPlace(place, null),
+                            ),
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: true, child: Text('Change')),
                         PopupMenuItem(value: false, child: Text('Take off')),
@@ -149,54 +156,56 @@ class OfficialsSection extends ConsumerWidget {
   }
 
   static String _when(DateTime t) => '${formatShortDate(t)}, ${formatTime(t)}';
+}
 
-  Future<void> _appoint(
-    BuildContext context,
-    WidgetRef ref,
-    Fixture f,
-    MatchOfficials o,
-    OfficialPlace place,
-  ) async {
-    final picked = await showOfficialPicker(
-      context,
-      fixture: f,
-      place: place,
-      officials: o,
-    );
-    if (picked == null || !context.mounted) return;
-    await _save(
-      context,
-      ref,
-      f,
-      o,
-      o.withPlace(place, AppointedOfficial(uid: picked.uid, name: picked.name)),
-    );
-  }
+/// Picks a person for [place] and saves it, with the notes: from Match
+/// details, or straight from the FA's Home (HT6: Appoint, Replace).
+Future<void> appointOfficial(
+  BuildContext context,
+  WidgetRef ref,
+  Fixture f,
+  MatchOfficials o,
+  OfficialPlace place,
+) async {
+  final picked = await showOfficialPicker(
+    context,
+    fixture: f,
+    place: place,
+    officials: o,
+  );
+  if (picked == null || !context.mounted) return;
+  await _saveOfficials(
+    context,
+    ref,
+    f,
+    o,
+    o.withPlace(place, AppointedOfficial(uid: picked.uid, name: picked.name)),
+  );
+}
 
-  Future<void> _save(
-    BuildContext context,
-    WidgetRef ref,
-    Fixture f,
-    MatchOfficials before,
-    MatchOfficials after,
-  ) async {
-    final user = ref.read(authRepositoryProvider).currentUser;
-    if (user == null) return;
-    try {
-      await ref
-          .read(officialsRepositoryProvider)
-          .save(f, before, after, by: user);
-      if (context.mounted) {
-        final clubs = before.newsForClubs(f, after, DateTime.now()).isNotEmpty;
-        AppToast.success(
-          context,
-          'Saved. The officials${clubs ? ' and both clubs' : ''} have been '
-          'told.',
-        );
-      }
-    } catch (error) {
-      if (context.mounted) AppToast.error(context, appErrorMessage(error));
+Future<void> _saveOfficials(
+  BuildContext context,
+  WidgetRef ref,
+  Fixture f,
+  MatchOfficials before,
+  MatchOfficials after,
+) async {
+  final user = ref.read(authRepositoryProvider).currentUser;
+  if (user == null) return;
+  try {
+    await ref
+        .read(officialsRepositoryProvider)
+        .save(f, before, after, by: user);
+    if (context.mounted) {
+      final clubs = before.newsForClubs(f, after, DateTime.now()).isNotEmpty;
+      AppToast.success(
+        context,
+        'Saved. The officials${clubs ? ' and both clubs' : ''} have been '
+        'told.',
+      );
     }
+  } catch (error) {
+    if (context.mounted) AppToast.error(context, appErrorMessage(error));
   }
 }
 

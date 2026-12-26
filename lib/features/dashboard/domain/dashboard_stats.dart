@@ -28,6 +28,7 @@ class DashboardStats {
     required this.divisionTeams,
     required this.squadsReady,
     required this.squadSize,
+    this.notReady = const [],
   });
 
   /// Approved teams, how many play both competitions, how many are
@@ -68,6 +69,29 @@ class DashboardStats {
   final int squadsReady;
   final int squadSize;
 
+  /// The short names of the other Division teams, A to Z (HT6).
+  final List<String> notReady;
+
+  /// The Division teams with fewer than [squadSize] approved Division
+  /// players: the Home tile, and the Players tab it opens.
+  static List<Team> squadsNotReady(
+    List<Team> teams,
+    Iterable<Player> players,
+    int squadSize,
+  ) {
+    final perTeam = <String, int>{};
+    for (final p in players) {
+      if (!p.isApproved || p.isJuvenile) continue;
+      perTeam.update(p.teamId, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return [
+      for (final t in teams)
+        if (t.categories.contains(Competition.division) &&
+            (perTeam[t.id] ?? 0) < squadSize)
+          t,
+    ];
+  }
+
   /// [feeTotals]: confirmed this season by club account (`requestUid`).
   /// [fee]: the season fee. [squadSize]: the matchday squad from League
   /// settings (16).
@@ -98,11 +122,7 @@ class DashboardStats {
         g: list.where((p) => p.positionGroup == g).length,
     };
 
-    // Approved Division players per team
-    final perTeam = <String, int>{};
-    for (final p in division) {
-      perTeam[p.teamId] = (perTeam[p.teamId] ?? 0) + 1;
-    }
+    final notReady = squadsNotReady(teams, players, squadSize);
     final divisionTeams = [
       for (final t in teams)
         if (t.categories.contains(Competition.division)) t,
@@ -139,10 +159,9 @@ class DashboardStats {
       due: teams.length * fee,
       owing: owing,
       divisionTeams: divisionTeams.length,
-      squadsReady: divisionTeams
-          .where((t) => (perTeam[t.id] ?? 0) >= squadSize)
-          .length,
+      squadsReady: divisionTeams.length - notReady.length,
       squadSize: squadSize,
+      notReady: [for (final t in notReady) t.shortName]..sort(),
     );
   }
 }

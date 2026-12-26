@@ -8,6 +8,7 @@ import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
@@ -23,7 +24,17 @@ enum _Filter { all, owing, paid }
 /// season, what's left and how many payments wait for the FA. Teams with
 /// payments to confirm come first, then the ones that owe the most.
 class FaFeesScreen extends ConsumerStatefulWidget {
-  const FaFeesScreen({super.key, this.fromHome = false});
+  const FaFeesScreen({
+    super.key,
+    this.fromHome = false,
+    this.owing = false,
+    this.tap,
+  });
+
+  /// From the Fees tile on Home (HT6): only who still owes, with a ring
+  /// for a moment. [tap] is new for every tap.
+  final bool owing;
+  final String? tap;
 
   /// Opened from a "Needs you" row on Home: back arrow to Home (2.12a)
   final bool fromHome;
@@ -33,7 +44,13 @@ class FaFeesScreen extends ConsumerStatefulWidget {
 }
 
 class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
-  _Filter _filter = _Filter.all;
+  late _Filter _filter = widget.owing ? _Filter.owing : _Filter.all;
+
+  @override
+  void didUpdateWidget(FaFeesScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.owing && widget.tap != old.tap) _filter = _Filter.owing;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,14 +120,18 @@ class _FaFeesScreenState extends ConsumerState<FaFeesScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    FilterPills<_Filter>(
-                      pills: [
-                        FilterPill(_Filter.all, 'All', rows.length),
-                        FilterPill(_Filter.owing, 'Owing', owing.length),
-                        FilterPill(_Filter.paid, 'Paid', paid.length),
-                      ],
-                      selected: _filter,
-                      onChanged: (value) => setState(() => _filter = value),
+                    Spotlight(
+                      key: ValueKey(widget.tap),
+                      on: widget.owing,
+                      child: FilterPills<_Filter>(
+                        pills: [
+                          FilterPill(_Filter.all, 'All', rows.length),
+                          FilterPill(_Filter.owing, 'Owing', owing.length),
+                          FilterPill(_Filter.paid, 'Paid', paid.length),
+                        ],
+                        selected: _filter,
+                        onChanged: (value) => setState(() => _filter = value),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     if (shown.isEmpty)

@@ -31,7 +31,17 @@ class DashboardHeader extends ConsumerWidget {
     this.now,
     this.small = false,
     this.below,
+    this.search,
+    this.season = true,
   });
+
+  /// The FA (HT6): the search icon, or on a laptop the search box, left
+  /// of ↻ and the bell.
+  final Widget? search;
+
+  /// Its default tags start with the season; the FA has it in the line
+  /// under the greeting.
+  final bool season;
 
   /// For tests; default: now.
   final DateTime? now;
@@ -141,6 +151,10 @@ class DashboardHeader extends ConsumerWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (search case final s?) ...[
+                                  s,
+                                  const SizedBox(width: 6),
+                                ],
                                 if (refreshLists case final lists?) ...[
                                   RefreshButton(lists: lists),
                                   if (screenSizeOf(context) ==
@@ -169,11 +183,12 @@ class DashboardHeader extends ConsumerWidget {
                           children:
                               tags ??
                               [
-                                HeaderTag(
-                                  icon: Icons.emoji_events_outlined,
-                                  label:
-                                      'Season ${Season.label(settings?.season ?? Season.current)}',
-                                ),
+                                if (season)
+                                  HeaderTag(
+                                    icon: Icons.emoji_events_outlined,
+                                    label:
+                                        'Season ${Season.label(settings?.season ?? Season.current)}',
+                                  ),
                                 if (settings != null) ...[
                                   HeaderTag(
                                     open: settings.teamRegistrationOpen,

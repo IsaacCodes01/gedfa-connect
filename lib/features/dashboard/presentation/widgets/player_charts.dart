@@ -8,7 +8,10 @@ import 'package:gedfa_connect/features/players/domain/position.dart';
 /// Players by competition (2.12b): approved players in Division and in
 /// each juvenile age group, as bars against the biggest one.
 class CompetitionChart extends StatelessWidget {
-  const CompetitionChart({super.key, required this.stats});
+  const CompetitionChart({super.key, required this.stats, this.card = true});
+
+  /// False: only the chart, inside [PlayersCard] (HT6).
+  final bool card;
 
   final DashboardStats stats;
 
@@ -29,10 +32,9 @@ class CompetitionChart extends StatelessWidget {
 
     // MT8: only the card behind the chart changes (a blue wash and faint
     // bars in the corner); the chart is as it was
-    return DashboardCard(
-      padding: const EdgeInsets.all(16),
+    return _ChartCard(
+      card: card,
       wash: AppColors.deepBlue,
-      corner: const GhostBars(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -84,7 +86,10 @@ class CompetitionChart extends StatelessWidget {
 /// Players by position (2.12b): GK, DEF, MID and FWD in Ghana colours as
 /// one bar in four parts, with a Division | Juvenile switch.
 class PositionChart extends StatefulWidget {
-  const PositionChart({super.key, required this.stats});
+  const PositionChart({super.key, required this.stats, this.card = true});
+
+  /// False: only the chart, inside [PlayersCard] (HT6).
+  final bool card;
 
   final DashboardStats stats;
 
@@ -120,10 +125,9 @@ class _PositionChartState extends State<PositionChart> {
     final groups = PositionGroup.values;
 
     // MT8: a green wash and faint bars behind the chart
-    return DashboardCard(
-      padding: const EdgeInsets.all(16),
+    return _ChartCard(
+      card: widget.card,
       wash: AppColors.greenInk,
-      corner: const GhostBars(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -179,10 +183,13 @@ class _PositionChartState extends State<PositionChart> {
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
                           widthFactor: f,
+                          heightFactor: 1,
                           child: child,
                         ),
                       ),
                       child: Row(
+                        // Without this the parts have no height at all
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final g in groups)
                             if ((counts[g] ?? 0) > 0)
@@ -367,6 +374,117 @@ class _Switch extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [side('Division', false), side('Juvenile', true)],
+      ),
+    );
+  }
+}
+
+class _ChartCard extends StatelessWidget {
+  const _ChartCard({
+    required this.card,
+    required this.wash,
+    required this.child,
+  });
+
+  final bool card;
+  final Color wash;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => card
+      ? DashboardCard(
+          padding: const EdgeInsets.all(16),
+          wash: wash,
+          corner: const GhostBars(),
+          child: child,
+        )
+      : child;
+}
+
+/// One Players tile on the FA's phone (HT6): Competition | Position, in the
+/// same place. The two charts are as they were.
+class PlayersCard extends StatefulWidget {
+  const PlayersCard({super.key, required this.stats});
+
+  final DashboardStats stats;
+
+  @override
+  State<PlayersCard> createState() => _PlayersCardState();
+}
+
+class _PlayersCardState extends State<PlayersCard> {
+  bool _position = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget half(String label, bool value) {
+      final on = _position == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _position = value),
+            child: AnimatedContainer(
+              duration: dashboardMotion(context) ~/ 3,
+              constraints: const BoxConstraints(minHeight: 36),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on
+                    ? dark
+                          ? AppColors.darkNavPill
+                          : scheme.surface
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: [
+                  if (on)
+                    const BoxShadow(
+                      color: AppColors.softShadow,
+                      blurRadius: 5,
+                      offset: Offset(0, 1),
+                      spreadRadius: -2,
+                    ),
+                ],
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: on ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _ChartCard(
+      card: true,
+      wash: _position ? AppColors.greenInk : AppColors.deepBlue,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: dashboardTrack(context),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              children: [half('Competition', false), half('Position', true)],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (_position)
+            PositionChart(stats: widget.stats, card: false)
+          else
+            CompetitionChart(stats: widget.stats, card: false),
+        ],
       ),
     );
   }

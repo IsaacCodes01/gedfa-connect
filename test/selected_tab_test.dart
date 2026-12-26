@@ -253,7 +253,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: const Scaffold(body: SeasonStatsCard(wide: false)),
+        home: const Scaffold(body: SeasonStatsCard()),
       ),
     );
     final boot = tester.widget<MatchIcon>(find.byType(MatchIcon));

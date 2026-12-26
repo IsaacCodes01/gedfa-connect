@@ -14,6 +14,7 @@ import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/fa/presentation/widgets/fa_changes_view.dart';
 import 'package:gedfa_connect/features/fa/presentation/widgets/fa_corrections_view.dart';
@@ -52,11 +53,18 @@ class FaRequestsScreen extends ConsumerStatefulWidget {
   const FaRequestsScreen({
     super.key,
     this.changes = false,
+    this.league = false,
+    this.tap,
     this.fromHome = false,
   });
 
   /// Open on Changes (`/admin?view=changes`, e.g. from the bell)
   final bool changes;
+
+  /// From the Teams tile on Home (HT6): the league's teams (Approved),
+  /// with a ring for a moment. [tap] is new for every tap.
+  final bool league;
+  final String? tap;
 
   /// Opened from a "Needs you" row on Home: back arrow to Home (2.12a)
   final bool fromHome;
@@ -72,7 +80,9 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
   /// pill), not by itself; Rejected and Approved turn it off (Isaac,
   /// 21 Dec 2026).
   bool _newChosen = false;
-  ApprovalStatus _tab = ApprovalStatus.pending;
+  late ApprovalStatus _tab = widget.league
+      ? ApprovalStatus.approved
+      : ApprovalStatus.pending;
   bool _searching = false;
   String _search = '';
 
@@ -85,6 +95,11 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
     super.didUpdateWidget(oldWidget);
     // The tab keeps this screen alive; a new link (the bell) still decides
     if (widget.changes != oldWidget.changes) _changes = widget.changes;
+    if (widget.league && widget.tap != oldWidget.tap) {
+      _changes = false;
+      _newChosen = false;
+      _tab = ApprovalStatus.approved;
+    }
   }
 
   void _toggleSearch() => setState(() {
@@ -283,27 +298,31 @@ class _FaRequestsScreenState extends ConsumerState<FaRequestsScreen> {
     }
 
     return [
-      FilterPills<ApprovalStatus>(
-        pills: [
-          // The mockup's order: what needs you, what went back, the league
-          for (final status in const [
-            ApprovalStatus.pending,
-            ApprovalStatus.rejected,
-            ApprovalStatus.approved,
-          ])
-            FilterPill(
-              status,
-              _tabLabel(status),
-              countOf(status),
-              // Gold number = waiting for the FA
-              status == ApprovalStatus.pending,
-            ),
-        ],
-        selected: _tab,
-        onChanged: (status) => setState(() {
-          _tab = status;
-          _newChosen = status == ApprovalStatus.pending;
-        }),
+      Spotlight(
+        key: ValueKey(widget.tap),
+        on: widget.league,
+        child: FilterPills<ApprovalStatus>(
+          pills: [
+            // The mockup's order: what needs you, what went back, the league
+            for (final status in const [
+              ApprovalStatus.pending,
+              ApprovalStatus.rejected,
+              ApprovalStatus.approved,
+            ])
+              FilterPill(
+                status,
+                _tabLabel(status),
+                countOf(status),
+                // Gold number = waiting for the FA
+                status == ApprovalStatus.pending,
+              ),
+          ],
+          selected: _tab,
+          onChanged: (status) => setState(() {
+            _tab = status;
+            _newChosen = status == ApprovalStatus.pending;
+          }),
+        ),
       ),
       const SizedBox(height: 12),
       if (shown.isEmpty)

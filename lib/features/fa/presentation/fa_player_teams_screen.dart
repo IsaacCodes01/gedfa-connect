@@ -13,7 +13,11 @@ import 'package:gedfa_connect/core/widgets/empty_art.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/notification_bell.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
+import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
+import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_suggestion.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
@@ -54,7 +58,14 @@ class FaPlayerTeamsScreen extends ConsumerStatefulWidget {
     super.key,
     this.juvenile = false,
     this.fromHome = false,
+    this.notReady = false,
+    this.tap,
   });
+
+  /// From the Squads ready tile on Home (HT6): only the Division teams
+  /// without a full matchday squad. [tap] is new for every tap.
+  final bool notReady;
+  final String? tap;
 
   /// True: the Juvenile side is showing.
   final bool juvenile;
@@ -69,6 +80,14 @@ class FaPlayerTeamsScreen extends ConsumerStatefulWidget {
 
 class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
   bool _searching = false;
+  late bool _notReady = widget.notReady;
+
+  @override
+  void didUpdateWidget(FaPlayerTeamsScreen old) {
+    super.didUpdateWidget(old);
+    // The tab keeps this screen alive; a new tap on the tile still counts
+    if (widget.tap != old.tap) _notReady = widget.notReady;
+  }
 
   /// MT-k: what the search finds, for the card under the box. Filled while
   /// the page builds its lists (a new list each build).
@@ -367,9 +386,16 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         .where((p) => p.status == ApprovalStatus.approved)
         .length;
 
+    final squadSize =
+        (ref.watch(leagueSettingsProvider).value ?? const LeagueSettings())
+            .matchdaySquad;
+    final searching = _search.trim().isNotEmpty;
+    final onlyNotReady = _notReady && !searching;
     // Filter teams by the search, then: most to review first, then A to Z
     final shownTeams =
-        teams
+        (onlyNotReady
+                ? DashboardStats.squadsNotReady(teams, players, squadSize)
+                : teams)
             .where(
               (team) => matchesSearch(_search, [team.name, team.shortName]),
             )
@@ -384,7 +410,6 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
           });
 
     // Players matching the search (name, player ID or #10), max 20
-    final searching = _search.trim().isNotEmpty;
     final matchingPlayers = !searching
         ? const <Player>[]
         : players.where((p) => p.matches(_search)).take(20).toList();
@@ -443,8 +468,18 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
         const SizedBox(height: 6),
       ],
       // Nothing found: the floating card under the search box says so
+      if (onlyNotReady)
+        Spotlight(
+          key: ValueKey(widget.tap),
+          on: true,
+          child: _NotReadyLine(
+            count: shownTeams.length,
+            squadSize: squadSize,
+            onAll: () => setState(() => _notReady = false),
+          ),
+        ),
       if (shownTeams.isEmpty && matchingPlayers.isEmpty)
-        searching
+        searching || onlyNotReady
             ? const SizedBox.shrink()
             : const EmptyArt(
                 title: 'No teams yet',
@@ -452,11 +487,12 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
                 tick: false,
               )
       else ...[
-        LineTitle(
-          searching
-              ? 'Teams · ${shownTeams.length}'
-              : 'Teams · to review first',
-        ),
+        if (!onlyNotReady)
+          LineTitle(
+            searching
+                ? 'Teams · ${shownTeams.length}'
+                : 'Teams · to review first',
+          ),
         for (final team in shownTeams) ...[
           _TeamCard(
             team: team,
@@ -469,6 +505,56 @@ class _FaPlayerTeamsScreenState extends ConsumerState<FaPlayerTeamsScreen> {
       ],
     ]);
   }
+}
+
+/// "2 squads are not ready", what that means, and back to every team (HT6).
+class _NotReadyLine extends StatelessWidget {
+  const _NotReadyLine({
+    required this.count,
+    required this.squadSize,
+    required this.onAll,
+  });
+
+  final int count;
+  final int squadSize;
+  final VoidCallback onAll;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 2, 0, 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                count == 0
+                    ? 'Every squad is ready'
+                    : count == 1
+                    ? '1 squad is not ready'
+                    : '$count squads are not ready',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                count == 0
+                    ? '$squadSize or more approved Division players'
+                    : 'Fewer than $squadSize approved Division players',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        TextButton(onPressed: onAll, child: const Text('Show all teams')),
+      ],
+    ),
+  );
 }
 
 /// One team's children in one age group.

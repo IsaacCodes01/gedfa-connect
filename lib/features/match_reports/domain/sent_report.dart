@@ -5,6 +5,9 @@ import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 
 enum ReportStatus { submitted, returned, approved }
 
+/// A match whose report waits for the FA, and when it was sent.
+typedef WaitingReport = ({String fixtureId, DateTime? sentAt});
+
 /// `matchReports/{fixtureId}` (4b): the report the referee signed and sent.
 /// The FA and the referee read it; the two clubs once it is approved.
 class SentReport {

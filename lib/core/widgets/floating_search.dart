@@ -68,7 +68,16 @@ class FloatingSearchBox extends StatefulWidget {
     this.suggestions = const [],
     this.maxPanelHeight = 360,
     this.noMatchHint,
+    this.pinned = false,
+    this.onOutside,
   });
+
+  /// The FA's Home (HT6): there is no list underneath, so the names stay
+  /// and there is no "Show all"; every name given is on the card.
+  final bool pinned;
+
+  /// A tap beside a [pinned] box (a laptop closes it).
+  final VoidCallback? onOutside;
 
   final String hint;
   final ValueChanged<String> onChanged;
@@ -105,7 +114,7 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
   }
 
   void _fold() {
-    if (!_folded) setState(() => _folded = true);
+    if (!_folded && !widget.pinned) setState(() => _folded = true);
   }
 
   void _unfold() {
@@ -207,7 +216,7 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
     // under it (Isaac, 21 Dec 2026); it stays until the words change
     final noMatch = searching && widget.suggestions.isEmpty;
     final withPanel = TapRegion(
-      onTapOutside: (_) => _fold(),
+      onTapOutside: (_) => widget.pinned ? widget.onOutside?.call() : _fold(),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,6 +229,7 @@ class _FloatingSearchBoxState extends State<FloatingSearchBox> {
               suggestions: widget.suggestions,
               maxHeight: widget.maxPanelHeight,
               calm: calm,
+              pinned: widget.pinned,
               onPick: (s) {
                 _focus.unfocus();
                 _fold();
@@ -314,7 +324,10 @@ class _SuggestionPanel extends StatelessWidget {
     required this.calm,
     required this.onPick,
     required this.onShowAll,
+    required this.pinned,
   });
+
+  final bool pinned;
 
   final String query;
   final List<SearchSuggestion> suggestions;
@@ -329,7 +342,9 @@ class _SuggestionPanel extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final line = dark ? AppColors.darkCardBorder : AppColors.cardBorder;
     final total = suggestions.length;
-    final first = suggestions.take(FloatingSearchBox.shown).toList();
+    final first = pinned
+        ? suggestions
+        : suggestions.take(FloatingSearchBox.shown).toList();
 
     final rows = <Widget>[];
     String? group;
@@ -341,11 +356,11 @@ class _SuggestionPanel extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(16, i == 0 ? 10 : 8, 16, 2),
             child: Text(
-              s.group!.toUpperCase(),
+              pinned ? s.group! : s.group!.toUpperCase(),
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
+                fontSize: pinned ? 12 : 10,
+                fontWeight: pinned ? FontWeight.w600 : FontWeight.w700,
+                letterSpacing: pinned ? 0 : 0.6,
                 color: scheme.onSurfaceVariant,
               ),
             ),
@@ -378,40 +393,44 @@ class _SuggestionPanel extends StatelessWidget {
                 children: rows,
               ),
             ),
-            Divider(height: 1, thickness: 1, color: line),
-            InkWell(
-              onTap: onShowAll,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.view_agenda_outlined,
-                      size: 17,
-                      color: dark ? AppColors.darkLink : AppColors.deepBlue,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        total > FloatingSearchBox.shown
-                            ? 'Show all $total in the list'
-                            : total == 1
-                            ? 'Show it in the list'
-                            : 'Show all $total in the list',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: dark ? AppColors.darkLink : AppColors.deepBlue,
+            if (!pinned) ...[
+              Divider(height: 1, thickness: 1, color: line),
+              InkWell(
+                onTap: onShowAll,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.view_agenda_outlined,
+                        size: 17,
+                        color: dark ? AppColors.darkLink : AppColors.deepBlue,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          total > FloatingSearchBox.shown
+                              ? 'Show all $total in the list'
+                              : total == 1
+                              ? 'Show it in the list'
+                              : 'Show all $total in the list',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: dark
+                                ? AppColors.darkLink
+                                : AppColors.deepBlue,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

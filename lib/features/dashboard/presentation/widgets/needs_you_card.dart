@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
+import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
@@ -8,39 +14,69 @@ import 'package:gedfa_connect/features/screening/data/screening_repository.dart'
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
-/// "Needs you" (2.12a): one row for each kind of thing waiting for the FA,
-/// with a gold number. A row with 0 is left out. Tapping a row opens the
-/// screen where it is decided.
-class NeedsYouCard extends ConsumerWidget {
+/// "Needs you" (2.12a; HT6): one row for each kind of thing waiting for the
+/// FA, with a gold number. A row with 0 is left out. Late match reports
+/// come first, with Call; what can wait (screening, team changes,
+/// corrections) is folded into one row. Tapping a row opens the screen
+/// where it is decided.
+class NeedsYouCard extends ConsumerStatefulWidget {
   const NeedsYouCard({super.key, required this.waiting});
 
   final FaWaiting waiting;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NeedsYouCard> createState() => _NeedsYouCardState();
+}
+
+class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = widget.waiting;
+    final now = ref.watch(minuteProvider);
     final next = ref.watch(upcomingScreeningsProvider).value?.firstOrNull;
+    final matches = {
+      if (waiting.reportsToReview.isNotEmpty)
+        for (final f in ref.watch(seasonFixturesProvider).value ?? const [])
+          f.id: f,
+    };
 
     final late_ = waiting.lateReports, review = waiting.reportsToReview;
+    final oldest = review.isEmpty ? null : matches[review.first.fixtureId];
     final rows = [
       if (late_.isNotEmpty)
         _Need(
           icon: Icons.assignment_late_rounded,
           tone: AccentTone.red,
-          label: 'Match reports late',
+          label: late_.length == 1
+              ? '1 match report is late'
+              : '${late_.length} match reports are late',
           detail:
-              '${late_.first.match} · ${late_.first.referee.name}, '
-              '${late_.first.left(DateTime.now())}',
+              '${late_.length == 1 ? '' : 'First: '}${late_.first.match} · '
+              '${late_.first.referee.name}, ${late_.first.left(now)}',
           count: late_.length,
-          route: Routes.adminMatch(late_.first.fixture.id),
+          route: late_.length == 1
+              ? Routes.adminMatch(late_.first.fixture.id)
+              : Routes.adminReports,
+          end: late_.length == 1
+              ? CallPersonButton(person: late_.first.referee, small: true)
+              : null,
         ),
       if (review.isNotEmpty)
         _Need(
           icon: Icons.fact_check_rounded,
           tone: AccentTone.blue,
           label: 'Match reports to review',
-          detail: 'Signed by the referees',
+          detail: oldest == null
+              ? 'Signed by the referees'
+              : '${review.length == 1 ? '' : 'Oldest: '}'
+                    '${oldest.home.shortName} v ${oldest.away.shortName}, '
+                    '${sentWhen(review.first.sentAt, now)}',
           count: review.length,
-          route: Routes.adminMatch(review.first),
+          route: review.length == 1
+              ? Routes.adminReportReview(review.first.fixtureId)
+              : Routes.adminReports,
         ),
       if (waiting.newTeams > 0)
         _Need(
@@ -51,60 +87,81 @@ class NeedsYouCard extends ConsumerWidget {
           count: waiting.newTeams,
           route: Routes.admin,
         ),
-      if (waiting.teamChanges > 0)
-        _Need(
-          icon: Icons.edit_note_rounded,
-          tone: AccentTone.violet,
-          label: 'Team changes',
-          detail: 'Name, short name, logo, competition',
-          count: waiting.teamChanges,
-          route: Routes.adminChanges,
-        ),
       if (waiting.players > 0)
         _Need(
           icon: Icons.how_to_reg_rounded,
           tone: AccentTone.green,
           label: 'Players to approve',
-          detail: 'Division players, new and changed',
+          detail: waitedLine(waiting.oldestPlayer, now),
           count: waiting.players,
           route: Routes.adminPlayers,
-        ),
-      if (waiting.screening > 0)
-        _Need(
-          icon: Icons.child_care_rounded,
-          tone: AccentTone.gold,
-          label: 'Waiting for screening',
-          detail: next == null
-              ? 'No screening day planned yet'
-              : 'Next screening day: ${next.dateText}, ${next.venue}',
-          count: waiting.screening,
-          route: Routes.adminScreening,
         ),
       if (waiting.payments > 0)
         _Need(
           icon: Icons.payments_rounded,
           tone: AccentTone.green,
           label: 'Payments to confirm',
-          detail: 'Season fee payments sent by teams',
+          detail:
+              '${cedis(waiting.paymentAmount)} from ${waiting.paymentTeams} '
+              '${waiting.paymentTeams == 1 ? 'team' : 'teams'}',
           count: waiting.payments,
           route: Routes.adminFees,
+        ),
+    ];
+    final later = [
+      if (waiting.screening > 0)
+        _Need(
+          icon: Icons.child_care_rounded,
+          tone: AccentTone.gold,
+          label: 'Waiting for screening',
+          short: 'screening',
+          detail: next == null
+              ? 'No screening day planned yet'
+              : 'Next screening day: ${next.dateText}, ${next.venue}',
+          count: waiting.screening,
+          route: Routes.adminScreening,
+        ),
+      if (waiting.teamChanges > 0)
+        _Need(
+          icon: Icons.edit_note_rounded,
+          tone: AccentTone.blue,
+          label: 'Team changes',
+          short: 'team changes',
+          detail: 'Name, short name, logo, competition',
+          count: waiting.teamChanges,
+          route: Routes.adminChanges,
         ),
       if (waiting.correctionsBack > 0)
         _Need(
           icon: Icons.assignment_return_rounded,
           tone: AccentTone.red,
           label: 'Corrections sent back',
+          short: 'corrections',
           detail: 'Teams that fixed what you asked',
           count: waiting.correctionsBack,
           route: Routes.adminChanges,
         ),
     ];
+    // One kind alone, or nothing above it: no reason to hide it
+    final fold = later.length > 1 && rows.isNotEmpty;
 
+    final children = [
+      for (final n in rows) _NeedRow(need: n),
+      if (fold)
+        _FoldRow(
+          open: _open,
+          count: later.fold(0, (sum, n) => sum + n.count),
+          detail: [for (final n in later) '${n.short} ${n.count}'].join(' · '),
+          onTap: () => setState(() => _open = !_open),
+        ),
+      if (!fold || _open)
+        for (final n in later) _NeedRow(need: n),
+    ];
     return DashboardCard(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
+          for (var i = 0; i < children.length; i++) ...[
             if (i > 0)
               Divider(
                 height: 1,
@@ -112,9 +169,73 @@ class NeedsYouCard extends ConsumerWidget {
                 endIndent: 12,
                 color: dashboardBorder(context),
               ),
-            _NeedRow(need: rows[i]),
+            children[i],
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// "11 more can wait": a tap shows them under it.
+class _FoldRow extends StatelessWidget {
+  const _FoldRow({
+    required this.open,
+    required this.count,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final bool open;
+  final int count;
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              AccentIcon(
+                icon: open
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                tone: AccentTone.grey,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$count more can wait',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      detail[0].toUpperCase() + detail.substring(1),
+                      style: TextStyle(fontSize: 11.5, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                color: muted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -179,7 +300,15 @@ class _Need {
     required this.detail,
     required this.count,
     required this.route,
+    this.short = '',
+    this.end,
   });
+
+  /// In the folded row ("team changes").
+  final String short;
+
+  /// Instead of the number: Call.
+  final Widget? end;
 
   final IconData icon;
   final AccentTone tone;
@@ -200,12 +329,14 @@ class _NeedRow extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '${need.label}, ${need.count} waiting',
-      excludeSemantics: true,
+      label: need.end == null ? '${need.label}, ${need.count} waiting' : null,
+      excludeSemantics: need.end == null,
       child: InkWell(
-        // go, not push: these screens are tabs (Teams, Players) or More
-        // pages. from=home gives them a back arrow to Home.
-        onTap: () => context.go(Routes.fromHome(need.route)),
+        // Tabs and More pages: go, and from=home gives them a back arrow
+        // to Home. The match pages lie on top.
+        onTap: () => need.route.startsWith('${Routes.adminFixtures}/')
+            ? context.open(need.route)
+            : context.go(Routes.fromHome(need.route)),
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -237,25 +368,32 @@ class _NeedRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                constraints: const BoxConstraints(minWidth: 30),
-                height: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.ghanaGold,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  need.count > 99 ? '99+' : '${need.count}',
-                  style: const TextStyle(
-                    color: AppColors.onGold,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+              if (need.end case final end?)
+                end
+              else ...[
+                Container(
+                  constraints: const BoxConstraints(minWidth: 30),
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.ghanaGold,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    need.count > 99 ? '99+' : '${need.count}',
+                    style: const TextStyle(
+                      color: AppColors.onGold,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
             ],
           ),
         ),

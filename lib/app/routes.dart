@@ -52,6 +52,16 @@ class Routes {
   /// FA: Teams with the Changes switch on (2.10b), and all of one team's
   /// changes to decide (2.10c).
   static const adminChanges = '$admin?view=changes';
+
+  /// The exact place a Home tile opens (HT6); [n] is new for every tap, so
+  /// the same tile works twice. Teams with the league's teams showing;
+  /// Season fees with only who owes; Players with only the squads that
+  /// aren't ready; the match reports to review and late.
+  static String adminTeamsInLeague(int n) => '$admin?view=league&n=$n';
+  static String adminFeesOwing(int n) => '$adminFees?show=owing&n=$n';
+  static String adminSquadsNotReady(int n) =>
+      '$adminPlayers?show=notReady&n=$n';
+  static const adminReports = '/admin/fixtures/reports';
   static String adminTeamChanges(String teamId) => '/admin/changes/$teamId';
 
   /// The FA corrects an approved team's club details (2.11a)
@@ -176,6 +186,11 @@ class Routes {
 
   /// The FA checks the referee's report (4c).
   static String adminReportReview(String id) => '$adminFixtures/match/$id/report';
+
+  /// The FA watches a match (HT6): the live log while they play, then the
+  /// referee's report in its place.
+  static String adminTimeline(String id) =>
+      '$adminFixtures/match/$id/timeline';
 
   /// The live log from the bench (4a2): the 4th official, or the
   /// commissioner (who may be an FA official, in the FA's area).

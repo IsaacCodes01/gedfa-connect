@@ -61,7 +61,12 @@ class FakeReports implements MatchReportRepository {
       Stream.value([if (server?.isReturned ?? false) server!]);
 
   @override
-  Stream<List<String>> watchToReview(String season) => Stream.value(const []);
+  Stream<List<SentReport>> watchApproved(String season) =>
+      Stream.value([if (server?.isApproved ?? false) server!]);
+
+  @override
+  Stream<List<WaitingReport>> watchToReview(String season) =>
+      Stream.value(const []);
 
   @override
   Stream<Map<String, dynamic>?> watchNotes(String fixtureId) =>

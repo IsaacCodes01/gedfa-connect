@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.108, matches the rules after step HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.109, matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -620,7 +620,7 @@ Readable and writable only by FA admins. Created with `next: 2` by the very firs
 
 | Field | Notes |
 | ----- | ----- |
-| `audience` | `fa`, `team:<teamId>`, or `person:<uid>` (3.5a: a referee or FA official; FA writes only `appointed` / `appointmentRemoved`; read by that person). A referee's bell reads `person:<uid>`; an FA official's bell reads `fa` **and** `person:<uid>` (3.5b) |
+| `audience` | `fa`, `team:<teamId>`, or `person:<uid>` (3.5a: a referee or FA official; FA writes only `appointed` / `appointmentRemoved` / `reportReminder` (HT6); read by that person). A referee's bell reads `person:<uid>`; an FA official's bell reads `fa` **and** `person:<uid>` (3.5b) |
 | `kind` | `playersApproved`, `playersRejected`, `teamApproved`, `paymentConfirmed`, `paymentNotFound`, `feeReminder`, `changeApproved`, `changeRefused`, `teamCorrected`, `correctionAsked`, `correctionDone`, `teamSuspended`, `suspensionLifted`, `fixtureAdded`, `fixtureChanged`, `fixturePostponed`, `fixtureCancelled`, `leaguePostponed`, `leagueCancelled` (MT-h: another match of the team's league), `playerSuspended`, `playerSuspensionLifted`, `ageGroupsChanged` (HT3) (for teams, written by the FA); `teamRequest`, `playersSubmitted`, `playersResubmitted`, `juvenileSubmitted`, `inviteAccepted`, `paymentSent`, `teamUpdated`, `changeRequested`, `correctionSentBack` (for the FA) |
 | `teamId`, `teamName` | The team concerned (`teamRequest`: the club's uid) |
 | `names` | e.g. `Kojo Arthur (GE26-0011)`, `Yaw Boateng: Jersey number #10 → #14` |
@@ -628,7 +628,8 @@ Readable and writable only by FA admins. Created with `next: 2` by the very firs
 | `targetId` | Optional (3.1e1): what the note's button opens, e.g. the suspended player ("Open the player") or the match (MT-h, "Open the match"); up to 160 characters (a match ID is ~80); a grouped note keeps the latest |
 
 - Written in the **same batch or transaction** as the action. Exception (MT-h): after the FA postpones or cancels a **league** match, `leaguePostponed` / `leagueCancelled` go to every **other** team with a match in that league (found from the league's `fixtures`; the two playing teams keep their own `fixturePostponed` / `fixtureCancelled`), in batches of 9 of their own **after** the match is saved (the postpone batch is near the rules' 1000-expression limit). Text: "Matchday 4: Apam Youth v Royal Unique FC is postponed, new date to come. Reason: …" (juvenile: "U15 · " first); one note per team, kind and day. A whole league postponed (3.0c1d) already tells every club about its own match. A failure there is only logged: the match is already saved. Teams write only `playersSubmitted` / `playersResubmitted` / `juvenileSubmitted` / `paymentSent` / `teamUpdated` / `changeRequested` / `correctionSentBack` for their own team; only the FA writes team notifications.
-- Read: the FA reads `fa`; a team admin reads `team:<their team>`.
+- Read: the FA reads `fa`; a team admin reads `team:<their team>`. The FA may also read the two reminder kinds below, to see when the last one went out.
+- **Remind (HT6):** `sheetReminder` (audience `team:<teamId>`: no team sheet yet) and `reportReminder` (audience `person:<uid>`: the match report is late). **One document for each match, club or referee and day**: the ID is `team-<teamId>_sheetReminder_<fixtureId>_<day>` (`person-<uid>_reportReminder_…`), so its `updatedAt` **is** the last reminder. The rules check that ID and let the next one through only **10 minutes** after it. `sheetReminder`: only the FA, only a club of that scheduled match, before its sheets lock, with no sheet saved. `reportReminder`: only that match's referee, from 26 hours after kick-off, while there is no result.
 - Indexes: `audience` + `updatedAt` (desc); announcements `to` + `createdAt` (desc). See `firestore.indexes.json`.
 
 ### 2.10 `readMarks/{uid}` — my bell
@@ -859,7 +860,7 @@ What the 4th official writes while the match is played. The referee's report is 
 - **The 4th official isn't here** (Isaac, 25 Dec 2026): `fixtureOfficials.fourthAbsent` = `{ by, at }`, written only by the match's commissioner from the lock, taken off when the person arrives or the FA appoints someone else. While it is there, the commissioner writes the live log and the 4th official can't.
 - **When:** from kick-off (the rules allow 5 minutes before, for a phone whose clock runs ahead) while the match stands. It will close at the referee's Send (4b). There is no end before that: entries made with no signal arrive later.
 - **Offline:** the phone keeps its own copy (shared preferences, key `liveLog_{uid}_{fixtureId}`) with the entries GEDFA hasn't confirmed; they are sent again whenever the app opens.
-- **Read (Isaac, 25 Dec 2026):** only the match's referee, 4th official and commissioner (`isLiveLogReader`). **Not the FA, never the clubs.** Closed for writing once `fixtures.result` exists (the referee has sent the report).
+- **Read:** the match's referee, 4th official and commissioner (`isLiveLogReader`; Isaac, 25 Dec 2026), and since HT6 the FA (Isaac, 26 Dec 2026), who only watches, always marked "Live, not final". **Never the clubs.** Closed for writing once `fixtures.result` exists (the referee has sent the report).
 - **The referee's draft** (still only on the device) remembers in `fromLog` which entries it took (ID → its content then), so nothing comes twice and a later correction in the log is noticed.
 
 ### 2.15g The match report: `fixtures.result`, `matchReports/{fixtureId}`, `matchReportNotes/{fixtureId}` (4b, 4c)
@@ -1131,6 +1132,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 26 Dec 2026 | v2.109 (HT6): notification kinds `sheetReminder` and `reportReminder` (one per match and day, 10 minutes apart, checked in the rules; read by the FA too); `liveLogs` can be read by every FA admin (watch only; clubs still never). No new collections: Season stats on Home is worked out from the approved `matchReports`. 545 rules tests. |
 | 26 Dec 2026 | v2.108 (HT5): goal kinds `header` and `freeKick` (old goals stay open play), an assist also for a header, and the entry type `miss` (penalty missed) in `liveLogs.events` and the report's `events`. 538 rules tests. |
 | 26 Dec 2026 | v2.107 (HT4): Team Home; no data or rules change. The result pill chosen on Home is kept on the phone only (`home.resultsPill`). |
 | 26 Dec 2026 | v2.106 (HT3): `juvenileCategories` on `teamRequests`, `teams` and Add Juvenile requests (missing = all three); change kind `ageGroups`; new `settings/publishedGroups`; note kind `ageGroupsChanged`; juvenile players only in a group the club has entered. 537 rules tests. |

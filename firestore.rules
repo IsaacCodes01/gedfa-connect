@@ -550,7 +550,9 @@ service cloud.firestore {
                            // BK: the chairman changed GEDFA's bank account
                            'payAccountChanged',
                            // HT3: the FA changed the juvenile age groups
-                           'ageGroupsChanged']
+                           'ageGroupsChanged',
+                           // HT6: the FA's Remind button
+                           'sheetReminder', 'reportReminder']
           // What the note's button opens (3.1e1: a player; MT-h: a match,
           // whose ID can be ~80 characters)
           && isOptionalText(data, 'targetId', 160)
@@ -600,8 +602,44 @@ service cloud.firestore {
       // HT2: a club hears of a changed official of its own match, and only
       // from 24 hours before kick-off (Isaac, 26 Dec 2026): the clubs may
       // not know the names earlier (isClubOfMatchSoon)
-      function mayTellClub(data) {
-        return data.kind != 'officialsChanged' || isClubMatchSoon(data);
+      function mayTellClub(id, data) {
+        return data.kind == 'officialsChanged' ? isClubMatchSoon(data)
+          : data.kind == 'sheetReminder' ? isSheetReminder(id, data)
+          : true;
+      }
+
+      // HT6 (Isaac, 26 Dec 2026): Remind. One note for each match and club
+      // (or referee) a day, so the note itself says when the last reminder
+      // was, and it rests for 10 minutes: a club isn't flooded
+      function isRestedReminder(id, data) {
+        return id == data.audience.replace(':', '-') + '_' + data.kind
+                     + '_' + data.targetId + '_' + data.day
+          && (resource == null
+              || request.time >= resource.data.updatedAt + duration.value(10, 'm'));
+      }
+
+      // Only a club of that match, before its sheets lock, with no sheet yet
+      function isSheetReminder(id, data) {
+        let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
+        return isRestedReminder(id, data)
+          && fixture.teamIds.hasAny([data.teamId])
+          && fixture.status == 'scheduled'
+          && fixture.get('kickoffAt', null) != null
+          && request.time + duration.value(1, 'h') < fixture.kickoffAt
+          && !exists(/databases/$(database)/documents/districts/$(districtId)/teamSheets/$(data.targetId + '_' + data.teamId));
+      }
+
+      // Only the match's referee, and only when the report is late: 24
+      // hours after the final whistle (2 hours after kick-off)
+      function isReportReminder(id, data) {
+        let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
+        let officials = get(fixtureOfficialDoc(data.targetId)).data.get('officials', {});
+        return isRestedReminder(id, data)
+          && data.audience == 'person:' + officials.get('referee', {}).get('uid', '')
+          && fixture.status == 'scheduled'
+          && fixture.get('result', null) == null
+          && fixture.get('kickoffAt', null) != null
+          && request.time >= fixture.kickoffAt + duration.value(26, 'h');
       }
 
       function isClubMatchSoon(data) {
@@ -618,17 +656,22 @@ service cloud.firestore {
               && resource.data.audience == 'person:' + request.auth.uid)
           || (isTeamAdmin()
               && resource.data.audience
-                   == 'team:' + get(userDoc(request.auth.uid)).data.get('teamId', ''));
+                   == 'team:' + get(userDoc(request.auth.uid)).data.get('teamId', ''))
+          // HT6: the FA sees when it last reminded a club or a referee
+          || (resource.data.kind == 'sheetReminder' && isFaAdmin())
+          || (resource.data.kind == 'reportReminder' && isFaAdmin());
 
         allow create, update: if isValidNotification(request.resource.data)
           && ((request.resource.data.audience == 'fa'
                 && canNotifyFa(request.resource.data))
               || (request.resource.data.audience == 'team:' + request.resource.data.teamId
                 && isFaAdmin()
-                && mayTellClub(request.resource.data))
+                && mayTellClub(notificationId, request.resource.data))
               || (request.resource.data.audience.matches('person:[A-Za-z0-9_-]+')
-                && request.resource.data.kind in ['appointed', 'appointmentRemoved']
-                && isFaAdmin()));
+                && isFaAdmin()
+                && (request.resource.data.kind in ['appointed', 'appointmentRemoved']
+                    || (request.resource.data.kind == 'reportReminder'
+                        && isReportReminder(notificationId, request.resource.data)))));
       }
 
       // readMarks/{uid}: when I last pressed "Mark all read", the notes I
@@ -2080,11 +2123,12 @@ service cloud.firestore {
       }
 
       match /liveLogs/{fixtureId} {
-        // Isaac, 25 Dec 2026: only the officials who keep it (the 4th
-        // official, the commissioner) and the referee, whose report is
-        // filled from it. Not the clubs, and not the FA: the FA gets the
-        // report.
-        allow get: if request.auth != null && isLiveLogReader(fixtureId);
+        // The officials who keep it (the 4th official, the commissioner)
+        // and the referee, whose report is filled from it. HT6 (Isaac, 26
+        // Dec 2026): the FA watches it too, marked "Live, not final". Never
+        // the clubs, and only the logger writes.
+        allow get: if request.auth != null
+          && (isFaAdmin() || isLiveLogReader(fixtureId));
         allow create, update: if request.auth != null && isValidLiveLog(fixtureId);
       }
 

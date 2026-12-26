@@ -5980,17 +5980,127 @@ describe('Live log (4a2)', () => {
     await assertFails(deleteDoc(ref(db)));
   });
 
-  it('read only by the officials who keep it and the referee; never by a club or the FA', async () => {
+  it('read by the officials who keep it, the referee and the FA (HT6); never by a club or another referee', async () => {
     await seedMatch();
     for (const uid of ['ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
     await assertSucceeds(log(dbAs('ref2'), goal()));
-    for (const uid of ['ref1', 'ref2', 'ref3']) await assertSucceeds(getDoc(ref(dbAs(uid))));
-    for (const uid of ['admin1', 'fa1', 'ref4']) await assertFails(getDoc(ref(dbAs(uid))));
+    for (const uid of ['ref1', 'ref2', 'ref3', 'fa1']) await assertSucceeds(getDoc(ref(dbAs(uid))));
+    for (const uid of ['admin1', 'ref4']) await assertFails(getDoc(ref(dbAs(uid))));
   });
 
   it('closed once the referee has sent the report', async () => {
     await seedMatch({ fixture: { result: { home: 1, away: 0, status: 'submitted', ending: 'fullTime' } } });
     await assertFails(log(dbAs('ref2'), goal()));
+  });
+});
+
+// ---------- The FA's Remind and the live log (HT6) ----------
+
+describe('Remind and watching live (HT6)', () => {
+  const MIN = 60000;
+  const DAY = '2026-12-26';
+
+  /** f1 kicks off in [minutes]; ref1 is the referee; Royal may have a sheet. */
+  async function seedMatch({ minutes = 120, sheet = false, fixture = {}, last = null } = {}) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, `${D}/fixtures/f1`),
+        fixtureData({ kickoffAt: Timestamp.fromMillis(Date.now() + minutes * MIN), ...fixture }));
+      await setDoc(doc(db, `${D}/fixtureOfficials/f1`), {
+        fixtureId: 'f1', season: '2026-27', officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' } },
+        officialIds: ['ref1'], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+      if (sheet) await setDoc(doc(db, `${D}/teamSheets/f1_royal`), { fixtureId: 'f1', teamId: 'royal' });
+      if (last !== null) {
+        await setDoc(doc(db, `${D}/notifications/team-royal_sheetReminder_f1_${DAY}`), {
+          audience: 'team:royal', kind: 'sheetReminder', teamId: 'royal', teamName: 'Royal', names: ['x'],
+          count: 1, day: DAY, targetId: 'f1', updatedAt: Timestamp.fromMillis(Date.now() - last * MIN),
+        });
+      }
+    });
+  }
+
+  const remind = (db, { audience = 'team:royal', kind = 'sheetReminder', match = 'f1', id } = {}) =>
+    setDoc(doc(db, `${D}/notifications/${id ?? `${audience.replace(':', '-')}_${kind}_${match}_${DAY}`}`), {
+      audience, kind, teamId: audience.startsWith('team:') ? audience.slice(5) : '', teamName: '',
+      names: arrayUnion('RUF v GST — It locks at 2:00 pm.'), count: increment(1), day: DAY,
+      updatedAt: serverTimestamp(), targetId: match,
+    }, { merge: true });
+  const remindReferee = (db, options = {}) =>
+    remind(db, { audience: 'person:ref1', kind: 'reportReminder', ...options });
+
+  it('the FA reminds a club without a sheet; nobody else can', async () => {
+    await seedMatch();
+    await assertFails(remind(dbAs('admin1')));
+    await assertFails(remind(dbAs('ref1')));
+    await assertSucceeds(remind(dbAs('fa1')));
+  });
+
+  it('not once the sheet is saved, after the lock, for a cancelled match or for another club', async () => {
+    await seedMatch({ sheet: true });
+    await assertFails(remind(dbAs('fa1')));
+    await testEnv.clearFirestore();
+    await seed();
+    await seedMatch({ minutes: 50 });
+    await assertFails(remind(dbAs('fa1')));
+    await seedMatch({ fixture: { status: 'cancelled' } });
+    await assertFails(remind(dbAs('fa1')));
+    await seedMatch();
+    await assertFails(remind(dbAs('fa1'), { audience: 'team:elsewhere' }));
+  });
+
+  it('it rests for 10 minutes, and another note ID is no way round it', async () => {
+    await seedMatch({ last: 5 });
+    await assertFails(remind(dbAs('fa1')));
+    await assertFails(remind(dbAs('fa1'), { id: 'team-royal_sheetReminder_again' }));
+    await seedMatch({ last: 11 });
+    await assertSucceeds(remind(dbAs('fa1')));
+    // … and now it rests again, for the other FA official too
+    await assertFails(remind(dbAs('off1')));
+  });
+
+  it('the referee: only when the report is late, not sent, and only that referee', async () => {
+    await seedMatch({ minutes: -20 * 60 });
+    await assertFails(remindReferee(dbAs('fa1')));
+    await seedMatch({ minutes: -27 * 60, fixture: { result: { home: 1, away: 0, status: 'submitted' } } });
+    await assertFails(remindReferee(dbAs('fa1')));
+    await seedMatch({ minutes: -27 * 60 });
+    await assertFails(remindReferee(dbAs('fa1'), { audience: 'person:off1' }));
+    await assertFails(remindReferee(dbAs('admin1')));
+    await assertSucceeds(remindReferee(dbAs('fa1')));
+    await assertFails(remindReferee(dbAs('fa1')));
+  });
+
+  it('the FA sees when it last reminded; a club sees its own, nobody else\'s', async () => {
+    await seedMatch({ last: 3 });
+    const list = (db) => getDocs(query(collection(db, `${D}/notifications`),
+      where('kind', '==', 'sheetReminder'), where('day', '==', DAY)));
+    await assertSucceeds(list(dbAs('fa1')));
+    await assertFails(list(dbAs('admin2')));
+    await assertFails(list(dbAs('ref1')));
+    await assertSucceeds(getDoc(doc(dbAs('admin1'), `${D}/notifications/team-royal_sheetReminder_f1_${DAY}`)));
+    // Not the clubs' other notes
+    await assertFails(getDocs(query(collection(dbAs('fa1'), `${D}/notifications`),
+      where('kind', '==', 'playersApproved'))));
+  });
+
+  it('the FA watches the live log but never writes it; a club still can\'t read it', async () => {
+    await seedMatch({ minutes: -20 });
+    await testEnv.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), `${D}/liveLogs/f1`), { fixtureId: 'f1', stage: 'first', events: {} }));
+    await assertSucceeds(getDoc(doc(dbAs('fa1'), `${D}/liveLogs/f1`)));
+    await assertFails(getDoc(doc(dbAs('admin1'), `${D}/liveLogs/f1`)));
+    await assertFails(setDoc(doc(dbAs('fa1'), `${D}/liveLogs/f1`), {
+      fixtureId: 'f1', by: 'fa1', byName: 'FA', place: 'fourth', updatedAt: serverTimestamp(), changed: 'period',
+      stage: 'halfTime', addedTime: {},
+    }));
+  });
+
+  it('the FA lists the saved sheets of its matches; a club cannot', async () => {
+    await seedMatch({ sheet: true });
+    const list = (db) => getDocs(query(collection(db, `${D}/teamSheets`), where('fixtureId', 'in', ['f1', 'f2'])));
+    await assertSucceeds(list(dbAs('fa1')));
+    await assertFails(list(dbAs('admin2')));
   });
 });
 

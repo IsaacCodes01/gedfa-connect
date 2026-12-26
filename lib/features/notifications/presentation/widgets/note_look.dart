@@ -56,6 +56,8 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.canComeAfterAll => Icons.thumb_up_alt_rounded,
   NotificationKind.officialsChanged => Icons.manage_accounts_rounded,
   NotificationKind.playerMismatch => Icons.face_retouching_off_rounded,
+  NotificationKind.sheetReminder => Icons.notifications_active_rounded,
+  NotificationKind.reportReminder => Icons.notification_important_rounded,
   NotificationKind.teamRequest => AppIcons.teamCrest,
   NotificationKind.playersSubmitted => Icons.person_add_alt_1_rounded,
   NotificationKind.playersResubmitted => Icons.restart_alt_rounded,
@@ -294,6 +296,17 @@ const announcementIcon = Icons.campaign_rounded;
       ),
       _ => (NoteLook.fa, Routes.teamFixtures, fixtures),
     },
+    // HT6: the FA's Remind opens the thing to do
+    NotificationKind.sheetReminder => (
+      NoteLook.fa,
+      Routes.teamSheet(n.targetId!),
+      'Make team sheet',
+    ),
+    NotificationKind.reportReminder => (
+      NoteLook.no,
+      officialMatchRoute(n.targetId!),
+      'Open the match',
+    ),
     // 4b2: the match, where the report is
     NotificationKind.reportToWrite || NotificationKind.reportDueSoon => (
       NoteLook.ref,

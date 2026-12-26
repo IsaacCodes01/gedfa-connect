@@ -54,7 +54,8 @@ class NotificationWriter {
   }
 
   /// For a team's bell (written by the FA). [targetId]: what the note's
-  /// button opens (3.1e1: a player).
+  /// button opens (3.1e1: a player). [groupKey]: one note for each of these
+  /// instead of one for the team (HT6: a reminder for each match).
   void forTeamInBatch(
     WriteBatch batch, {
     required NotificationKind kind,
@@ -62,6 +63,7 @@ class NotificationWriter {
     required String teamName,
     required String name,
     String? targetId,
+    String? groupKey,
   }) {
     final e = _entry(
       audience: 'team:$teamId',
@@ -69,6 +71,7 @@ class NotificationWriter {
       teamId: teamId,
       teamName: teamName,
       name: name,
+      groupKey: groupKey,
       targetId: targetId,
     );
     batch.set(e.ref, e.data, SetOptions(merge: true));
@@ -100,6 +103,7 @@ class NotificationWriter {
     required String uid,
     required String line,
     String? targetId,
+    String groupKey = 'all',
   }) {
     final e = _entry(
       audience: 'person:$uid',
@@ -107,7 +111,7 @@ class NotificationWriter {
       teamId: '',
       teamName: '',
       name: line,
-      groupKey: 'all',
+      groupKey: groupKey,
       targetId: targetId,
     );
     batch.set(e.ref, e.data, SetOptions(merge: true));

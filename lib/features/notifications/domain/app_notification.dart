@@ -31,9 +31,11 @@ enum NotificationKind {
   playerSuspended, // the FA suspends a player for matches (3.1e1)
   playerSuspensionLifted,
   officialsChanged, // a match official changed, from 24 h before (HT2)
+  sheetReminder, // the FA's Remind: no team sheet yet (HT6)
   // For one person: a referee or FA official (3.5a), written by the FA
   appointed,
   appointmentRemoved,
+  reportReminder, // the FA's Remind: the match report is late (HT6)
   // For the FA (written by teams, clubs, invited people)
   teamRequest,
   playersSubmitted,
@@ -237,6 +239,13 @@ class AppNotification {
         NotificationKind.playerMismatch => people == 1
             ? "${splitLine(names.firstOrNull ?? 'A player').$1} doesn't match"
             : "$people players don't match",
+        // One note for each match, so one line
+        NotificationKind.sheetReminder =>
+          'GEDFA reminds you: ${splitLine(names.lastOrNull ?? 'your match').$1}'
+              ' has no team sheet from you',
+        NotificationKind.reportReminder =>
+          'GEDFA reminds you: your report of '
+              '${splitLine(names.lastOrNull ?? 'your match').$1} is late',
         NotificationKind.reportToWrite => 'Write your match report',
         NotificationKind.reportDueSoon => '3 hours left for your match report',
         NotificationKind.reportLate => 'Your match report is late',
@@ -269,6 +278,8 @@ class AppNotification {
       NotificationKind.teamSuspended ||
       NotificationKind.suspensionLifted ||
       NotificationKind.payAccountChanged ||
+      NotificationKind.sheetReminder ||
+      NotificationKind.reportReminder ||
       NotificationKind.reportToWrite ||
       NotificationKind.reportDueSoon ||
       NotificationKind.reportLate ||
@@ -427,6 +438,9 @@ class AppNotification {
               'Recorded by the commissioners for the FA and the match '
               'reports.',
             ),
+      NotificationKind.sheetReminder ||
+      NotificationKind.reportReminder =>
+        splitLine(this.names.lastOrNull ?? '').$2,
       NotificationKind.reportToWrite ||
       NotificationKind.reportDueSoon ||
       NotificationKind.reportLate ||

@@ -12,6 +12,10 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/dashboard/data/dashboard_providers.dart';
+import 'package:gedfa_connect/features/dashboard/data/fa_home_providers.dart';
+import 'package:gedfa_connect/features/match_reports/domain/season_leaders.dart';
+import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
+import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_waiting.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/fa_dashboard_screen.dart';
@@ -82,6 +86,15 @@ Future<void> _pump(
           ),
         ),
         currentUserProvider.overrideWith((ref) => Stream.value(null)),
+        // HT6: the matches have their own tests (fa_home_test.dart)
+        faMatchesProvider.overrideWithValue(const AsyncData(FaMatches())),
+        seasonFixturesProvider.overrideWith((ref) => Stream.value([])),
+        seasonLeadersProvider.overrideWithValue(
+          const AsyncData(SeasonLeaders()),
+        ),
+        reportCountsProvider.overrideWithValue(const ReportCounts()),
+        faBansProvider.overrideWithValue(const {}),
+        personPhoneProvider.overrideWith((ref, uid) => Stream.value(null)),
         leagueSettingsProvider.overrideWith(
           (ref) => Stream.value(const LeagueSettings()),
         ),
@@ -195,10 +208,13 @@ void main() {
         payments: 0,
         correctionsBack: 0,
         lateReports: [duty],
-        reportsToReview: const ['m2', 'm3', 'm4'],
+        reportsToReview: [
+          for (final id in ['m2', 'm3', 'm4'])
+            (fixtureId: id, sentAt: DateTime.now()),
+        ],
       ),
     );
-    expect(find.text('Match reports late'), findsOneWidget);
+    expect(find.text('1 match report is late'), findsOneWidget);
     expect(find.text('RUF v OJO · Yaw Mensah, 2 h late'), findsOneWidget);
     expect(find.text('Match reports to review'), findsOneWidget);
     expect(find.text('4 waiting'), findsOneWidget);

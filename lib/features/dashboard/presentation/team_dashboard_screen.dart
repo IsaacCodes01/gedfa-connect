@@ -8,6 +8,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_home_cards.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
+import 'package:gedfa_connect/features/notifications/data/reminder_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
@@ -444,6 +445,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
                   label:
                       '${sideOf(f).label} · ${formatShortDate(f.kickoffAt!)}',
                   dot: _sheetToDo(f, sheets, now),
+                  bad: 0,
                   child: cards[i],
                 ),
             ],
@@ -569,6 +571,11 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
           now: now,
           sheet: sheets[f.id],
           hasLast: lastSheetFor(f, sheets.values) != null,
+          remindedAt: remindedOf(
+            ref.watch(myNotificationsProvider).value ?? const [],
+            f.id,
+            now,
+          ),
         ),
         if (out.isNotEmpty)
           CantPlayToday(
@@ -585,6 +592,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
           (
             label: '${sideOf(f).label} · ${formatTime(f.kickoffAt!)}',
             dot: _sheetToDo(f, sheets, now),
+            bad: 0,
             child: _column([...match(f), if (withFacts) ...facts(f)]),
           ),
       ],

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
+import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
@@ -52,13 +53,30 @@ class MatchReportRepository {
       .snapshots()
       .map((s) => [for (final d in s.docs) ?_read(d.data())]);
 
-  /// The FA: matches whose report waits for a review.
-  Stream<List<String>> watchToReview(String season) => _db
+  /// The FA: matches whose report waits for a review, the oldest first.
+  Stream<List<WaitingReport>> watchToReview(String season) => _db
       .collection(FirestorePaths.matchReports)
       .where('season', isEqualTo: season)
       .where('status', isEqualTo: ReportStatus.submitted.name)
       .snapshots()
-      .map((s) => [for (final d in s.docs) d.id]);
+      .map((s) {
+        final now = DateTime.now();
+        return [
+          for (final d in s.docs)
+            (
+              fixtureId: d.id,
+              sentAt: (d.data()['sentAt'] as Timestamp?)?.toDate(),
+            ),
+        ]..sort((a, b) => (a.sentAt ?? now).compareTo(b.sentAt ?? now));
+      });
+
+  /// The FA: every approved report of the season (HT6: Season stats).
+  Stream<List<SentReport>> watchApproved(String season) => _db
+      .collection(FirestorePaths.matchReports)
+      .where('season', isEqualTo: season)
+      .where('status', isEqualTo: ReportStatus.approved.name)
+      .snapshots()
+      .map((s) => [for (final d in s.docs) ?_read(d.data())]);
 
   static SentReport? _read(Map<String, dynamic>? m) {
     if (m == null) return null;
@@ -238,6 +256,11 @@ final matchReportRepositoryProvider = Provider<MatchReportRepository>(
 /// is approved: before that the rules refuse it.
 final sentReportProvider = StreamProvider.family<SentReport?, String>(
   (ref, fixtureId) => ref.watch(matchReportRepositoryProvider).watch(fixtureId),
+);
+
+final approvedReportsProvider = StreamProvider<List<SentReport>>(
+  (ref) =>
+      ref.watch(matchReportRepositoryProvider).watchApproved(Season.current),
 );
 
 final reportNotesProvider =

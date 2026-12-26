@@ -34,6 +34,19 @@ class TeamSheetRepository {
       .snapshots()
       .map((snap) => [for (final d in snap.docs) TeamSheet.fromMap(d.data())]);
 
+  /// The FA: which sheets of these matches (at most 30) are saved, as
+  /// (match ID, team ID), live (HT6).
+  Stream<Set<(String, String)>> watchSaved(List<String> fixtureIds) => _db
+      .collection(FirestorePaths.teamSheets)
+      .where('fixtureId', whereIn: fixtureIds)
+      .snapshots()
+      .map(
+        (snap) => {
+          for (final d in snap.docs)
+            (d.data()['fixtureId'] as String, d.data()['teamId'] as String),
+        },
+      );
+
   /// Saves the whole sheet (saving again replaces it). The rules check
   /// the match, the limits, that every player is approved, and the roles:
   /// [roles] fitted to [picks], [numbers] for every picked player, and

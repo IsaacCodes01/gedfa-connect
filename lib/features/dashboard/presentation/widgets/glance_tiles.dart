@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/features/dashboard/data/fa_home_providers.dart';
+import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
@@ -8,20 +14,29 @@ import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 
-/// League at a glance (2.12b): teams, players approved, fees collected
-/// (every FA official sees it) and squads ready. 2 by 2 on phones, 4 in a
-/// row on wide screens. Each tile opens its screen, with the way back to
-/// Home.
-class GlanceTiles extends StatelessWidget {
-  const GlanceTiles({super.key, required this.stats, required this.wide});
+/// League at a glance (2.12b; six tiles since HT6): teams, players
+/// approved, fees collected (every FA official sees it), squads ready,
+/// match reports approved and suspended players. A tap opens the exact
+/// place: only the teams that owe, only the squads that aren't ready.
+class GlanceTiles extends ConsumerWidget {
+  const GlanceTiles({super.key, required this.stats, required this.perRow});
 
   final DashboardStats stats;
-  final bool wide;
+
+  /// 2 on a phone, 3 on a tablet, 6 on a laptop.
+  final int perRow;
+
+  /// New for every tap, so the same tile works twice.
+  static int _taps = 0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = stats;
     final feePercent = s.due == 0 ? 0 : (s.collected * 100 / s.due).round();
+    final reports = ref.watch(reportCountsProvider);
+    final bans = ref.watch(faBansProvider);
+    void go(String Function(int n) route) =>
+        context.go(Routes.fromHome(route(++_taps)));
 
     final tiles = [
       GlanceTile(
@@ -32,17 +47,18 @@ class GlanceTiles extends StatelessWidget {
         detail:
             '${s.bothCompetitions} in both competitions · '
             '${s.suspended} suspended',
-        route: Routes.admin,
+        onTap: () => go(Routes.adminTeamsInLeague),
       ),
       GlanceTile(
         icon: AppIcons.players,
         tone: AccentTone.green,
         value: s.approved,
         label: 'Players approved',
-        detail: '${s.division} Division · ${s.juvenile} Juvenile',
-        chip: s.approvedThisWeek > 0
-            ? '+${s.approvedThisWeek} this week'
-            : null,
+        detail: [
+          '${s.division} Division',
+          '${s.juvenile} Juvenile',
+          if (s.approvedThisWeek > 0) '${s.approvedThisWeek} this week',
+        ].join(' · '),
         route: Routes.adminPlayers,
       ),
       GlanceTile(
@@ -52,12 +68,12 @@ class GlanceTiles extends StatelessWidget {
         prefix: 'GH₵',
         label: 'Fees collected',
         progress: s.due == 0 ? 0 : s.collected / s.due,
-        progressColors: const [AppColors.ghanaGreen, AppColors.greenGlow],
+        progressColors: const [AppColors.tileGold, AppColors.tileGold],
         detail: s.owing == 0
             ? 'Every team has paid ${cedis(Season.fee)}'
-            : '$feePercent% of ${cedis(s.due)} · '
-                  '${s.owing} ${s.owing == 1 ? 'team' : 'teams'} owing',
-        route: Routes.adminFees,
+            : '$feePercent% · ${s.owing} '
+                  '${s.owing == 1 ? 'team still owes' : 'teams still owe'}',
+        onTap: () => go(Routes.adminFeesOwing),
       ),
       GlanceTile(
         icon: Icons.fact_check_rounded,
@@ -66,30 +82,62 @@ class GlanceTiles extends StatelessWidget {
         suffix: 'of ${s.divisionTeams}',
         label: 'Squads ready',
         progress: s.divisionTeams == 0 ? 0 : s.squadsReady / s.divisionTeams,
-        progressColors: const [AppColors.violetInk, AppColors.violetGlow],
-        detail: '${s.squadSize}+ approved Division players',
-        route: Routes.adminPlayers,
+        progressColors: const [AppColors.tileViolet, AppColors.tileViolet],
+        detail: s.notReady.isEmpty
+            ? '${s.squadSize}+ approved Division players'
+            : 'Not yet: ${someNames(s.notReady)}',
+        onTap: () => go(Routes.adminSquadsNotReady),
+      ),
+      GlanceTile(
+        icon: Icons.history_edu_rounded,
+        tone: AccentTone.blue,
+        colour: AppColors.tileTeal,
+        value: reports.approved,
+        suffix: 'of ${reports.played}',
+        label: 'Match reports approved',
+        progress: reports.played == 0 ? 0 : reports.approved / reports.played,
+        progressColors: const [AppColors.tileTeal, AppColors.tileTeal],
+        detail: [
+          'Division league',
+          if (reports.played == 0)
+            'no match played yet'
+          else if (reports.toReview + reports.late_ > 0)
+            [
+              if (reports.toReview > 0) '${reports.toReview} to review',
+              if (reports.late_ > 0) '${reports.late_} late',
+            ].join(', '),
+        ].join(' · '),
+        onTap: () => context.open(Routes.adminReports),
+      ),
+      GlanceTile(
+        icon: Icons.gavel_rounded,
+        tone: AccentTone.red,
+        value: bans.length,
+        label: 'Suspended players',
+        detail: comeBackLine([
+          for (final b in bans.values) b.returnMatch?.kickoffAt,
+        ], ref.watch(minuteProvider)),
+        onTap: () => context.open(Routes.adminSuspended),
       ),
     ];
 
     // Every tile has the same fixed parts, so they line up without being
     // measured (no IntrinsicHeight: on web the font loads late)
-    Widget row(List<Widget> items) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) SizedBox(width: wide ? 16 : 10),
-          Expanded(child: items[i]),
-        ],
-      ],
-    );
-
-    if (wide) return row(tiles);
+    final gap = perRow == 2 ? 10.0 : 14.0;
     return Column(
       children: [
-        row(tiles.sublist(0, 2)),
-        const SizedBox(height: 10),
-        row(tiles.sublist(2)),
+        for (var r = 0; r < tiles.length; r += perRow) ...[
+          if (r > 0) SizedBox(height: gap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = r; i < r + perRow; i++) ...[
+                if (i > r) SizedBox(width: gap),
+                Expanded(child: tiles[i]),
+              ],
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -118,7 +166,11 @@ class GlanceTile extends StatelessWidget {
     this.progress,
     this.progressColors = const [],
     this.tags = const [],
+    this.colour,
   });
+
+  /// Instead of the [tone]'s own colour (teal, HT6).
+  final Color? colour;
 
   final IconData icon;
   final AccentTone tone;
@@ -149,7 +201,7 @@ class GlanceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colour = tone.solid;
+    final colour = this.colour ?? tone.solid;
     final small = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w600,
