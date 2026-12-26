@@ -269,7 +269,10 @@ class _FormState extends ConsumerState<_Form> {
     // Teams in this competition, A to Z
     final teams = [
       for (final t in allTeams)
-        if (t.categories.contains(_category)) t,
+        if (t.categories.contains(_category) &&
+            // Juvenile: only the clubs in this age group (HT3)
+            (_group == null || t.ageGroups.contains(_group)))
+          t,
     ]..sort((a, b) => a.name.compareTo(b.name));
     final byId = {for (final t in allTeams) t.id: t};
 
@@ -384,6 +387,11 @@ class _FormState extends ConsumerState<_Form> {
                         onSelected: (_) => setState(() {
                           _group = g;
                           _round = null;
+                          // A club that isn't in this age group goes
+                          bool plays(String? id) =>
+                              byId[id]?.ageGroups.contains(g) ?? false;
+                          if (!plays(_homeId)) _homeId = null;
+                          if (!plays(_awayId)) _awayId = null;
                         }),
                       ),
                   ],

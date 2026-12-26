@@ -402,7 +402,7 @@ class _StatusCard extends StatelessWidget {
         const SizedBox(height: 10),
         CompetitionChips(
           competitions: request.categories,
-          compact: true,
+          ageGroups: request.ageGroups,
           center: true,
         ),
         const SizedBox(height: 12),

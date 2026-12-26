@@ -170,6 +170,45 @@ service cloud.firestore {
         return exists(leagueDoc()) ? get(leagueDoc()).data.get(field, fallback) : fallback;
       }
 
+      // ---- A club's juvenile age groups (HT3) ----
+      // `juvenileCategories` on a registration and a team: one, two or all
+      // three of U13, U15, U17. A juvenile club from before HT3 has no such
+      // field: it plays in all three.
+      function isAgeGroupList(value) {
+        return value is list
+          && value.size() >= 1
+          && value.size() <= 3
+          && value.hasOnly(['U13', 'U15', 'U17'])
+          && value.toSet().size() == value.size();
+      }
+
+      function ageGroupsOf(team) {
+        return !team.get('categories', []).hasAny(['juvenile'])
+          ? []
+          : (team.get('juvenileCategories', null) == null
+              ? ['U13', 'U15', 'U17']
+              : team.juvenileCategories);
+      }
+
+      function publishedGroupsDoc() {
+        return /databases/$(database)/documents/districts/$(districtId)/settings/publishedGroups;
+      }
+
+      // None of [groups] has its season published yet (each group by
+      // itself: Isaac, 26 Dec 2026)
+      function areGroupsOpen(groups) {
+        return !exists(publishedGroupsDoc())
+          || !groups.hasAny(get(publishedGroupsDoc()).data
+               .get(leagueValue('season', '2026-27'), []));
+      }
+
+      // From [before] to [after]: the groups put in and the groups taken out
+      // must all still be open. The same groups again is always fine.
+      function mayChangeAgeGroups(before, after) {
+        return before.toSet() == after.toSet()
+          || areGroupsOpen(after.removeAll(before).concat(before.removeAll(after)));
+      }
+
       // Juvenile players (2.14): an age group the child may play in, and a
       // parent or guardian. Age = the season's start year - birth year;
       // own group or older (playing up), never younger, never over 17.
@@ -509,7 +548,9 @@ service cloud.firestore {
                            // HT2
                            'canComeAfterAll', 'officialsChanged',
                            // BK: the chairman changed GEDFA's bank account
-                           'payAccountChanged']
+                           'payAccountChanged',
+                           // HT3: the FA changed the juvenile age groups
+                           'ageGroupsChanged']
           // What the note's button opens (3.1e1: a player; MT-h: a match,
           // whose ID can be ~80 characters)
           && isOptionalText(data, 'targetId', 160)
@@ -704,6 +745,24 @@ service cloud.firestore {
         allow create, update: if isFaAdmin()
           && isValidLeagueSettings(request.resource.data)
           && (!touchesChairmanFields() || isChairman());
+      }
+
+      // This season's list grows; nothing is ever taken off it (HT3)
+      function isPublishingGroup() {
+        let season = leagueValue('season', '2026-27');
+        let before = resource == null ? {} : resource.data;
+        return request.resource.data.diff(before).affectedKeys().hasOnly([season])
+          && isAgeGroupList(request.resource.data.get(season, null))
+          && request.resource.data[season].hasAll(before.get(season, []));
+      }
+
+      // settings/publishedGroups (HT3): season -> the juvenile age groups
+      // whose season is published, e.g. { '2026-27': ['U15'] }. Written just
+      // before the matches; from then on nobody changes who plays in that
+      // group. Groups are only ever added.
+      match /settings/publishedGroups {
+        allow get: if isFaAdmin() || isTeamAdmin();
+        allow create, update: if isFaAdmin() && isPublishingGroup();
       }
 
       // settingsLog/{id}: who changed which setting and when. FA only;
@@ -992,7 +1051,8 @@ service cloud.firestore {
             'reviewedAt', 'reviewedBy', 'teamId',
             'clubStatus', 'lastLeague', 'letterUrl', 'licenceUrl', 'licenceType',
             'juvenileKits', 'colours', 'season',
-            'juvenileName', 'juvenileShortName', 'juvenileNameKey'
+            'juvenileName', 'juvenileShortName', 'juvenileNameKey',
+            'juvenileCategories'
           ])
           && isText(data.teamName, 2, 60)
           && (data.get('season', null) == null || isSeason(data.season))
@@ -1013,6 +1073,10 @@ service cloud.firestore {
           && data.categories.size() <= 2
           && data.categories.hasOnly(['division', 'juvenile'])
           && data.categories.toSet().size() == data.categories.size()
+          // Juvenile: the club ticks its age groups (HT3); Division has none
+          && (data.categories.hasAny(['juvenile'])
+              ? isAgeGroupList(data.get('juvenileCategories', null))
+              : data.get('juvenileCategories', null) == null)
           && (!('yearFounded' in data) || data.yearFounded == null
               || (data.yearFounded is int
                   && data.yearFounded >= 1900 && data.yearFounded <= 2100))
@@ -1120,17 +1184,21 @@ service cloud.firestore {
                                     'nameKey', 'reason', 'status', 'askedBy',
                                     'askedByName', 'createdAt', 'updatedAt',
                                     'fromShortName', 'toShortName',
-                                    'juvenileName', 'juvenileShortName'])
+                                    'juvenileName', 'juvenileShortName',
+                                    'juvenileCategories'])
           && changeId == data.teamId + '_' + data.kind
           && data.teamName == team.name
           // Juvenile fields only on their own kinds
           && (data.kind == 'juvenileName'
               || !data.keys().hasAny(['fromShortName', 'toShortName']))
           && (data.kind == 'competition'
-              || !data.keys().hasAny(['juvenileName', 'juvenileShortName']))
-          // "Why" is optional for a juvenile side's name (mockup JS3b)
+              || !data.keys().hasAny(['juvenileName', 'juvenileShortName',
+                                      'juvenileCategories']))
+          // "Why" is optional for a juvenile side's name (mockup JS3b) and
+          // not asked for the age groups (HT3)
           && (isText(data.get('reason', null), 5, 300)
-              || (data.kind == 'juvenileName' && data.get('reason', null) == ''))
+              || (data.kind in ['juvenileName', 'ageGroups']
+                  && data.get('reason', null) == ''))
           && isOptionalText(data, 'askedByName', 80)
           && data.askedBy == request.auth.uid
           && data.status == 'pending'
@@ -1160,6 +1228,11 @@ service cloud.firestore {
                 && data.to in ['division', 'juvenile']
                 && !(data.to in team.categories)
                 && data.from == team.categories
+                // "Add Juvenile" says which age groups (HT3)
+                && (data.to == 'juvenile'
+                    ? (isAgeGroupList(data.get('juvenileCategories', null))
+                       && areGroupsOpen(data.juvenileCategories))
+                    : data.get('juvenileCategories', null) == null)
                 && (data.get('juvenileName', null) == null
                     ? (data.get('juvenileShortName', null) == null
                        && data.get('nameKey', null) == null)
@@ -1167,6 +1240,15 @@ service cloud.firestore {
                        && isOwnJuvenileName(data.juvenileName,
                             data.get('juvenileShortName', null),
                             data.get('nameKey', null), team, data.teamId))))
+              // The age groups (HT3). That a group taken out has no players
+              // is checked when the FA approves.
+              || (data.kind == 'ageGroups'
+                && isAgeGroupList(data.to)
+                && data.from is list
+                && data.from.toSet() == ageGroupsOf(team).toSet()
+                && data.from.size() > 0
+                && data.to.toSet() != data.from.toSet()
+                && mayChangeAgeGroups(data.from, data.to))
               // The juvenile side's name (JSc): its own name, or back to "B"
               // (to = ''). "From" is how it plays now.
               || (data.kind == 'juvenileName'
@@ -1183,6 +1265,20 @@ service cloud.firestore {
                            data.get('nameKey', null), team, data.teamId)))));
       }
 
+      // No approved player on the team's list of [group] (3.1a1). Players
+      // still waiting are checked by the app.
+      function isSquadEmpty(teamId, group) {
+        let path = /databases/$(database)/documents/districts/$(districtId)/squads/$(teamId + '_' + group);
+        return !exists(path) || get(path).data.players.size() == 0;
+      }
+
+      // An age group with approved players is never taken out (HT3)
+      function areSquadsEmpty(teamId, groups) {
+        return (!groups.hasAny(['U13']) || isSquadEmpty(teamId, 'U13'))
+          && (!groups.hasAny(['U15']) || isSquadEmpty(teamId, 'U15'))
+          && (!groups.hasAny(['U17']) || isSquadEmpty(teamId, 'U17'));
+      }
+
       // The FA approves: the team really has the new value after the batch
       // (and a new name is reserved for the club).
       function isTeamChangeApplied(change) {
@@ -1194,10 +1290,20 @@ service cloud.firestore {
           || (change.kind == 'logo' && team.logoUrl == change.to)
           || (change.kind == 'competition'
               && change.to in team.categories
+              // Requests from before HT3 don't say: all three
+              && team.get('juvenileCategories', null)
+                   == (change.to == 'juvenile'
+                        ? change.get('juvenileCategories', null)
+                        : get(teamDoc(change.teamId)).data.get('juvenileCategories', null))
               && team.get('juvenileName', null) == change.get('juvenileName', null)
               && team.get('juvenileShortName', null) == change.get('juvenileShortName', null)
               && (change.get('nameKey', null) == null
                   || getAfter(teamNameDoc(change.nameKey)).data.uid == team.requestUid))
+          // HT3: the age groups, and those taken out have no players
+          || (change.kind == 'ageGroups'
+              && team.get('juvenileCategories', null) == change.to
+              && areSquadsEmpty(change.teamId,
+                   ageGroupsOf(get(teamDoc(change.teamId)).data).removeAll(change.to)))
           // JSc: the own name (reserved for the club), or "B" (no name)
           || (change.kind == 'juvenileName'
               && (change.to == ''
@@ -2390,6 +2496,23 @@ service cloud.firestore {
           && getAfter(change).data.status == 'approved';
       }
 
+      // HT3: the team's juvenile age groups change, and nothing else. By a
+      // request the FA approves (that rule checks the squads are empty) or
+      // by the FA itself. League settings' Repair writes all three on an old
+      // club this way too: for the rules that is no change.
+      function isAgeGroupsChange(teamId) {
+        let before = ageGroupsOf(resource.data);
+        let after = request.resource.data.get('juvenileCategories', null);
+        return request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['juvenileCategories', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && before.size() > 0
+          && isAgeGroupList(after)
+          && mayChangeAgeGroups(before, after)
+          && (isApprovingChange(teamId, 'ageGroups')
+              || areSquadsEmpty(teamId, before.removeAll(after)));
+      }
+
       // 2.10b: the FA applies an approved change to the team. Only the
       // fields of that one kind change, to exactly what the team asked.
       function isFaTeamChange(teamId) {
@@ -2419,8 +2542,14 @@ service cloud.firestore {
                 && isApprovingChange(teamId, 'juvenileName'))
               || (changed.hasAny(['categories'])
                 && changed.hasOnly(['categories', 'juvenileKits', 'juvenileName',
-                                    'juvenileShortName', 'updatedAt'])
+                                    'juvenileShortName', 'juvenileCategories',
+                                    'updatedAt'])
                 && isApprovingChange(teamId, 'competition')
+                // HT3: joining the Juvenile only in groups still open (the
+                // groups themselves: isTeamChangeApplied)
+                && (!('juvenileCategories' in changed)
+                    || (isAgeGroupList(after.juvenileCategories)
+                        && areGroupsOpen(after.juvenileCategories)))
                 && after.categories.size() == 2
                 && after.categories.toSet() == before.categories.toSet()
                      .union([get(teamChangeDoc(teamId, 'competition')).data.to].toSet())
@@ -2477,6 +2606,9 @@ service cloud.firestore {
         // approves (2.10b)
         allow update: if isFaAdmin() && isFaTeamChange(teamId);
 
+        // The juvenile age groups (HT3)
+        allow update: if isFaAdmin() && isAgeGroupsChange(teamId);
+
         // The FA corrects a mistake itself, with a log line (2.11a)
         allow update: if isFaAdmin() && isFaCorrection(teamId);
 
@@ -2521,6 +2653,9 @@ service cloud.firestore {
                == getAfter(teamRequestDoc(request.resource.data.requestUid)).data.get('juvenileName', null)
           && request.resource.data.get('juvenileShortName', null)
                == getAfter(teamRequestDoc(request.resource.data.requestUid)).data.get('juvenileShortName', null)
+          // The age groups too (HT3)
+          && request.resource.data.get('juvenileCategories', null)
+               == getAfter(teamRequestDoc(request.resource.data.requestUid)).data.get('juvenileCategories', null)
           && request.resource.data.createdAt == request.time;
 
         // ---------- teams/{teamId}/jerseys/{jerseyId} ----------
@@ -2767,6 +2902,8 @@ service cloud.firestore {
           && after.approvedAt == request.time
           && after.get('rejectionReason', null) == null
           && groupIndex(after.ageGroup) >= groupIndex(before.ageGroup)
+          // Moving up only to a group the club has entered (HT3)
+          && after.ageGroup in ageGroupsOf(get(teamDoc(after.teamId)).data)
           && isValidAgeGroup(after)
           && getAfter(jerseyDoc(after.teamId, jerseyIdOf(after))).data.playerId == playerId
           && ((before.get('playerCode', null) != null
@@ -3254,6 +3391,10 @@ service cloud.firestore {
           && hasReservations(request.resource.data, playerId)
           && get(teamDoc(request.resource.data.teamId)).data.categories
                .hasAny([request.resource.data.category])
+          // A child only in an age group the club has entered (HT3)
+          && (request.resource.data.category == 'division'
+              || request.resource.data.ageGroup
+                   in ageGroupsOf(get(teamDoc(request.resource.data.teamId)).data))
           && request.resource.data.status == 'pending'
           && !('notEligible' in request.resource.data)
           && !('screeningDayId' in request.resource.data)
@@ -3275,6 +3416,9 @@ service cloud.firestore {
           && hasReservations(request.resource.data, playerId)
           && request.resource.data.teamId == resource.data.teamId
           && request.resource.data.category == resource.data.category
+          && (request.resource.data.category == 'division'
+              || request.resource.data.ageGroup
+                   in ageGroupsOf(get(teamDoc(request.resource.data.teamId)).data))
           && request.resource.data.get('playerCode', null) == resource.data.get('playerCode', null)
           && request.resource.data.get('approvedAt', null) == resource.data.get('approvedAt', null)
           && request.resource.data.get('approvedBy', null) == resource.data.get('approvedBy', null)

@@ -307,6 +307,7 @@ class _DetailsCard extends StatelessWidget {
         NotificationKind.changeApproved ||
         NotificationKind.changeRefused ||
         NotificationKind.teamCorrected ||
+        NotificationKind.ageGroupsChanged ||
         NotificationKind.registrationChanged =>
           Icons.edit_note_rounded,
         _ => Icons.person_outline_rounded,

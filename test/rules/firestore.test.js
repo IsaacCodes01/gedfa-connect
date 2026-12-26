@@ -136,6 +136,9 @@ function sendTeamRequest(db, uid, changes = {}, { reserveJuvenile = true } = {})
     status: 'pending',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    // HT3: a juvenile club ticks its age groups
+    ...((changes.categories ?? []).includes('juvenile')
+      ? { juvenileCategories: ['U13', 'U15', 'U17'] } : {}),
     ...changes,
   };
   const batch = writeBatch(db);
@@ -2409,7 +2412,7 @@ describe('Change requests (2.10b)', () => {
       name: { from: 'Royal Unique FC', to: 'Royal Unique Stars FC', nameKey: 'royal-unique-stars-fc' },
       shortName: { from: 'RUFC', to: 'RUSF' },
       logo: { from: 'https://example.com/logo.png', to: 'https://example.com/logo-2.jpg' },
-      competition: { from: ['division'], to: 'juvenile' },
+      competition: { from: ['division'], to: 'juvenile', juvenileCategories: ['U13', 'U15', 'U17'] },
     }[kind],
     reason: 'The club merged with Fetteh Stars this season.',
     status: 'pending',
@@ -2574,7 +2577,9 @@ describe('Change requests (2.10b)', () => {
     const db = dbAs('fa1');
     const batch = writeBatch(db);
     decided(db, batch, 'competition', 'approved');
-    teamUpdate(db, batch, { categories: ['division', 'juvenile'] });
+    teamUpdate(db, batch, {
+      categories: ['division', 'juvenile'], juvenileCategories: ['U13', 'U15', 'U17'],
+    });
     await assertSucceeds(batch.commit());
   });
 
@@ -2583,7 +2588,7 @@ describe('Change requests (2.10b)', () => {
       const db = context.firestore();
       await updateDoc(doc(db, `${D}/teams/royal`), { categories: ['juvenile'] });
       await setDoc(doc(db, `${D}/teamChanges/royal_competition`), {
-        ...changeData('competition', { from: ['juvenile'], to: 'division' }),
+        ...without(changeData('competition', { from: ['juvenile'], to: 'division' }), 'juvenileCategories'),
         createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
       });
     });
@@ -2626,6 +2631,238 @@ describe('Change requests (2.10b)', () => {
   });
 });
 
+// ---------- Juvenile age groups (HT3) ----------
+
+describe('Juvenile age groups (HT3)', () => {
+  const PUBLISHED = `${D}/settings/publishedGroups`;
+  const seedDoc = (path, data) => testEnv.withSecurityRulesDisabled((context) =>
+    setDoc(doc(context.firestore(), path), data));
+
+  const club = (changes = {}) => ({
+    name: 'Royal Unique FC', shortName: 'RUFC', categories: ['division', 'juvenile'],
+    kits: KITS, juvenileKits: KITS, adminUids: ['admin1'], requestUid: 'admin1',
+    updatedAt: Timestamp.now(), ...changes,
+  });
+
+  beforeEach(() => seedDoc(`${D}/teams/royal`, club({ juvenileCategories: ['U13', 'U17'] })));
+
+  const request = (changes = {}) => ({
+    teamId: 'royal', teamName: 'Royal Unique FC', kind: 'ageGroups',
+    from: ['U13', 'U17'], to: ['U13', 'U15', 'U17'], reason: '', status: 'pending',
+    askedBy: 'admin1', askedByName: 'Kwame Asante',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...changes,
+  });
+  const ask = (db, changes = {}) =>
+    setDoc(doc(db, `${D}/teamChanges/royal_ageGroups`), request(changes));
+  const seedAsk = (changes = {}) => seedDoc(`${D}/teamChanges/royal_ageGroups`,
+    { ...request(), createdAt: Timestamp.now(), updatedAt: Timestamp.now(), ...changes });
+
+  /** The FA's approval as the app sends it: request + team + bell note. */
+  const approveGroups = (db, groups, { kind = 'ageGroups', team = {} } = {}) => {
+    const batch = writeBatch(db);
+    batch.update(doc(db, `${D}/teamChanges/royal_${kind}`), {
+      status: 'approved', reviewedBy: 'fa1',
+      reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, `${D}/teams/royal`),
+      { juvenileCategories: groups, updatedAt: serverTimestamp(), ...team });
+    batch.set(doc(db, `${D}/notifications/team-royal_changeApproved_royal_d`), {
+      audience: 'team:royal', kind: 'changeApproved', teamId: 'royal', teamName: 'Royal Unique FC',
+      names: arrayUnion('Age groups'), count: increment(1), day: '2026-12-26', updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return batch.commit();
+  };
+
+  /** The FA changes them itself, with the team's bell. */
+  const setGroups = (db, groups, team = {}) => {
+    const batch = writeBatch(db);
+    batch.update(doc(db, `${D}/teams/royal`),
+      { juvenileCategories: groups, updatedAt: serverTimestamp(), ...team });
+    batch.set(doc(db, `${D}/notifications/team-royal_ageGroupsChanged_royal_d`), {
+      audience: 'team:royal', kind: 'ageGroupsChanged', teamId: 'royal', teamName: 'Royal Unique FC',
+      names: arrayUnion('U13'), count: increment(1), day: '2026-12-26', updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return batch.commit();
+  };
+
+  const seedSquad = (group, players) => seedDoc(`${D}/squads/royal_${group}`,
+    { teamId: 'royal', group, players, changed: 'j9', updatedAt: Timestamp.now() });
+
+  it('registration: a juvenile club ticks one, two or three age groups', async () => {
+    for (const groups of [['U15'], ['U13', 'U17'], ['U13', 'U15', 'U17']]) {
+      await assertSucceeds(sendTeamRequest(dbAs('newbie'), 'newbie',
+        { categories: ['juvenile'], juvenileCategories: groups }));
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), `${D}/teamRequests/newbie`));
+        await deleteDoc(doc(context.firestore(), `${D}/teamNames/test-united`));
+      });
+    }
+  });
+
+  it('registration: none, unknown or twice the same is refused; Division has none', async () => {
+    const send = (changes) => sendTeamRequest(dbAs('newbie'), 'newbie', changes);
+    for (const groups of [null, [], ['U14'], ['U13', 'U13'], 'U13']) {
+      await assertFails(send({ categories: ['juvenile'], juvenileCategories: groups }));
+    }
+    await assertFails(send({ categories: ['division'], juvenileCategories: ['U13'] }));
+    await assertSucceeds(send({ categories: ['division'], juvenileCategories: null }));
+  });
+
+  it('approval copies the age groups exactly as registered', async () => {
+    await testEnv.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), `${D}/teamRequests/applicant`), { juvenileCategories: ['U15'] }));
+    await assertFails(approve(dbAs('fa1')));
+    await assertFails(approve(dbAs('fa1'), { team: { juvenileCategories: ['U13', 'U15'] } }));
+    await assertSucceeds(approve(dbAs('fa1'), { team: { juvenileCategories: ['U15'] } }));
+  });
+
+  it('a child is only added in an age group the club has entered', async () => {
+    await assertSucceeds(addPlayer(dbAs('admin1'), 'j1', juvenileData()));
+    const other = { fullName: 'Ama Owusu', playerKey: 'ama-owusu_2015-03-03_juvenile', jerseyNo: 4 };
+    await assertFails(addPlayer(dbAs('admin1'), 'j2', juvenileData({ ...other, ageGroup: 'U15' })));
+    await assertSucceeds(addPlayer(dbAs('admin1'), 'j2', juvenileData({ ...other, ageGroup: 'U17' })));
+  });
+
+  it('the team cannot move a child to an age group it has not entered', async () => {
+    await addPlayer(dbAs('admin1'), 'j1', juvenileData());
+    const move = (group) => {
+      const db = dbAs('admin1');
+      const batch = writeBatch(db);
+      batch.update(doc(db, `${D}/players/j1`), { ageGroup: group, updatedAt: serverTimestamp() });
+      batch.delete(doc(db, `${D}/teams/royal/jerseys/juvenile-U13-9`));
+      batch.set(doc(db, `${D}/teams/royal/jerseys/juvenile-${group}-9`),
+        { playerId: 'j1', createdAt: serverTimestamp() });
+      return batch.commit();
+    };
+    await assertFails(move('U15'));
+    await assertSucceeds(move('U17'));
+  });
+
+  it('at screening a child is only moved up to an entered age group', async () => {
+    await seedDay('day1', 1);
+    await addPlayer(dbAs('admin1'), 'j1', juvenileData());
+    const pass = (group) => passJuvenile(dbAs('fa1'), 'j1', { code: `GJ${YY}-0001`, next: 2, group });
+    await assertFails(pass('U15'));
+    await assertSucceeds(pass('U17'));
+  });
+
+  it('the team asks for other age groups, without a reason', async () => {
+    const db = dbAs('admin1');
+    await assertFails(ask(db, { from: ['U13'] }));
+    await assertFails(ask(db, { to: ['U17', 'U13'] })); // the same ones
+    await assertFails(ask(db, { to: [] }));
+    await assertFails(ask(db, { to: ['U13', 'U19'] }));
+    await assertFails(ask(dbAs('admin2')));
+    await assertSucceeds(ask(db));
+  });
+
+  it('a club from before HT3 plays in all three', async () => {
+    await seedDoc(`${D}/teams/royal`, club());
+    const db = dbAs('admin1');
+    await assertFails(ask(db, { from: ['U13'], to: ['U15'] }));
+    await assertSucceeds(ask(db, { from: ['U13', 'U15', 'U17'], to: ['U15'] }));
+    await assertSucceeds(addPlayer(db, 'j1', juvenileData({ ageGroup: 'U15' })));
+  });
+
+  it('a Division club has no age groups to change', async () => {
+    await seedDoc(`${D}/teams/royal`, club({ categories: ['division'], juvenileKits: null }));
+    await assertFails(ask(dbAs('admin1'), { from: [] }));
+    await assertFails(setGroups(dbAs('fa1'), ['U13']));
+  });
+
+  it('the FA approves: the team gets exactly what it asked for', async () => {
+    await seedAsk();
+    await assertFails(approveGroups(dbAs('fa1'), ['U13', 'U15']));
+    await assertFails(approveGroups(dbAs('fa1'), ['U13', 'U15', 'U17'], { team: { town: 'Apam' } }));
+    await assertFails(approveGroups(dbAs('admin1'), ['U13', 'U15', 'U17']));
+    await assertSucceeds(approveGroups(dbAs('fa1'), ['U13', 'U15', 'U17']));
+  });
+
+  it('two age groups swapped for one, both squads looked at (the most lookups)', async () => {
+    await seedDoc(`${D}/settings/league`, { season: '2026-27' });
+    await seedDoc(PUBLISHED, { '2025-26': ['U13', 'U15', 'U17'] });
+    await seedAsk({ to: ['U15'] });
+    await seedSquad('U13', {});
+    await seedSquad('U17', { j9: true });
+    await assertFails(approveGroups(dbAs('fa1'), ['U15']));
+    await seedSquad('U17', {});
+    await assertSucceeds(approveGroups(dbAs('fa1'), ['U15']));
+  });
+
+  it('the FA changes them itself, with a note to the team', async () => {
+    await assertFails(setGroups(dbAs('admin1'), ['U13']));
+    await assertFails(setGroups(dbAs('fa1'), []));
+    await assertFails(setGroups(dbAs('fa1'), ['U13'], { shortName: 'RUX' }));
+    await seedSquad('U17', { j9: true });
+    await assertFails(setGroups(dbAs('fa1'), ['U13']));
+    await assertSucceeds(setGroups(dbAs('fa1'), ['U15', 'U17']));
+  });
+
+  it('each group by itself: a published U15 is fixed, the others still change', async () => {
+    await seedDoc(PUBLISHED, { '2026-27': ['U15'] });
+    await assertFails(ask(dbAs('admin1')));
+    await assertFails(setGroups(dbAs('fa1'), ['U13', 'U15', 'U17']));
+    await assertSucceeds(setGroups(dbAs('fa1'), ['U13']));
+    await seedDoc(`${D}/teams/royal`, club({ juvenileCategories: ['U13', 'U15'] }));
+    await assertFails(setGroups(dbAs('fa1'), ['U13']));
+    await assertSucceeds(setGroups(dbAs('fa1'), ['U15', 'U17']));
+  });
+
+  it('published after the team asked: the FA can no longer approve', async () => {
+    await seedAsk();
+    await seedDoc(PUBLISHED, { '2026-27': ['U15'] });
+    await assertFails(approveGroups(dbAs('fa1'), ['U13', 'U15', 'U17']));
+  });
+
+  it('Repair writes all three on an old club, also after a season is published', async () => {
+    await seedDoc(`${D}/teams/royal`, club());
+    await seedDoc(PUBLISHED, { '2026-27': ['U13', 'U15', 'U17'] });
+    await seedSquad('U13', { j9: true });
+    const write = (groups) => updateDoc(doc(dbAs('fa1'), `${D}/teams/royal`),
+      { juvenileCategories: groups, updatedAt: serverTimestamp() });
+    await assertFails(write(['U13']));
+    await assertSucceeds(write(['U13', 'U15', 'U17']));
+  });
+
+  it('"Add Juvenile" says which age groups; the approval writes them', async () => {
+    await seedDoc(`${D}/teams/royal`, club({ categories: ['division'], juvenileKits: null }));
+    const add = (changes) => setDoc(doc(dbAs('admin1'), `${D}/teamChanges/royal_competition`), {
+      ...request(), kind: 'competition', from: ['division'], to: 'juvenile',
+      reason: 'We now have a youth side.', ...changes,
+    });
+    await assertFails(add({}));
+    await assertFails(add({ juvenileCategories: [] }));
+    await seedDoc(PUBLISHED, { '2026-27': ['U17'] });
+    await assertFails(add({ juvenileCategories: ['U15', 'U17'] }));
+    await assertSucceeds(add({ juvenileCategories: ['U15'] }));
+    const both = { categories: ['division', 'juvenile'] };
+    await assertFails(approveGroups(dbAs('fa1'), ['U13'], { kind: 'competition', team: both }));
+    await assertSucceeds(approveGroups(dbAs('fa1'), ['U15'], { kind: 'competition', team: both }));
+  });
+
+  it('only the FA marks a group\'s season as published, and never unmarks it', async () => {
+    const mark = (uid, data) => setDoc(doc(dbAs(uid), PUBLISHED), data, { merge: true });
+    await assertFails(mark('admin1', { '2026-27': ['U15'] }));
+    await assertFails(mark('fa1', { '2026-27': ['U19'] }));
+    await assertFails(mark('fa1', { season: ['U15'] }));
+    await assertSucceeds(mark('fa1', { '2026-27': arrayUnion('U15') }));
+    await assertSucceeds(mark('fa1', { '2026-27': arrayUnion('U13') }));
+    await assertFails(mark('fa1', { '2026-27': ['U13'] }));
+    // The next season starts its own list, once it is the live one
+    await assertFails(mark('fa1', { '2027-28': ['U13'] }));
+    await seedDoc(`${D}/settings/league`, { season: '2027-28' });
+    await assertSucceeds(mark('fa1', { '2027-28': ['U13'] }));
+    await assertSucceeds(getDoc(doc(dbAs('admin1'), PUBLISHED)));
+    await assertFails(getDoc(doc(dbAs('newbie'), PUBLISHED)));
+  });
+
+  it('only the FA tells the team its age groups changed', async () => {
+    const note = { audience: 'team:royal', kind: 'ageGroupsChanged', teamId: 'royal' };
+    await assertSucceeds(notify(dbAs('fa1'), 'team-royal_ageGroupsChanged_a', note));
+    await assertFails(notify(dbAs('admin1'), 'team-royal_ageGroupsChanged_b', note));
+  });
+});
+
 // ---------- Juvenile side names: ask the FA (JSc) ----------
 
 describe('Juvenile side name requests (JSc)', () => {
@@ -2661,6 +2898,9 @@ describe('Juvenile side name requests (JSc)', () => {
     teamName: teamId === 'royal' ? 'Royal Unique FC' : 'Gomoa Stars',
     kind,
     ...(kind === 'juvenileName' ? OWN : {}),
+    // "Add Juvenile" says which age groups (HT3)
+    ...(kind === 'competition' && changes.to === 'juvenile'
+      ? { juvenileCategories: ['U13', 'U15', 'U17'] } : {}),
     reason: 'Our academy is known as the Colts',
     status: 'pending',
     askedBy: teamId === 'royal' ? 'admin1' : 'admin2',
@@ -2820,7 +3060,7 @@ describe('Juvenile side name requests (JSc)', () => {
       from: ['division'], to: 'juvenile',
       juvenileName: 'Royal Unique Colts', juvenileShortName: 'RUC', nameKey: 'royal-unique-colts',
     }, 'competition');
-    const team = { categories: ['division', 'juvenile'] };
+    const team = { categories: ['division', 'juvenile'], juvenileCategories: ['U13', 'U15', 'U17'] };
     // Without the name the team would play as "B": not what was approved
     await assertFails(approve(dbAs('fa1'), { kind: 'competition', team, reserve: null }));
     await assertSucceeds(approve(dbAs('fa1'), {

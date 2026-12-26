@@ -144,6 +144,10 @@ class FirestorePaths {
 
   static const leagueSettings = '$district/settings/league';
 
+  /// Season -> the juvenile age groups whose season is published (HT3):
+  /// `{ '2026-27': ['U15'] }`. Those groups' clubs are fixed.
+  static const publishedGroups = '$district/settings/publishedGroups';
+
   /// Who changed which league setting, and when (2.13d). FA only.
   static const settingsLog = '$district/settingsLog';
 

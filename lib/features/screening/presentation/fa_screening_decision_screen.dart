@@ -23,6 +23,7 @@ import 'package:gedfa_connect/features/screening/data/screening_repository.dart'
 import 'package:gedfa_connect/features/screening/domain/screening_day.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 
 /// The ghana green of the "Pass … and next" button (board J4)
 const _passGreen = AppColors.ghanaGreen;
@@ -308,10 +309,16 @@ class _FaScreeningDecisionScreenState
     final idPrefix =
         'GJ${(DateTime.now().toUtc().year % 100).toString().padLeft(2, '0')}-';
 
-    // Passing: the registered group or an older one, never younger
+    // Passing: the registered group or an older one the club has entered
+    // (HT3), never younger
+    final entered =
+        ref.watch(teamByIdProvider(child.teamId)).value?.ageGroups ??
+        AgeGroup.values;
     final options = [
       for (final group in AgeGroup.values)
-        if (group.index >= registered.index) group,
+        if (group == registered ||
+            (group.index > registered.index && entered.contains(group)))
+          group,
     ];
 
     return ListView(

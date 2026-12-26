@@ -119,8 +119,9 @@ class FaPaymentCard extends ConsumerWidget {
               minHeight: 8,
               color: greens.line,
               backgroundColor: scheme.outline.withValues(alpha: 0.4),
-              semanticsLabel: 'Season fee paid',
-              semanticsValue:
+              // The spoken value must be a number: the bar says its percent
+              semanticsLabel:
+                  'Season fee paid: '
                   '${cedis(summary.confirmed)} of ${cedis(Season.fee)}',
             ),
           ),

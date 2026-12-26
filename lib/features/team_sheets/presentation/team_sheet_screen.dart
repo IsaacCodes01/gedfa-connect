@@ -930,7 +930,8 @@ class _BuilderState extends ConsumerState<_Builder> {
           hasKeeper: roles.goalkeeperId != null,
           // "U15 3 / 5", "U13 1 / 1" in a U17 match (MS6)
           playUp: [
-            for (final g in AgeGroup.values)
+            // Only the age groups the club has entered (HT3)
+            for (final g in widget.team.ageGroups)
               if (playUpLimit(f.ageGroup, g) case final limit?)
                 (
                   g.label,

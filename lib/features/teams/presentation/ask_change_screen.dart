@@ -12,10 +12,14 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
+import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/age_group_chips.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/change_status_note.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/juvenile_name_picker.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/logo_picker.dart';
@@ -91,6 +95,9 @@ class _FormState extends ConsumerState<_Form> {
   Uint8List? _logoBytes;
   String _logoType = 'image/jpeg';
   bool _addCompetition = true;
+
+  /// "Add Juvenile": which age groups (HT3)
+  final _ageGroups = <AgeGroup>{};
   bool _showErrors = false;
   bool _busy = false;
 
@@ -104,6 +111,8 @@ class _FormState extends ConsumerState<_Form> {
           if (switch (kind) {
             TeamChangeKind.competition => !_both,
             TeamChangeKind.juvenileName => _both,
+            // Its own sheet, from the Competitions row (HT3)
+            TeamChangeKind.ageGroups => false,
             _ => true,
           })
             kind,
@@ -153,6 +162,9 @@ class _FormState extends ConsumerState<_Form> {
           'Choose the new logo first.',
         TeamChangeKind.competition when !_addCompetition =>
           'Tick "Add ${_toAdd.label}" to send the request.',
+        TeamChangeKind.competition
+            when _toAdd == Competition.juvenile && _ageGroups.isEmpty =>
+          noAgeGroupText,
         TeamChangeKind.juvenileName
             when !_juvenileOwn && !_team.hasOwnJuvenileName =>
           'Your juvenile sides already play as "B".',
@@ -180,6 +192,7 @@ class _FormState extends ConsumerState<_Form> {
         TeamChangeKind.name => _name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
         TeamChangeKind.shortName => _shortName.text.trim(),
         TeamChangeKind.competition => _toAdd.name,
+        TeamChangeKind.ageGroups => '',
         // Its own name, or '' to go back to "B"
         TeamChangeKind.juvenileName => _juvenileOwn ? _cleanJuvenileName : '',
         // The new logo goes up first; the request keeps its link
@@ -207,6 +220,10 @@ class _FormState extends ConsumerState<_Form> {
             _kind == TeamChangeKind.competition && _sendsJuvenileName
             ? _juvenileShortName.text.trim().toUpperCase()
             : null,
+        ageGroups: _kind == TeamChangeKind.competition &&
+                _toAdd == Competition.juvenile
+            ? JuvenileGroups.inOrder(_ageGroups)
+            : const [],
       );
       if (!mounted) return;
       AppToast.success(context, "Sent to the FA. You'll see the answer here.");
@@ -216,6 +233,33 @@ class _FormState extends ConsumerState<_Form> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// "Add Juvenile": the same question as at registration (HT3). A group
+  /// whose season is published can't be joined any more.
+  Widget _ageGroupQuestion(bool enabled) {
+    final published =
+        ref.watch(publishedGroupsProvider).value ?? const <AgeGroup>{};
+    return AgeGroupQuestion(
+      chosen: _ageGroups,
+      notes: {for (final g in published) g: 'published'},
+      onToggle: !enabled
+          ? null
+          : (group) {
+              final why = whyGroupIsFixed(
+                group,
+                entered: false,
+                published: published,
+              );
+              if (why != null) {
+                AppToast.warning(context, why);
+                return;
+              }
+              setState(() {
+                if (!_ageGroups.remove(group)) _ageGroups.add(group);
+              });
+            },
+    );
   }
 
   // ---------- Build ----------
@@ -437,6 +481,9 @@ class _FormState extends ConsumerState<_Form> {
             onChanged: enabled
                 ? (value) => setState(() => _addCompetition = value)
                 : null,
+            below: _toAdd == Competition.juvenile && _addCompetition
+                ? _ageGroupQuestion(enabled)
+                : null,
           ),
           // Adding Juvenile: how the juvenile sides will be called ("B"
           // unless the club picks its own name, JSc)
@@ -448,6 +495,7 @@ class _FormState extends ConsumerState<_Form> {
               ownName: _addJuvenileOwn,
               onOwnNameChanged: (value) =>
                   setState(() => _addJuvenileOwn = value),
+              ageGroups: _ageGroups,
               name: _juvenileName,
               shortName: _juvenileShortName,
               enabled: enabled,
@@ -456,6 +504,8 @@ class _FormState extends ConsumerState<_Form> {
             ),
           ],
         ],
+      // Asked from the Competitions row, never here (HT3)
+      TeamChangeKind.ageGroups => const <Widget>[],
       // The juvenile side's name (mockup JS3b)
       TeamChangeKind.juvenileName => [
           Text(
@@ -540,17 +590,21 @@ class _KindChip extends StatelessWidget {
   }
 }
 
-/// ☑ Add Juvenile (U13 / U15 / U17): what happens after approval.
+/// ☑ Add Juvenile: what happens after approval, and its age groups.
 class _AddCompetitionBox extends StatelessWidget {
   const _AddCompetitionBox({
     required this.competition,
     required this.checked,
     required this.onChanged,
+    this.below,
   });
 
   final Competition competition;
   final bool checked;
   final ValueChanged<bool>? onChanged;
+
+  /// The age groups, under a ticked "Add Juvenile" (HT3)
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -567,7 +621,7 @@ class _AddCompetitionBox extends StatelessWidget {
           width: checked ? 2 : 1,
         ),
       ),
-      child: InkWell(
+      child: _withBelow(InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onChanged == null ? null : () => onChanged!(!checked),
         child: Padding(
@@ -585,9 +639,7 @@ class _AddCompetitionBox extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      juvenile
-                          ? 'Add Juvenile (${Competition.juvenileAgeGroups.join(' / ')})'
-                          : 'Add Division',
+                      juvenile ? 'Add Juvenile' : 'Add Division',
                       style: textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
@@ -607,7 +659,22 @@ class _AddCompetitionBox extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
+    );
+  }
+
+  Widget _withBelow(Widget box) {
+    final below = this.below;
+    if (below == null) return box;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        box,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: below,
+        ),
+      ],
     );
   }
 }

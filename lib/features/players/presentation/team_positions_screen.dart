@@ -57,7 +57,15 @@ class TeamPositionsScreen extends ConsumerStatefulWidget {
 
 class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
   Competition? _competition; // null = the team's first competition
-  AgeGroup _ageGroup = AgeGroup.u13; // Juvenile: one age group at a time
+  AgeGroup? _chosenGroup; // Juvenile: one age group at a time
+
+  /// The age group shown: always one the club has entered (HT3)
+  AgeGroup get _ageGroup {
+    final groups = ref.read(myTeamProvider).value?.ageGroups ?? const [];
+    return groups.contains(_chosenGroup)
+        ? _chosenGroup!
+        : groups.firstOrNull ?? AgeGroup.u13;
+  }
   PositionGroup? _group; // null = All
   Availability? _filter; // null = everyone
   bool _searching = false;
@@ -146,7 +154,7 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
           if (!isDivision) ...[
             FilterPills<AgeGroup>(
               pills: [
-                for (final g in AgeGroup.values)
+                for (final g in team?.ageGroups ?? const <AgeGroup>[])
                   FilterPill(
                     g,
                     g.label,
@@ -155,7 +163,7 @@ class _TeamPositionsScreenState extends ConsumerState<TeamPositionsScreen> {
               ],
               selected: _ageGroup,
               onChanged: (g) => setState(() {
-                _ageGroup = g;
+                _chosenGroup = g;
                 _filter = null;
                 _group = null;
               }),

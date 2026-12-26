@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/teams/presentation/widgets/colour_pair_ro
 import 'package:gedfa_connect/features/teams/presentation/widgets/kit_thumb.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/officials_editor.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/competition_picker.dart';
 
@@ -39,6 +40,7 @@ class ReviewStep extends StatelessWidget {
     required this.email,
     this.logoUrl,
     required this.competitions,
+    required this.ageGroups,
     this.juvenileSide,
     required this.clubStatus,
     required this.lastLeague,
@@ -68,6 +70,7 @@ class ReviewStep extends StatelessWidget {
   final String email;
   final String? logoUrl;
   final Set<Competition> competitions;
+  final Set<AgeGroup> ageGroups;
 
   /// Clubs in both: "Royal Unique FC B · RUF B" or the own name (JSb)
   final String? juvenileSide;
@@ -140,7 +143,10 @@ class ReviewStep extends StatelessWidget {
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 6),
-                    CompetitionChips(competitions: competitions),
+                    CompetitionChips(
+                      competitions: competitions,
+                      ageGroups: ageGroups,
+                    ),
                     const SizedBox(height: 12),
                     _ReviewRow(label: 'Team name', value: teamName),
                     _ReviewRow(label: 'Short name', value: shortName),

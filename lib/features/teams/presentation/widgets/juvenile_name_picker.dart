@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/team_name_key.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/b_side_ring.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/choice_card.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
@@ -29,6 +31,7 @@ class JuvenileNamePicker extends StatelessWidget {
     this.nameError,
     this.onNameChanged,
     this.compact = false,
+    this.ageGroups = AgeGroup.values,
     this.currentName,
     this.currentShortName,
   });
@@ -56,6 +59,9 @@ class JuvenileNamePicker extends StatelessWidget {
   /// "Ask the FA to change" (mockup JS3b): just the two choices and the
   /// fields, with shorter texts; no heading, preview or note
   final bool compact;
+
+  /// The club's juvenile age groups, for "RUC · U13 and U17" (HT3)
+  final Iterable<AgeGroup> ageGroups;
 
   /// The juvenile side's own name now, if it has one: asking for the same
   /// name and short name again is refused
@@ -190,7 +196,10 @@ class JuvenileNamePicker extends StatelessWidget {
                         : name.text.trim())
                   : '$_club B',
               subtitle: ownName
-                  ? '${shortName.text.trim().toUpperCase()} · U13, U15 and U17'
+                  ? [
+                      shortName.text.trim().toUpperCase(),
+                      if (ageGroups.isNotEmpty) JuvenileGroups.text(ageGroups),
+                    ].join(' · ')
                   : 'How your juvenile sides show in fixtures and tables',
               label: ownName ? shortName.text.trim().toUpperCase() : _clubShort,
               logoColor: logoColor,

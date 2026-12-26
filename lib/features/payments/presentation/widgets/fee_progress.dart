@@ -34,8 +34,9 @@ class FeeBar extends StatelessWidget {
         minHeight: height,
         color: feeGreens(context).line,
         backgroundColor: scheme.outline.withValues(alpha: 0.4),
-        semanticsLabel: 'Season fee paid',
-        semanticsValue:
+        // The spoken value must be a number: the bar says its own percent
+        semanticsLabel:
+            'Season fee paid: '
             '${cedis(summary.confirmed)} of ${cedis(summary.fee)}',
       ),
     );

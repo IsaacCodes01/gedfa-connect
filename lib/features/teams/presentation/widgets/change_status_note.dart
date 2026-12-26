@@ -3,6 +3,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 
 /// How long the team page keeps showing the FA's answer.
@@ -92,6 +93,10 @@ class ChangeStatusNote extends StatelessWidget {
   String get _title => switch ((change.status, change.kind)) {
         (ApprovalStatus.pending, TeamChangeKind.competition) =>
           '$_competition request pending',
+        (ApprovalStatus.pending, TeamChangeKind.ageGroups) =>
+          'Juvenile age groups pending',
+        (ApprovalStatus.rejected, TeamChangeKind.ageGroups) =>
+          'Juvenile age groups not approved',
         (ApprovalStatus.pending, final kind) =>
           '${_capital(kind.noun)} change pending',
         (ApprovalStatus.rejected, TeamChangeKind.competition) =>
@@ -141,6 +146,14 @@ class ChangeStatusNote extends StatelessWidget {
                     '${_other(change.competition)}.',
               ),
             ]),
+          TeamChangeKind.ageGroups => TextSpan(children: [
+              const TextSpan(text: 'You asked to play in '),
+              TextSpan(text: JuvenileGroups.text(change.toGroups), style: bold),
+              TextSpan(
+                text: '$on. Until the FA approves, you play in '
+                    '${JuvenileGroups.text(change.fromGroups)}.',
+              ),
+            ]),
           TeamChangeKind.juvenileName => TextSpan(children: [
               const TextSpan(text: 'You asked for your juvenile sides to play as '),
               TextSpan(text: _juvenileTo, style: bold),
@@ -154,7 +167,7 @@ class ChangeStatusNote extends StatelessWidget {
         return TextSpan(children: [
           TextSpan(text: "The FA's reason: ", style: bold),
           TextSpan(text: change.rejectionReason ?? ''),
-          const TextSpan(text: '\nYou can ask again with "Ask to change".'),
+          const TextSpan(text: '\nYou can ask again with "Ask".'),
         ]);
       case ApprovalStatus.approved:
         return switch (change.kind) {
@@ -174,6 +187,11 @@ class ChangeStatusNote extends StatelessWidget {
               const TextSpan(text: 'Your juvenile sides now play as '),
               TextSpan(text: _juvenileTo, style: bold),
               const TextSpan(text: '.'),
+            ]),
+          TeamChangeKind.ageGroups => TextSpan(children: [
+              const TextSpan(text: 'You now play in '),
+              TextSpan(text: JuvenileGroups.text(change.toGroups), style: bold),
+              const TextSpan(text: '. Squad and Fixtures show these.'),
             ]),
           TeamChangeKind.competition =>
             change.competition == Competition.division

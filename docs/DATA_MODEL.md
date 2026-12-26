@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.105, matches the rules after step HT2 (a club's note when an official changes, 26 Dec 2026); before it step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.106, matches the rules after step HT3 (a club's juvenile age groups, 26 Dec 2026); before it HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -154,7 +154,8 @@ Keyed by the requester's `uid`, so each person can have at most one request.
 | `email`                | string?          | Optional                                                                                                                          |
 | `logoUrl`              | string           | **Required** (2.13); Storage download URL                                                                                         |
 | **Competitions**   |                  |                                                                                                                                   |
-| `categories`           | array of strings | Required. 1 or 2 items from`division`, `juvenile`, no repeats. `juvenile` means all three age groups (U13, U15, U17) until step JA, when the club picks its age groups (Section 7, 10 Nov 2026) |
+| `categories`           | array of strings | Required. 1 or 2 items from`division`, `juvenile`, no repeats. With `juvenile` the club also picks its age groups (`juvenileCategories`, HT3) |
+| `juvenileCategories`   | array?           | **HT3**, only with `juvenile` in `categories` and then required for a new request: 1 to 3 of `U13`, `U15`, `U17`, no repeats. Missing on a request from before HT3 = all three |
 | **Club status** (2.13) |              |                                                                                                                                   |
 | `clubStatus`           | string           | Required: `existing` (already in Gomoa East) or `new` (joining the district). Older requests are read as `existing`               |
 | `lastLeague`           | string?          | `new` only, required: the league played in last season (2–80 characters). Must be empty for `existing`                           |
@@ -241,12 +242,14 @@ Created by an FA admin when approving a request.
 | `suspension`           | map?             | Set by the chairman (2.11c): `id`, `reason`, `since`, `until` (null = until lifted), `byUid`, `byName` |
 | `juvenileName`         | string?          | **Club in both competitions only** (juvenile side names): its juvenile sides' own name (U13, U15 and U17 alike). Absent = they play as `name` + " B" ("Royal Unique FC B"). Set only by the FA (registration JSb, change request JSc); never by a direct team edit |
 | `juvenileShortName`    | string?          | Only with `juvenileName`: 3–4 capitals. Absent = `shortName` + " B" ("RUF B") |
+| `juvenileCategories`   | array?           | **HT3**, juvenile clubs only: the age groups the club plays in, 1 to 3 of `U13`, `U15`, `U17`. Copied from the request at approval; after that changed only by the FA (itself, or by approving an `ageGroups` / Add Juvenile request). **Missing on a juvenile club = all three** (clubs from before HT3; Repair in League settings writes it) |
 | `createdAt`            | timestamp        | Approval time                                              |
 | `updatedAt`            | timestamp        |                                                            |
 
 - Created **only by the FA's Approve button** (since 2.2), in the same batch as the approval. The **team ID is the reserved name key** (e.g. `gomoa-united-fc`), so it is unique. The rules check: `nameKey == teamId`, `adminUids == [requestUid]`, the reservation belongs to that club, and the request becomes approved in the same batch.
 - **Team profile edits (2.10a):** the team's admin may change `town`, `homeGround`, `homeGroundDirections`, `colours`, `kits`, `juvenileKits` (club in both competitions only) and `officials` (2–7) straight away; each part is validated when it changes. Each save writes a `teamUpdated` note to the FA's bell in the same batch.
 - **Change requests (2.10b):** name, short name, logo and competitions change only when the FA approves a `teamChanges` request (Section 2.3a). The FA's batch may change only that kind's fields, to exactly what the team asked: `name` + `nameLower`; `shortName`; `logoUrl`; or `categories` (+ `juvenileKits`). Until then the old details are used everywhere. The team ID never changes.
+- **Juvenile age groups (HT3):** each group is fixed **by itself** when its season is published (`settings/publishedGroups`, 2.6a): from then on nobody puts a club in it or takes one out, the FA included. The rules also refuse to take out a group whose squad list (`squads/{teamId}_{group}`) still has an approved player; players still waiting and matches in the group are checked by the app (`whyGroupIsFixed`; not-eligible children and cancelled matches don't count). A child can only be registered, moved to or passed in a group the club has entered. When the FA changes the groups itself, the club gets an `ageGroupsChanged` note in the same batch.
 - **Adding a competition:** a Division club adding Juvenile gets `categories: [division, juvenile]` and no juvenile kits yet (it adds them in Kits › Edit). A Juvenile club adding Division keeps its `kits` as its `juvenileKits` (copied in the approval) and as its Division kits until it edits them.
 - **Open question for GEDFA (6 Nov 2026):** does adding a second competition mid-season change the season fee? For now: no, GH₵ 1,000 per club.
 - **FA corrections (2.11a):** the FA may correct **misspellings and obvious mistakes** itself: `name` + `nameLower`, `town`, `homeGround`, `homeGroundDirections`, `yearFounded`, `email`. Each correction sets `lastCorrectionId` and writes its log line (Section 2.3b) in the same batch; the rules check the log lists exactly the changed fields. A new spelling of the name is reserved in `teamNames` for the club (refused if another club holds it) and copied to every player's `teamName`. **Officials (sensitive data), kits and colours are never corrected by the FA**: it asks the team (2.11b). Short name, logo and competitions stay change requests (2.10b).
@@ -262,13 +265,14 @@ A team asks the FA to change its name, short name or logo, or to add the competi
 | ----- | ---- | ----- |
 | `teamId` | string | |
 | `teamName` | string | The team's name when it asked (must match the team) |
-| `kind` | string | `name`, `shortName`, `logo`, `competition` or `juvenileName` (JSc, clubs in both only) |
-| `from` | string? / array | The value now: name, short name, logo link (may be null), or the `categories` list |
-| `to` | string | The new name (2–60), short name (3–4 capitals), logo link, or the competition to add (`division` / `juvenile`, not one the club is in) |
+| `kind` | string | `name`, `shortName`, `logo`, `competition`, `juvenileName` (JSc, clubs in both only) or `ageGroups` (HT3, juvenile clubs) |
+| `from` | string? / array | The value now: name, short name, logo link (may be null), the `categories` list, or (`ageGroups`) the age groups now |
+| `to` | string / array | For `ageGroups` the list of age groups it should be (1 to 3, different from now). Otherwise the new name (2–60), short name (3–4 capitals), logo link, or the competition to add (`division` / `juvenile`, not one the club is in) |
 | `nameKey` | string? | `name`, and a juvenile side's own name (`juvenileName`, or `competition` with `juvenileName`): the name's key, not the team ID. Refused if another club holds that reservation |
 | `fromShortName`, `toShortName` | string | `juvenileName` only: the juvenile side's short name now ("RUF B") and asked for ("RUC"). `from` must be how the side plays now (`sideNamesOf`). `to` = `''` and `toShortName` = `''` = back to "B" (only for a side with its own name) |
 | `juvenileName`, `juvenileShortName` | string? | `competition` adding Juvenile only (JSc): the juvenile side's own name, asked in the same request. Absent = it plays as "B" |
-| `reason` | string | "Why? (for the FA)", 5–300 characters; for `juvenileName` it may be empty (mockup JS3b, "Why (optional)") |
+| `juvenileCategories` | array? | `competition` adding Juvenile only (HT3), required there: the age groups the club will enter. Absent on a request from before HT3 = all three |
+| `reason` | string | "Why? (for the FA)", 5–300 characters; for `juvenileName` it may be empty (mockup JS3b, "Why (optional)"); for `ageGroups` it is empty (HT3) |
 | `status` | string | `pending` → `approved` or `rejected` |
 | `askedBy`, `askedByName` | string | The team admin's uid and name |
 | `rejectionReason` | string? | FA, 10–500 characters ("Not approve") |
@@ -580,6 +584,10 @@ A single document, edited in FA › More › League settings. Missing fields use
 - Payment method `momo` (2.13c) keeps its saved name; since BK it reads **"Bank transfer or deposit"** ("Bank" in lists).
 - Every save also writes **`settingsLog/{id}`** `{ by, byName, at, changes: { field: { from, to } } }` (FA only, never edited) and, when registration opens or closes, a `registrationChanged` note in the FA's bell, so every official sees who did it.
 
+### 2.6a `settings/publishedGroups` — juvenile seasons already published (HT3)
+
+`{ '2026-27': ['U15'] }`: season → the age groups whose season is published. The FA's Make the season writes it **just before** the first matches of that group, so no club joins or leaves the group while they are written. FA only; only the live season's line changes, and groups are only ever added. Read by the FA and team admins. Missing = nothing is published. Seasons published before HT3 are filled in by Repair (League settings, debug builds).
+
 ### 2.7a `settings/juvenileCounter` — juvenile player IDs (2.14c)
 
 `{ next: 5 }`. FA only; moves on by exactly 1 per child passed at screening, like `settings/playerCounter`. IDs read `GJ26-0001`.
@@ -613,7 +621,7 @@ Readable and writable only by FA admins. Created with `next: 2` by the very firs
 | Field | Notes |
 | ----- | ----- |
 | `audience` | `fa`, `team:<teamId>`, or `person:<uid>` (3.5a: a referee or FA official; FA writes only `appointed` / `appointmentRemoved`; read by that person). A referee's bell reads `person:<uid>`; an FA official's bell reads `fa` **and** `person:<uid>` (3.5b) |
-| `kind` | `playersApproved`, `playersRejected`, `teamApproved`, `paymentConfirmed`, `paymentNotFound`, `feeReminder`, `changeApproved`, `changeRefused`, `teamCorrected`, `correctionAsked`, `correctionDone`, `teamSuspended`, `suspensionLifted`, `fixtureAdded`, `fixtureChanged`, `fixturePostponed`, `fixtureCancelled`, `leaguePostponed`, `leagueCancelled` (MT-h: another match of the team's league), `playerSuspended`, `playerSuspensionLifted` (for teams, written by the FA); `teamRequest`, `playersSubmitted`, `playersResubmitted`, `juvenileSubmitted`, `inviteAccepted`, `paymentSent`, `teamUpdated`, `changeRequested`, `correctionSentBack` (for the FA) |
+| `kind` | `playersApproved`, `playersRejected`, `teamApproved`, `paymentConfirmed`, `paymentNotFound`, `feeReminder`, `changeApproved`, `changeRefused`, `teamCorrected`, `correctionAsked`, `correctionDone`, `teamSuspended`, `suspensionLifted`, `fixtureAdded`, `fixtureChanged`, `fixturePostponed`, `fixtureCancelled`, `leaguePostponed`, `leagueCancelled` (MT-h: another match of the team's league), `playerSuspended`, `playerSuspensionLifted`, `ageGroupsChanged` (HT3) (for teams, written by the FA); `teamRequest`, `playersSubmitted`, `playersResubmitted`, `juvenileSubmitted`, `inviteAccepted`, `paymentSent`, `teamUpdated`, `changeRequested`, `correctionSentBack` (for the FA) |
 | `teamId`, `teamName` | The team concerned (`teamRequest`: the club's uid) |
 | `names` | e.g. `Kojo Arthur (GE26-0011)`, `Yaw Boateng: Jersey number #10 → #14` |
 | `count`, `day`, `updatedAt` | |
@@ -1021,7 +1029,7 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 
 **Answered by Isaac (9 Nov 2026), Phases 4 and 5:** tie-breakers stay as GEDFA said (27 Oct): the English Premier League order, 3 points a win and 1 a draw, then goal difference, goals scored, then head-to-head. The FA appoints the referees for each matchday, and referees use the app (their own dashboard). The Firebase project is on the pay-as-you-go plan, so Cloud Functions can send phone notifications and fee reminders.
 
-**Answered by GEDFA via Isaac (10 Nov 2026), juvenile age groups:** a club enters one, two or all three juvenile age groups (U13, U15, U17), according to the sides it really has. It can add or drop an age group only **before the season is published**, never after. The juvenile fee is the same whether the club enters one, two or three age groups, and the FA can change it in League settings. A club **cannot** register children in an age group it has not entered (play up only inside the groups it entered). Planned for step JA: `teamRequests` / `teams` gain `juvenileAgeGroups` (1 to 3 of `U13`, `U15`, `U17`), Make the season puts a club only in the age groups it entered, and the rules refuse a juvenile player in another age group.
+**Answered by GEDFA via Isaac (10 Nov 2026), juvenile age groups:** a club enters one, two or all three juvenile age groups (U13, U15, U17), according to the sides it really has. It can add or drop an age group only **before the season is published**, never after. The juvenile fee is the same whether the club enters one, two or three age groups, and the FA can change it in League settings. A club **cannot** register children in an age group it has not entered (play up only inside the groups it entered). Built in HT3: `teamRequests` / `teams` have `juvenileCategories` (1 to 3 of `U13`, `U15`, `U17`), Make the season puts a club only in the age groups it entered, and the rules refuse a juvenile player in another age group.
 
 **Answered by Isaac (10 Nov 2026), team sheets (3.1):** a sheet is 18 = 11 starters + **7 on the bench**, of whom **5 may come on** (`settings/league.matchdaySquad` 18, `matchdaySubs` 5); at least `minPlayers` (7) to start. **A goalkeeper in the starting 11 is required**; otherwise **any number of goalkeepers** (Isaac, 10 Nov 2026, replacing "a second one on the bench"); what matters is that the bench is **never more than 7**. The same 18 / 7, with the play-up limit (1 U13 and 5 U15 in a U17 match), applies to juvenile sheets. **Extra substitute (Isaac, 10 Nov 2026): for head injuries only** (a suspected concussion, as the Laws of the Game since 1 July 2024), in **every competition** (Division, Juvenile, cups and galas); it doesn't count in the 5, and **the other team then gets one extra too** (Isaac, 10 Nov 2026, as the Laws).
 
@@ -1069,6 +1077,8 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 - **Lodging a protest (4e):** the club official and the team admin lodge it together on the admin's account, or the official gets their own login and submits, or they go to the office and the FA records it.
 
 **Answered by Isaac (12 Nov 2026), match officials (3.5, mockup `3.5-match-officials.html`, approved):** (1) the clubs see who the officials are **24 hours before** kick-off (not before); (2) only the **referee** is required, the other places may stay "Not appointed"; (3) officials don't confirm: they are told, and press **Can't make it** (with a reason) if they can't come (3.5b); (4) one person may have **two matches the same day**, with a warning when kick-offs are less than 3 hours apart.
+
+**Answered by Isaac (26 Dec 2026), age groups (HT3):** "before the season is published" goes for **each age group by itself**: once the U13 season is published nobody joins or leaves U13, but a club can still add or drop U15 until U15's season is published. The Division's season doesn't matter. The same for a club's request and for a change the FA makes itself.
 
 **Answered by Isaac (26 Dec 2026), Referee Home (HT2):** (1) the two clubs are told, with the name, each time a match official changes **from 24 hours before kick-off**; earlier changes are silent, as the clubs don't see the names yet (note kind `officialsChanged`, written by the FA in the same batch, `targetId` = the match; the rules refuse it earlier and for any other club); (2) Can't make it has **no last moment** before kick-off.
 
@@ -1121,6 +1131,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 26 Dec 2026 | v2.106 (HT3): `juvenileCategories` on `teamRequests`, `teams` and Add Juvenile requests (missing = all three); change kind `ageGroups`; new `settings/publishedGroups`; note kind `ageGroupsChanged`; juvenile players only in a group the club has entered. 537 rules tests. |
 | 26 Dec 2026 | v2.105 (HT2): `fixtureOfficials.cantMake.{uid}.at`; the official may take their line back until kick-off; note kinds `officialsChanged` (the match's two clubs, from 24 h before) and `canComeAfterAll` (FA). 519 rules tests. |
 | 26 Dec 2026 | v2.104 (HT1): no data or rules change. The selected tab's gold edge, back to the top, the boot for assists. |
 | 26 Dec 2026 | v2.103 (4c2b): no data or rules change. The starters' P shows from the moment the team sheet is saved (`PlayedMatch()` before kick-off); the PDF before the approval prints P and empty boxes for the bench (`PlayedMatch.onPaper`), never the live log. |

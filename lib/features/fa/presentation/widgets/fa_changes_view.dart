@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 
@@ -126,6 +127,12 @@ TextSpan asksText(TeamChange change) {
         const TextSpan(text: 'Add '),
         TextSpan(text: change.competition?.label ?? change.to, style: bold),
         TextSpan(text: ' (plays ${competitionsText(change.fromCompetitions)})'),
+      ],
+    ),
+    TeamChangeKind.ageGroups => TextSpan(
+      children: [
+        const TextSpan(text: 'Juvenile age groups → '),
+        TextSpan(text: JuvenileGroups.text(change.toGroups), style: bold),
       ],
     ),
     TeamChangeKind.juvenileName => TextSpan(

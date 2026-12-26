@@ -571,6 +571,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] FA changes an official **less than 24 h** before kick-off: both clubs get a note with the name; it opens the match at the officials
 - [ ] FA changes an official **more than 24 h** before: the clubs get nothing
 
+**HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
+- [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
+- [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them
+- [ ] An old juvenile club still shows all three age groups, before and after Repair
+- [ ] Team profile › Competitions › Ask: tap a group with players: it says why and stays; add a new one, Ask GEDFA: the gold note shows
+- [ ] FA › Teams › Changes: Now and New with "U15 added"; Approve: the club's Home, Squad and Fixtures show U15
+- [ ] FA › the team's page › Competitions › Change › Save: the club gets a note
+- [ ] A club without U15: no U15 tab on Squad; Make the season for U15 leaves the club out
+- [ ] Publish the U13 season: U13 can't be added or taken out any more, U15 still can
+
 ## Known and accepted
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.

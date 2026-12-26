@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
@@ -6,14 +7,18 @@ import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/age_groups_sheet.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/change_status_note.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/competition_picker.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
@@ -70,7 +75,7 @@ class TeamProfileScreen extends ConsumerWidget {
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends ConsumerWidget {
   const _Body({
     required this.team,
     required this.changes,
@@ -99,12 +104,54 @@ class _Body extends StatelessWidget {
     }
   }
 
+  /// The Competitions row's Ask (HT3): the juvenile age groups, in a sheet
+  /// that slides up. One request at a time.
+  Future<void> _askAgeGroups(
+    BuildContext context,
+    WidgetRef ref, {
+    required Team? club,
+    required User? user,
+  }) async {
+    if (suspended) {
+      AppToast.warning(context, suspendedMessage);
+      return;
+    }
+    if (changes.any((c) => c.kind == TeamChangeKind.ageGroups && c.isPending)) {
+      AppToast.warning(
+        context,
+        'The FA has not answered your last age groups request yet.',
+      );
+      return;
+    }
+    if (club == null || user == null) return;
+    final repository = ref.read(teamChangeRepositoryProvider);
+    final sent = await showAgeGroupsSheet(
+      context,
+      team: club,
+      isFa: false,
+      onSave: (groups) => repository.ask(
+        teamId: club.id,
+        team: team,
+        kind: TeamChangeKind.ageGroups,
+        to: '',
+        ageGroups: groups,
+        reason: '',
+        askedBy: user.uid,
+        askedByName: user.displayName,
+      ),
+    );
+    if (sent && context.mounted) {
+      AppToast.success(context, "Sent to the FA. You'll see the answer here.");
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final both = team.categories.length > 1;
-    final competitions = both
-        ? 'Division and Juvenile'
-        : team.categories.first.label;
+    final juvenile = team.categories.contains(Competition.juvenile);
+    // Watched, so they are there when Ask is tapped
+    final club = ref.watch(myTeamProvider).value;
+    final user = ref.watch(authStateProvider).value;
 
     // Pending first, then the FA's latest answers
     final notes = changes.where(showsChangeNote).toList()
@@ -114,13 +161,12 @@ class _Body extends StatelessWidget {
         final bTime = b.reviewedAt ?? b.createdAt ?? DateTime(0);
         return bTime.compareTo(aTime);
       });
-    final toAdd = team.categories.contains(Competition.division)
-        ? Competition.juvenile
-        : Competition.division;
 
     final chairman =
         team.officialFor(OfficialRole.chairman) ??
         team.officialFor(OfficialRole.teamManager);
+
+    final ageGroups = JuvenileGroups.toList(team.ageGroups).join(', ');
 
     // One colour for every button here: Ask (FA approves) and Edit (saves
     // straight away) look the same (Isaac, 21 Dec 2026).
@@ -206,8 +252,8 @@ class _Body extends StatelessWidget {
                           value: team.juvenileSide.name,
                           below: _Small(
                             team.hasOwnJuvenileName
-                                ? '${team.juvenileSide.shortName} · U13, U15, U17'
-                                : '"B" · U13, U15, U17',
+                                ? '${team.juvenileSide.shortName} · $ageGroups'
+                                : '"B" · $ageGroups',
                           ),
                           trailing: ask(TeamChangeKind.juvenileName),
                         ),
@@ -227,21 +273,32 @@ class _Body extends StatelessWidget {
                         icon: Icons.emoji_events_rounded,
                         color: AppColors.goldInk,
                         label: 'Competitions',
-                        value: competitions,
-                        below: _Small(
-                          both
-                              ? 'Both competitions'
-                              : team.categories.contains(Competition.division)
-                              ? 'Juvenile brings screening and Juvenile kits'
-                              : 'Division brings its own kits and players',
+                        below: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CompetitionPills(
+                              competitions: team.categories,
+                              ageGroups: team.ageGroups,
+                            ),
+                            // A Juvenile-only club can still add Division
+                            if (juvenile && !both) ...[
+                              const SizedBox(height: 8),
+                              ask(TeamChangeKind.competition, 'Add Division'),
+                            ],
+                          ],
                         ),
-                        // None for a club already in both
-                        trailing: both
-                            ? null
-                            : ask(
-                                TeamChangeKind.competition,
-                                'Add ${toAdd.label}',
-                              ),
+                        // The age groups (HT3); a Division club adds Juvenile
+                        trailing: juvenile
+                            ? PillButton(
+                                label: 'Ask',
+                                onPressed: () => _askAgeGroups(
+                                  context,
+                                  ref,
+                                  club: club,
+                                  user: user,
+                                ),
+                              )
+                            : ask(TeamChangeKind.competition, 'Add Juvenile'),
                       ),
                     ],
                   ),

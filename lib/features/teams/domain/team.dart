@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
 import 'package:gedfa_connect/features/teams/domain/suspension.dart';
@@ -27,6 +29,7 @@ class Team {
     this.suspension,
     this.juvenileName,
     this.juvenileShortName,
+    this.juvenileCategories,
   });
 
   final String id;
@@ -52,6 +55,15 @@ class Team {
   /// name. Null = they play as the club's name with " B" (see [sideName]).
   final String? juvenileName;
   final String? juvenileShortName;
+
+  /// The juvenile age groups as saved (HT3); null on a club from before.
+  /// Read [ageGroups] instead.
+  final List<AgeGroup>? juvenileCategories;
+
+  /// The age groups the club plays in: none for a Division club, all three
+  /// for a juvenile club from before HT3.
+  List<AgeGroup> get ageGroups =>
+      JuvenileGroups.of(categories, juvenileCategories);
 
   /// "Royal Unique FC", or for its juvenile sides "Royal Unique FC B" /
   /// their own name (juvenile side names).
@@ -100,6 +112,7 @@ class Team {
       ),
       juvenileName: data['juvenileName'] as String?,
       juvenileShortName: data['juvenileShortName'] as String?,
+      juvenileCategories: JuvenileGroups.fromList(data['juvenileCategories']),
     );
   }
 }

@@ -15,7 +15,6 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/core/widgets/swipe_cards.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/dashboard/data/team_home_providers.dart';
-import 'package:gedfa_connect/features/dashboard/domain/team_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_home_widgets.dart';
 import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
@@ -93,7 +92,9 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
     final team = ref.watch(myTeamProvider).value;
     final fixturesAsync = ref.watch(myFixturesProvider);
     final sheets = ref.watch(myTeamSheetsProvider).value ?? const {};
-    final view = ref.watch(matchViewProvider);
+    // The club's own age groups (HT3)
+    final groups = team?.ageGroups ?? const <AgeGroup>[];
+    final view = ref.watch(matchViewProvider).within(groups);
     final now = DateTime.now();
     final shown = team == null
         ? Competition.division
@@ -146,7 +147,6 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
               for (final f in allShown)
                 if (round == null || f.round == round) f,
             ];
-            final groups = juvenileGroupsOf(everything);
             // Still on (kicked off less than 2 hours ago) counts as coming
             final coming = [
               for (final f in all)

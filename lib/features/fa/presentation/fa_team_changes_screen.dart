@@ -11,6 +11,7 @@ import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
+import 'package:gedfa_connect/core/widgets/sending.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/fa/presentation/widgets/fa_changes_view.dart';
@@ -21,7 +22,10 @@ import 'package:gedfa_connect/features/teams/presentation/widgets/b_side_ring.da
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart'
+    show PillTone, TonePill;
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
@@ -322,6 +326,10 @@ class _FaTeamChangesScreenState extends ConsumerState<FaTeamChangesScreen> {
             "Too close to another club's name",
             'Please talk to the FA first',
           ],
+        TeamChangeKind.ageGroups => const [
+            'The fixtures for this age group are being made',
+            'Please talk to the FA first',
+          ],
       },
     );
     if (reason == null || !mounted) return;
@@ -391,7 +399,19 @@ class _FaTeamChangesScreenState extends ConsumerState<FaTeamChangesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final change in mine) ...[
-                            if (change.isPending)
+                            if (change.isPending &&
+                                change.kind == TeamChangeKind.ageGroups)
+                              _AgeGroupsCard(
+                                change: change,
+                                team: team,
+                                busy: _busyId == change.id,
+                                enabled: !_busy,
+                                onApprove: () =>
+                                    _approve(change, waiting, teamName),
+                                onReject: () =>
+                                    _reject(change, waiting, teamName),
+                              )
+                            else if (change.isPending)
                               _ChangeCard(
                                 change: change,
                                 team: team,
@@ -429,6 +449,7 @@ class _FaTeamChangesScreenState extends ConsumerState<FaTeamChangesScreen> {
         TeamChangeKind.competition =>
           'Approve ${change.competition?.label ?? 'it'}',
         TeamChangeKind.juvenileName => 'Approve the name',
+        TeamChangeKind.ageGroups => 'Approve the age groups',
       };
 
   /// In the confirm dialog: exactly what approving does.
@@ -445,14 +466,17 @@ class _FaTeamChangesScreenState extends ConsumerState<FaTeamChangesScreen> {
               ? '$teamName will play Division too. Its kits are kept as its '
                   'Juvenile kits (and used for Division until it changes '
                   'them). The season fee stays the same.'
-              : '$teamName will play Juvenile (U13, U15 and U17) too, as '
+              : '$teamName will play Juvenile '
+                  '(${JuvenileGroups.text(change.toGroups)}) too, as '
                   '${change.juvenileName ?? '$teamName B'}. It then adds '
                   'Juvenile kits and children for screening. The season fee '
                   'stays the same.',
+        TeamChangeKind.ageGroups => '$teamName will play in '
+            '${JuvenileGroups.text(change.toGroups)}. Its Home, Squad, '
+            'fixtures and team sheets show only these.',
         TeamChangeKind.juvenileName => change.isBackToB
-            ? "$teamName's juvenile sides (U13, U15 and U17) play as "
-                  '$teamName B again.'
-            : "$teamName's juvenile sides (U13, U15 and U17) play as "
+            ? "$teamName's juvenile sides play as $teamName B again."
+            : "$teamName's juvenile sides play as "
                   '${change.to} (${change.toShortName}). The name is kept for '
                   'the club.',
       };
@@ -684,6 +708,11 @@ class _NowAndAskedFor extends StatelessWidget {
             : '${change.juvenileName} · ${change.juvenileShortName}')
         : null;
 
+    // Its age groups (HT3)
+    final groups = change.kind == TeamChangeKind.competition
+        ? JuvenileGroups.text(change.toGroups)
+        : '';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -701,6 +730,14 @@ class _NowAndAskedFor extends StatelessWidget {
           askedFor,
           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
+        if (groups.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Age groups', style: label),
+          Text(
+            groups,
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
         if (juvenileName != null) ...[
           const SizedBox(height: 8),
           Text('Juvenile side name', style: label),
@@ -710,6 +747,143 @@ class _NowAndAskedFor extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The juvenile age groups (HT3): who asked and when, then the groups now
+/// and new as pills; what is added in green, what goes in red.
+class _AgeGroupsCard extends StatelessWidget {
+  const _AgeGroupsCard({
+    required this.change,
+    required this.team,
+    required this.busy,
+    required this.enabled,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final TeamChange change;
+  final Team? team;
+  final bool busy;
+  final bool enabled;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  /// "Ama Boateng · today, 9:40 am"
+  String get _who {
+    final at = change.createdAt;
+    final now = DateTime.now();
+    final asker = (change.askedByName ?? '').trim();
+    return [
+      asker.isEmpty ? 'Team admin' : asker,
+      if (at != null)
+        DateUtils.isSameDay(at, now)
+            ? 'today, ${formatTime(at)}'
+            : formatDayMonthTime(at),
+    ].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
+    final name = team?.name ?? change.teamName;
+
+    Widget line(String label, List<Widget> pills) => Row(
+      children: [
+        SizedBox(width: 52, child: Text(label, style: muted)),
+        Expanded(child: Wrap(spacing: 4, runSpacing: 4, children: pills)),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              TeamLogo(
+                label: team?.shortName ?? initialsFor(name),
+                color: team?.logoColor ?? scheme.primary,
+                url: team?.logoUrl,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(_who, style: muted),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const TonePill('Waiting', PillTone.gold),
+            ],
+          ),
+          Divider(height: 22, thickness: 1, color: scheme.outline),
+          const Text(
+            'Juvenile age groups',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 9),
+          line('Now', [
+            for (final g in change.fromGroups) TonePill(g.label, PillTone.grey),
+          ]),
+          const SizedBox(height: 8),
+          line('New', [
+            for (final g in change.allGroups)
+              if (!change.fromGroups.contains(g))
+                TonePill('${g.label} added', PillTone.green)
+              else if (!change.toGroups.contains(g))
+                TonePill('${g.label} taken out', PillTone.red)
+              else
+                TonePill(g.label, PillTone.grey),
+          ]),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: enabled ? onReject : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                  child: const OneLine(Text('Reject')),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: BusyButton(
+                  label: 'Approve',
+                  busyLabel: 'Saving…',
+                  icon: Icons.check_rounded,
+                  busy: busy,
+                  showSlowNote: false,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                  onPressed: enabled ? onApprove : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

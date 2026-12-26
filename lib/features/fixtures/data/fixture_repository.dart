@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
+import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
@@ -18,6 +19,8 @@ import 'package:gedfa_connect/features/notifications/domain/app_notification.dar
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/suspensions/data/ban_mover.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
@@ -35,6 +38,7 @@ class MatchTeam {
     required this.kits,
     required this.homeGround,
     this.colours,
+    this.ageGroups = AgeGroup.values,
   });
 
   final FixtureSide side;
@@ -44,6 +48,12 @@ class MatchTeam {
   final Map<KitSlot, Kit> kits;
   final TeamColours? colours;
   final String homeGround;
+
+  /// The juvenile age groups the club has entered (HT3)
+  final List<AgeGroup> ageGroups;
+
+  /// Plays in [group]; always true for a Division match (null).
+  bool playsIn(AgeGroup? group) => group == null || ageGroups.contains(group);
 
   TeamKits get teamKits => TeamKits(kits: kits, colours: colours);
 
@@ -97,6 +107,10 @@ class MatchTeam {
       rawKits: rawKits,
       kits: kits,
       colours: colours,
+      ageGroups: JuvenileGroups.of(
+        Competition.fromList(data['categories'] as List<dynamic>?),
+        JuvenileGroups.fromList(data['juvenileCategories']),
+      ),
       homeGround: data['homeGround'] as String? ?? '',
     );
   }
@@ -319,6 +333,23 @@ class FixtureRepository {
       for (final d in matches)
         if (!existing.contains(idOf(d))) d,
     ];
+    // HT3: from here on nobody changes who plays in this age group. Each
+    // group by itself; the Division has none.
+    if (matches.first.ageGroup case final group?) {
+      // A club may have left the group since the draft was made
+      final ids = {
+        for (final d in matches) ...[d.home.side.id, d.away.side.id],
+      };
+      for (final team in await loadTeams(Competition.juvenile)) {
+        if (ids.contains(team.side.id) && !team.playsIn(group)) {
+          throw AgeGroupFixedException(
+            '${team.side.name} no longer plays in ${group.label}. '
+            'Make the draft again.',
+          );
+        }
+      }
+      await AgeGroupsRepository(_db).markPublished({group});
+    }
     var done = matches.length - todo.length;
     onProgress?.call(done, matches.length);
     for (var i = 0; i < todo.length; i += 3) {

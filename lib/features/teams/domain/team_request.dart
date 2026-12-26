@@ -7,6 +7,8 @@ import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
 
 class TeamRequest {
@@ -36,6 +38,7 @@ class TeamRequest {
     this.juvenileKits = const {},
     this.juvenileName,
     this.juvenileShortName,
+    this.juvenileCategories,
     this.colours,
     this.rejectionReason,
     this.createdAt,
@@ -86,6 +89,15 @@ class TeamRequest {
   /// name (JSb). Null = they play as the club's name with " B".
   final String? juvenileName;
   final String? juvenileShortName;
+
+  /// The juvenile age groups the club ticked (HT3); null on a request from
+  /// before. Read [ageGroups] instead.
+  final List<AgeGroup>? juvenileCategories;
+
+  /// The age groups the club enters: none without the Juvenile, all three
+  /// for a request from before HT3.
+  List<AgeGroup> get ageGroups =>
+      JuvenileGroups.of(categories, juvenileCategories);
 
   /// The juvenile side has its own name (not "B").
   bool get hasOwnJuvenileName =>
@@ -159,6 +171,10 @@ class TeamRequest {
       'email': blankToNull(email),
       'logoUrl': logoUrl,
       'categories': Competition.toList(categories),
+      // A juvenile club's age groups (HT3); none for the Division only
+      'juvenileCategories': categories.contains(Competition.juvenile)
+          ? JuvenileGroups.toList(ageGroups)
+          : null,
       'clubStatus': clubStatus.value,
       // Only new clubs keep a league and a letter
       'lastLeague':
@@ -238,6 +254,7 @@ class TeamRequest {
       },
       juvenileName: data['juvenileName'] as String?,
       juvenileShortName: data['juvenileShortName'] as String?,
+      juvenileCategories: JuvenileGroups.fromList(data['juvenileCategories']),
       colours: TeamColours.fromMap(data['colours'] as Map<String, dynamic>?),
       officials: officials,
       status: ApprovalStatus.fromString(data['status'] as String? ?? 'pending'),

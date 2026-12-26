@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 
 /// What a team can ask the FA to change (2.10b). Everything else on the
 /// team profile saves straight away (2.10a).
@@ -12,7 +14,11 @@ enum TeamChangeKind {
 
   /// Juvenile side names (JSc): its own name, or back to "B". Clubs in
   /// both competitions only.
-  juvenileName('Juvenile side name', 'Juvenile side name', 'juvenile side name');
+  juvenileName('Juvenile side name', 'Juvenile side name', 'juvenile side name'),
+
+  /// The juvenile age groups (HT3): asked from the Competitions row on
+  /// Team profile, never from "Ask the FA to change".
+  ageGroups('Juvenile age groups', 'Juvenile age groups', 'juvenile age groups');
 
   const TeamChangeKind(this.chip, this.title, this.noun);
 
@@ -54,6 +60,9 @@ class TeamChange {
     this.toShortName,
     this.juvenileName,
     this.juvenileShortName,
+    this.fromGroups = const [],
+    this.toGroups = const [],
+    this.saysAgeGroups = false,
     this.askedByName,
     this.rejectionReason,
     this.createdAt,
@@ -92,6 +101,19 @@ class TeamChange {
   final String? juvenileName;
   final String? juvenileShortName;
 
+  /// [TeamChangeKind.ageGroups]: the groups now and the ones asked for.
+  /// "Add Juvenile" fills [toGroups] too (all three on a request from
+  /// before HT3).
+  final List<AgeGroup> fromGroups;
+  final List<AgeGroup> toGroups;
+
+  /// "Add Juvenile" that names its age groups (from HT3 on)
+  final bool saysAgeGroups;
+
+  /// Every group before or after, youngest first (the FA's "New" line)
+  List<AgeGroup> get allGroups =>
+      JuvenileGroups.inOrder([...fromGroups, ...toGroups]);
+
   /// A juvenile side name request going back to "B"
   bool get isBackToB => kind == TeamChangeKind.juvenileName && to.isEmpty;
 
@@ -119,7 +141,10 @@ class TeamChange {
         TeamChangeKind.name => 'Name → $to',
         TeamChangeKind.shortName => 'Short name → $to',
         TeamChangeKind.logo => 'New logo',
-        TeamChangeKind.competition => 'Add ${competition?.label ?? to}',
+        TeamChangeKind.competition => 'Add ${competition?.label ?? to}'
+            '${toGroups.isEmpty ? '' : ' (${JuvenileGroups.text(toGroups)})'}',
+        TeamChangeKind.ageGroups =>
+          'Juvenile age groups → ${JuvenileGroups.text(toGroups)}',
         TeamChangeKind.juvenileName =>
           isBackToB ? 'Juvenile side name → "B"' : 'Juvenile side name → $to',
       };
@@ -132,23 +157,39 @@ class TeamChange {
         TeamChangeKind.logo => 'new logo',
         TeamChangeKind.competition =>
           'add ${competition?.label ?? to}',
+        TeamChangeKind.ageGroups =>
+          'age groups ${JuvenileGroups.text(fromGroups)} → '
+              '${JuvenileGroups.text(toGroups)}',
         TeamChangeKind.juvenileName =>
           'juvenile side ${from ?? ''} → ${isBackToB ? '"B"' : to}',
       };
 
   factory TeamChange.fromMap(String id, Map<String, dynamic> data) {
     final from = data['from'];
+    final to = data['to'];
+    final kind = TeamChangeKind.fromString(data['kind'] as String?) ??
+        TeamChangeKind.name;
     return TeamChange(
       id: id,
       teamId: data['teamId'] as String? ?? '',
       teamName: data['teamName'] as String? ?? '',
-      kind: TeamChangeKind.fromString(data['kind'] as String?) ??
-          TeamChangeKind.name,
+      kind: kind,
       from: from is String ? from : null,
-      fromCompetitions: from is List
+      fromCompetitions: from is List && kind == TeamChangeKind.competition
           ? Competition.fromList(from)
           : const <Competition>{},
-      to: data['to'] as String? ?? '',
+      to: to is String ? to : '',
+      fromGroups: kind == TeamChangeKind.ageGroups
+          ? JuvenileGroups.fromList(from) ?? const []
+          : const [],
+      saysAgeGroups: data['juvenileCategories'] != null,
+      toGroups: switch (kind) {
+        TeamChangeKind.ageGroups => JuvenileGroups.fromList(to) ?? const [],
+        TeamChangeKind.competition when to == Competition.juvenile.name =>
+          JuvenileGroups.fromList(data['juvenileCategories']) ??
+              AgeGroup.values,
+        _ => const [],
+      },
       nameKey: data['nameKey'] as String?,
       fromShortName: data['fromShortName'] as String?,
       toShortName: data['toShortName'] as String?,

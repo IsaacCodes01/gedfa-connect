@@ -78,8 +78,9 @@ class DivisionJuvenilesCard extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  for (final g in AgeGroup.values.reversed) ...[
-                    if (g != AgeGroup.u17) const SizedBox(width: 8),
+                  // Only the age groups the club has entered (HT3)
+                  for (final g in team.ageGroups.reversed) ...[
+                    if (g != team.ageGroups.last) const SizedBox(width: 8),
                     Expanded(
                       child: _Counter(group: g, list: list),
                     ),

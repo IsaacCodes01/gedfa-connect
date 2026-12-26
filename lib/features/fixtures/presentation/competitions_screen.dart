@@ -21,6 +21,7 @@ import 'package:gedfa_connect/features/fixtures/domain/league_glance.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_job.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_plan.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/postpone_dialog.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/screening/presentation/widgets/date_block.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
@@ -332,8 +333,10 @@ class _LeagueCard extends StatelessWidget {
           runSpacing: 6,
           children: [
             if (juvenile)
-              for (final group in Competition.juvenileAgeGroups)
-                TonePill(group, PillTone.violet),
+              // The age groups that have matches
+              for (final group in AgeGroup.values)
+                if (league.any((f) => f.ageGroup == group))
+                  TonePill(group.label, PillTone.violet),
             if (nextDay.isNotEmpty)
               TonePill(
                 'Next: ${formatShortDate(nextDay.first)}',

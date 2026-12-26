@@ -130,8 +130,9 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen> {
     final fixtures = ref.watch(myFixturesProvider).value ?? const <Fixture>[];
     final sheets = ref.watch(myTeamSheetsProvider).value ?? const {};
     final settings = ref.watch(leagueSettingsProvider).value;
-    final view = ref.watch(matchViewProvider);
-    final groups = juvenileGroupsOf(fixtures);
+    // The club's own age groups everywhere on Home (HT3)
+    final groups = team.ageGroups;
+    final view = ref.watch(matchViewProvider).within(groups);
     final shown = view.shownFor(team.categories);
     final upcoming = UpcomingMatches.of(
       view.filter(fixtures, team.categories),

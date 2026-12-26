@@ -1,15 +1,12 @@
 /// The competitions a club can enter. A club picks one or both.
 enum Competition {
   division('Division', 'Third Division · senior league'),
-  juvenile('Juvenile', 'Youth league · all three age groups');
+  juvenile('Juvenile', 'Youth league · you choose the age groups');
 
   const Competition(this.label, this.description);
 
   final String label;
   final String description;
-
-  /// Juvenile always means all three age groups.
-  static const juvenileAgeGroups = ['U13', 'U15', 'U17'];
 
   static Competition? fromString(String? value) {
     for (final competition in values) {

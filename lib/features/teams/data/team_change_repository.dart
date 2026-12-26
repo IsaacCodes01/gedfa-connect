@@ -11,12 +11,15 @@ import 'package:gedfa_connect/core/utils/team_name_key.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
 import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_request_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 
@@ -80,7 +83,8 @@ class TeamChangeRepository {
   /// name, short name, logo link, the competition to add, or the juvenile
   /// side's own name ('' = back to "B", with [toShortName]).
   /// [juvenileName] / [juvenileShortName]: "Add Juvenile" with the
-  /// juvenile side's own name (null = "B").
+  /// juvenile side's own name (null = "B"). [ageGroups]: the groups asked
+  /// for (kind ageGroups, [to] is not used), or those of "Add Juvenile".
   Future<void> ask({
     required String teamId,
     required TeamDetails team,
@@ -92,7 +96,15 @@ class TeamChangeRepository {
     String? toShortName,
     String? juvenileName,
     String? juvenileShortName,
+    List<AgeGroup> ageGroups = const [],
   }) async {
+    final addsJuvenile =
+        kind == TeamChangeKind.competition && to == Competition.juvenile.name;
+    if (kind == TeamChangeKind.ageGroups || addsJuvenile) {
+      await AgeGroupsRepository(
+        _db,
+      ).check(teamId: teamId, from: team.ageGroups, to: ageGroups);
+    }
     final ownJuvenile = switch (kind) {
       TeamChangeKind.juvenileName => to,
       TeamChangeKind.competition => juvenileName ?? '',
@@ -122,6 +134,8 @@ class TeamChangeRepository {
       teamName: team.teamName,
       kind: kind,
       to: to,
+      fromGroups: team.ageGroups,
+      toGroups: ageGroups,
       reason: reason,
       status: ApprovalStatus.pending,
     );
@@ -138,8 +152,13 @@ class TeamChangeRepository {
           TeamChangeKind.competition => Competition.toList(team.categories),
           // How the juvenile sides play now ("Royal Unique FC B")
           TeamChangeKind.juvenileName => team.juvenileSide.name,
+          TeamChangeKind.ageGroups => JuvenileGroups.toList(team.ageGroups),
         },
-        'to': to,
+        'to': kind == TeamChangeKind.ageGroups
+            ? JuvenileGroups.toList(ageGroups)
+            : to,
+        if (addsJuvenile)
+          'juvenileCategories': JuvenileGroups.toList(ageGroups),
         'nameKey': ?nameKey,
         if (kind == TeamChangeKind.juvenileName) ...{
           'fromShortName': team.juvenileSide.shortName,
@@ -178,7 +197,8 @@ class TeamChangeRepository {
 
   /// FA approves [change]. In ONE batch (all or nothing):
   /// 1. the request is approved,
-  /// 2. the team gets the new name / short name / logo / competition,
+  /// 2. the team gets the new name / short name / logo / competition /
+  ///    age groups,
   /// 3. a new name: every player's copy of the team name follows (their
   ///    IDs never change) and the name is reserved for the club,
   /// 4. the team's bell: "Change approved".
@@ -186,6 +206,14 @@ class TeamChangeRepository {
     final teamRef = _db.doc(FirestorePaths.team(change.teamId));
     final team = (await teamRef.get().timeout(_timeout)).data();
     if (team == null) throw StateError('Team ${change.teamId} not found');
+    // The age groups may have been published, or got players, meanwhile
+    if (change.toGroups.isNotEmpty) {
+      await AgeGroupsRepository(_db).check(
+        teamId: change.teamId,
+        from: Team.fromMap(change.teamId, team).ageGroups,
+        to: change.toGroups,
+      );
+    }
 
     final batch = _db.batch()
       ..update(_changeRef(change.id), _decision(ApprovalStatus.approved, faUid));
@@ -242,6 +270,11 @@ class TeamChangeRepository {
             'updatedAt': updatedAt,
           });
         }
+      case TeamChangeKind.ageGroups:
+        batch.update(teamRef, {
+          'juvenileCategories': JuvenileGroups.toList(change.toGroups),
+          'updatedAt': updatedAt,
+        });
       case TeamChangeKind.shortName:
         batch.update(teamRef, {'shortName': change.to, 'updatedAt': updatedAt});
       case TeamChangeKind.logo:
@@ -262,6 +295,10 @@ class TeamChangeRepository {
           if (added == Competition.division) 'juvenileKits': team['kits'],
           'juvenileName': ?juvenileName,
           'juvenileShortName': ?change.juvenileShortName,
+          // Exactly what the request says; one from before HT3 doesn't, and
+          // the club then plays in all three
+          if (change.saysAgeGroups)
+            'juvenileCategories': JuvenileGroups.toList(change.toGroups),
           'updatedAt': updatedAt,
         });
     }

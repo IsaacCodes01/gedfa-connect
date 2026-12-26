@@ -338,16 +338,22 @@ class _CupFormScreenState extends ConsumerState<CupFormScreen> {
             name: t.side.name,
           ),
       ];
-      final juvenile = [
+      // Only the clubs that entered this age group (HT3)
+      List<_Side> juvenileIn(AgeGroup group) => [
         for (final t in juvenileAsync.requireValue)
-          (
-            entry: CupEntry(teamId: t.side.id, category: Competition.juvenile),
-            name: t.side.name,
-          ),
+          if (t.playsIn(group))
+            (
+              entry: CupEntry(
+                teamId: t.side.id,
+                category: Competition.juvenile,
+              ),
+              name: t.side.name,
+            ),
       ];
       if (savedAsync?.value case final cup? when _saved == null) {
-        _fillFrom(cup, division, juvenile);
+        _fillFrom(cup, division, juvenileIn(cup.ageGroup ?? AgeGroup.u17));
       }
+      final juvenile = juvenileIn(_group);
       final gala = _kind == CupKind.gala;
       final sides = _sides(division, juvenile);
       final names = {

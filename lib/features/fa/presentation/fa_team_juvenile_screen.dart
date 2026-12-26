@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/position_rows.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/team.dart';
 
 /// FA: one team's juvenile players, by age group (2.14b, board J5).
 ///
@@ -65,7 +66,7 @@ class _FaTeamJuvenileScreenState extends ConsumerState<FaTeamJuvenileScreen> {
         message: 'It may have been removed.',
       );
     } else {
-      body = _body(children);
+      body = _body(team, children);
     }
 
     return Scaffold(
@@ -78,17 +79,24 @@ class _FaTeamJuvenileScreenState extends ConsumerState<FaTeamJuvenileScreen> {
     );
   }
 
-  Widget _body(List<Player> children) {
+  Widget _body(Team team, List<Player> children) {
     int inGroup(AgeGroup g) => children.where((p) => p.ageGroup == g).length;
     int waitingIn(AgeGroup g) => children
         .where((p) => p.ageGroup == g && p.isWaitingForScreening)
         .length;
 
+    // The club's age groups (HT3), and any other with children still in it
+    final groups = [
+      for (final g in AgeGroup.values)
+        if (team.ageGroups.contains(g) || inGroup(g) > 0) g,
+    ];
+
     // First visit: the first group with children waiting, else with
-    // any children, else U13
+    // any children, else the youngest
     final tab = _tab ??
         AgeGroup.values.where((g) => waitingIn(g) > 0).firstOrNull ??
         AgeGroup.values.where((g) => inGroup(g) > 0).firstOrNull ??
+        groups.firstOrNull ??
         AgeGroup.u13;
     final shown = children.where((p) => p.ageGroup == tab).toList();
 
@@ -102,7 +110,7 @@ class _FaTeamJuvenileScreenState extends ConsumerState<FaTeamJuvenileScreen> {
             children: [
               CountTabs<AgeGroup>(
                 tabs: [
-                  for (final group in AgeGroup.values)
+                  for (final group in groups)
                     CountTab(
                       value: group,
                       label: group.label,

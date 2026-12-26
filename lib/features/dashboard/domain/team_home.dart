@@ -27,6 +27,13 @@ class MatchView {
           orElse: () => Competition.division,
         );
 
+  /// The same view for a club playing in [groups] (HT3): an age group kept
+  /// on the phone that the club has left shows all of them again.
+  MatchView within(List<AgeGroup> groups) =>
+      ageGroup == null || groups.contains(ageGroup)
+      ? this
+      : MatchView(competition: competition);
+
   /// The matches of [all] that this view shows.
   List<Fixture> filter(List<Fixture> all, Set<Competition> categories) {
     final shown = shownFor(categories);
@@ -39,18 +46,6 @@ class MatchView {
           f,
     ];
   }
-}
-
-/// The age groups a club's juvenile matches are in, youngest first. With
-/// no juvenile matches yet: all three (until JA lets the club pick).
-List<AgeGroup> juvenileGroupsOf(List<Fixture> all) {
-  final groups = {
-    for (final f in all)
-      if (f.category == Competition.juvenile && f.ageGroup != null) f.ageGroup!,
-  };
-  return groups.isEmpty
-      ? AgeGroup.values
-      : AgeGroup.values.where(groups.contains).toList();
 }
 
 /// Next match and Coming up.

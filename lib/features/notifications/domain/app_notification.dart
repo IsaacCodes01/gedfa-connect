@@ -16,6 +16,7 @@ enum NotificationKind {
   changeApproved, // name, short name, logo or competition (2.10b)
   changeRefused,
   teamCorrected, // the FA corrected a mistake itself (2.11a)
+  ageGroupsChanged, // the FA changed the juvenile age groups (HT3)
   correctionAsked, // the FA asks the team to correct something (2.11b)
   correctionDone, // the FA checked the team's correction
   teamSuspended, // by the chairman (2.11c)
@@ -184,6 +185,8 @@ class AppNotification {
         NotificationKind.teamCorrected => people == 1
             ? 'The FA corrected your team profile'
             : '$people corrections by the FA',
+        NotificationKind.ageGroupsChanged =>
+          'The FA changed your juvenile age groups',
         NotificationKind.correctionAsked => 'The FA asked for a correction',
         NotificationKind.correctionDone => 'The FA marked your correction done',
         NotificationKind.correctionSentBack =>
@@ -364,6 +367,10 @@ class AppNotification {
         withNames("Open More › Team profile to read the FA's reason."),
       NotificationKind.teamCorrected =>
         withNames('See More › Team profile.'),
+      // One note a day: the last change is the one that counts
+      NotificationKind.ageGroupsChanged =>
+        'You now play in ${this.names.lastOrNull ?? 'other age groups'}. '
+            'See More › Team profile.',
       NotificationKind.correctionAsked =>
         "To correct: ${this.names.lastOrNull ?? ''}. Read the FA's message "
             'on your Squad tab.',

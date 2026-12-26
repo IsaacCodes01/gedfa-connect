@@ -61,7 +61,15 @@ class SheetLockedException implements Exception {
   const SheetLockedException();
 }
 
+/// An age group that can't be put in or taken out (HT3): its season is
+/// published, or it still has players or matches. [message] says which.
+class AgeGroupFixedException implements Exception {
+  const AgeGroupFixedException(this.message);
+  final String message;
+}
+
 String appErrorMessage(Object error) {
+  if (error is AgeGroupFixedException) return error.message;
   if (error is SheetLockedException) {
     return 'This team sheet is locked: it closed 1 hour before kick-off, '
         'or the match is no longer scheduled.';

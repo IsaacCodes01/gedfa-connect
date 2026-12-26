@@ -26,6 +26,7 @@ import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
 
 /// Board L1: FA › More › League settings. Registration switches (any FA
 /// official), squad numbers, and the season, fee and GEDFA's payment
@@ -495,6 +496,21 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                                 'release app.',
                           ),
                         ],
+                        // HT3: needed once on dev, like the squad lists
+                        if (kDebugMode) ...[
+                          const SizedBox(height: 18),
+                          const SectionTitle('Juvenile age groups (debug only)'),
+                          const SoftCard(children: [_AgeGroupsTile()]),
+                          const HintLine(
+                            icon: Icons.bug_report_outlined,
+                            text:
+                                'Writes U13, U15 and U17 on every juvenile '
+                                'club from before clubs chose their age '
+                                'groups. The FA or the club then takes out '
+                                "what it doesn't have. Safe to run again. "
+                                'Hidden in the release app.',
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         const SectionTitle('Recent changes'),
                         const _History(),
@@ -566,6 +582,45 @@ class _SquadListsTileState extends ConsumerState<_SquadListsTile> {
       trailing: PillButton(label: 'Repair', busy: _busy, onPressed: _repair),
     );
   }
+}
+
+/// Juvenile age groups (HT3): Repair writes all three on the old clubs.
+class _AgeGroupsTile extends ConsumerStatefulWidget {
+  const _AgeGroupsTile();
+
+  @override
+  ConsumerState<_AgeGroupsTile> createState() => _AgeGroupsTileState();
+}
+
+class _AgeGroupsTileState extends ConsumerState<_AgeGroupsTile> {
+  bool _busy = false;
+
+  Future<void> _repair() async {
+    setState(() => _busy = true);
+    try {
+      final fixed = await ref.read(ageGroupsRepositoryProvider).repair();
+      if (!mounted) return;
+      AppToast.success(
+        context,
+        fixed == 0
+            ? 'The age groups are up to date.'
+            : 'Age groups repaired: $fixed fixed.',
+      );
+    } catch (error) {
+      if (mounted) AppToast.error(context, appErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueRow(
+    icon: Icons.child_care_rounded,
+    color: AppColors.tileViolet,
+    title: 'Clubs from before',
+    subtitle: 'Juvenile clubs with no age groups saved yet',
+    trailing: PillButton(label: 'Repair', busy: _busy, onPressed: _repair),
+  );
 }
 
 /// "New teams can register  ● Open  [switch]"

@@ -183,11 +183,6 @@ void main() {
       const saved = MatchView(competition: Competition.division);
       expect(saved.shownFor({Competition.juvenile}), Competition.juvenile);
     });
-
-    test('age groups come from the matches, or all three', () {
-      expect(juvenileGroupsOf(all), [AgeGroup.u15, AgeGroup.u17]);
-      expect(juvenileGroupsOf(const []), AgeGroup.values);
-    });
   });
 
   group('teamNeeds', () {

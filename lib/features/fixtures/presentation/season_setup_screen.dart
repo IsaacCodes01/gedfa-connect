@@ -151,7 +151,7 @@ class _SeasonSetupScreenState extends ConsumerState<SeasonSetupScreen> {
             matches: matches,
             warnings: [
               if (chosen.length < ids.length)
-                'A team in this draft is no longer approved: its matches '
+                'A team in this draft no longer plays here: its matches '
                     'are left out.',
             ],
           ),
@@ -194,7 +194,11 @@ class _SeasonSetupScreenState extends ConsumerState<SeasonSetupScreen> {
     } else if (!teamsAsync.hasValue) {
       body = const LoadingView(message: 'Loading the season…');
     } else {
-      final teams = teamsAsync.requireValue;
+      // Juvenile: only the clubs that entered this age group (HT3)
+      final teams = [
+        for (final t in teamsAsync.requireValue)
+          if (t.playsIn(_group)) t,
+      ];
       final inCount = teams.where((t) => !_left.contains(t.side.id)).length;
       final hasSuspended = teams.any((t) => suspended.contains(t.side.id));
 
@@ -265,7 +269,8 @@ class _SeasonSetupScreenState extends ConsumerState<SeasonSetupScreen> {
                   shape: const Border(),
                   title: Text(
                     inCount == teams.length
-                        ? 'All ${teams.length} ${_category.label} teams'
+                        ? 'All ${teams.length} '
+                            '${_group?.label ?? _category.label} teams'
                         : '$inCount teams (${teams.length - inCount} left out)',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),

@@ -23,6 +23,9 @@ import 'package:gedfa_connect/features/fa/presentation/widgets/suspension_widget
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/rename_matches.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart'
+    show PillButton, SoftCard, ValueRow;
+import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
 import 'package:gedfa_connect/features/teams/data/suspension_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/suspension.dart';
@@ -46,6 +49,7 @@ import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/age_groups_sheet.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/competition_picker.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/file_upload_row.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/colour_pair_row.dart';
@@ -238,6 +242,21 @@ class _ApprovedBodyState extends ConsumerState<_ApprovedBody> {
     }
   }
 
+  /// The FA changes the juvenile age groups itself (HT3); the club's bell
+  /// says so.
+  Future<void> _changeAgeGroups(Team team) async {
+    final saved = await showAgeGroupsSheet(
+      context,
+      team: team,
+      isFa: true,
+      onSave: (groups) =>
+          ref.read(ageGroupsRepositoryProvider).change(team, groups),
+    );
+    if (saved && mounted) {
+      AppToast.success(context, 'Saved. ${team.name} has been told.');
+    }
+  }
+
   /// "Finish renaming" (JSc2, R5): the matches not renamed yet.
   Future<void> _finishRenaming(Team team) async {
     setState(() => _busy = true);
@@ -316,6 +335,30 @@ class _ApprovedBodyState extends ConsumerState<_ApprovedBody> {
                         : null,
                   ),
                 ),
+              const SizedBox(height: 22),
+
+              // The competitions, and the juvenile age groups (HT3)
+              SoftCard(
+                children: [
+                  ValueRow(
+                    icon: Icons.emoji_events_rounded,
+                    color: AppColors.goldInk,
+                    label: 'Competitions',
+                    below: CompetitionPills(
+                      competitions: liveTeam?.categories ?? team.categories,
+                      ageGroups: liveTeam?.ageGroups ?? team.ageGroups,
+                    ),
+                    trailing: liveTeam == null || liveTeam.ageGroups.isEmpty
+                        ? null
+                        : PillButton(
+                            label: 'Change',
+                            onPressed: _busy
+                                ? null
+                                : () => _changeAgeGroups(liveTeam),
+                          ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 22),
 
               _EditTitle(
@@ -603,6 +646,7 @@ class _Header extends ConsumerWidget {
               const SizedBox(height: 8),
               CompetitionChips(
                 competitions: team?.categories ?? request.categories,
+                ageGroups: team?.ageGroups ?? request.ageGroups,
                 center: true,
               ),
               const SizedBox(height: 10),

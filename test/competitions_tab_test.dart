@@ -12,6 +12,7 @@ import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_job.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/competitions_screen.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/screening/presentation/widgets/date_block.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
@@ -41,11 +42,13 @@ Fixture _match(
   DateTime? at, {
   FixtureStatus status = FixtureStatus.scheduled,
   Competition category = Competition.division,
+  AgeGroup? ageGroup,
 }) => Fixture(
   id: id,
   season: '2026-27',
   competitionId: '2026-27_${category.name}-league',
   category: category,
+  ageGroup: ageGroup,
   round: round,
   home: _side(home),
   away: _side(away),
@@ -90,6 +93,7 @@ final _fixtures = [
       r,
       _week(r, DateTime(2026, 12, 26, 9)),
       category: Competition.juvenile,
+      ageGroup: r.isEven ? AgeGroup.u13 : AgeGroup.u17,
     ),
 ];
 
@@ -230,9 +234,11 @@ void main() {
     expect(find.text('22%'), findsOneWidget);
     expect(find.text('1 postponed'), findsOneWidget);
     expect(find.text('Next: Sat 9 Jan'), findsNWidgets(2));
-    // Juvenile: its age groups, violet
+    // Juvenile: the age groups that have matches, violet (HT3)
     expect(find.text('6 clubs'), findsOneWidget);
     expect(find.text('U13'), findsOneWidget);
+    expect(find.text('U15'), findsNothing);
+    expect(find.text('U17'), findsOneWidget);
     expect(
       find.textContaining('Matchday 3 of 10', findRichText: true),
       findsOneWidget,

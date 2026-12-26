@@ -54,10 +54,23 @@ enum AgeGroup {
   /// child is young enough for it, otherwise moved UP to their own group.
   /// Never moved down: a 13-year-old added from U15 stays in U15 and can
   /// still play U13 matches. Null if too old for Juvenile.
-  static AgeGroup? registerIn(DateTime dob, AgeGroup tab, [String? season]) {
+  ///
+  /// [entered]: the club's age groups (HT3). A child moved up lands in the
+  /// first of them they fit: with U13 and U17 only, a 15-year-old goes to
+  /// U17. Null when none of them fits.
+  static AgeGroup? registerIn(
+    DateTime dob,
+    AgeGroup tab, {
+    String? season,
+    List<AgeGroup> entered = values,
+  }) {
     final own = ownGroup(dob, season);
     if (own == null) return null;
-    return tab.index >= own.index ? tab : own;
+    final from = tab.index >= own.index ? tab : own;
+    for (final group in values) {
+      if (group.index >= from.index && entered.contains(group)) return group;
+    }
+    return null;
   }
 
   /// "Born 2013 or later" for the tab's note.

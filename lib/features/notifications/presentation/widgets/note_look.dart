@@ -37,6 +37,7 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.changeApproved => Icons.published_with_changes_rounded,
   NotificationKind.changeRefused => Icons.unpublished_rounded,
   NotificationKind.teamCorrected => Icons.spellcheck_rounded,
+  NotificationKind.ageGroupsChanged => Icons.diversity_3_rounded,
   NotificationKind.correctionAsked => Icons.rate_review_rounded,
   NotificationKind.correctionDone => Icons.task_alt_rounded,
   NotificationKind.teamSuspended => Icons.gpp_bad_rounded,
@@ -190,6 +191,11 @@ const announcementIcon = Icons.campaign_rounded;
     NotificationKind.changeApproved => (NoteLook.ok, Routes.teamClub, profile),
     NotificationKind.changeRefused => (NoteLook.no, Routes.teamClub, profile),
     NotificationKind.teamCorrected => (NoteLook.fa, Routes.teamClub, profile),
+    NotificationKind.ageGroupsChanged => (
+      NoteLook.fa,
+      Routes.teamClub,
+      profile,
+    ),
     // Ask the team to correct (2.11b): the banner on the Squad tab
     NotificationKind.correctionAsked => (NoteLook.no, Routes.team, squad),
     NotificationKind.correctionDone => (NoteLook.ok, Routes.team, squad),

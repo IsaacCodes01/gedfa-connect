@@ -104,6 +104,8 @@ class TeamRequestRepository {
         // and the app then show the club's name with " B".
         'juvenileName': ?details['juvenileName'],
         'juvenileShortName': ?details['juvenileShortName'],
+        // The juvenile age groups it ticked (HT3)
+        'juvenileCategories': ?details['juvenileCategories'],
         'adminUids': [request.uid],
         'requestUid': request.uid,
         'createdAt': FieldValue.serverTimestamp(),

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/age_group_chips.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 
 IconData _iconFor(Competition competition) => switch (competition) {
@@ -7,66 +11,100 @@ IconData _iconFor(Competition competition) => switch (competition) {
       Competition.juvenile => Icons.groups_outlined,
     };
 
-/// The two Competition cards on step 1.
+/// What the club ticked: its competitions, and for the Juvenile its age
+/// groups (HT3; kept when Juvenile is unticked and ticked again).
+typedef CompetitionChoice = ({
+  Set<Competition> competitions,
+  Set<AgeGroup> groups,
+});
+
+/// The two Competition cards on step 1; a ticked Juvenile card opens the
+/// question "Which age groups do you have?" (HT3).
 /// It is a FormField, so the Club form checks it together with the
-/// text fields: no competition ticked = the form is not valid.
-class CompetitionPicker extends FormField<Set<Competition>> {
- CompetitionPicker({
+/// text fields: no competition ticked, or Juvenile with no age group = the
+/// form is not valid.
+class CompetitionPicker extends FormField<CompetitionChoice> {
+  CompetitionPicker({
     super.key,
-    required Set<Competition> initialValue,
-    required ValueChanged<Set<Competition>> onChanged,
+    required CompetitionChoice initialValue,
+    required ValueChanged<CompetitionChoice> onChanged,
     super.enabled,
   }) : super(
-          initialValue: initialValue,
-          validator: (value) => (value == null || value.isEmpty)
-              ? 'Choose at least one competition.'
-              : null,
-          builder: (field) {
-            void toggle(Competition competition) {
-              final next = <Competition>{...?field.value};
-              if (!next.remove(competition)) next.add(competition);
-              field.didChange(next);
-              onChanged(next);
-            }
+         initialValue: initialValue,
+         validator: (value) =>
+             value == null || value.competitions.isEmpty
+             ? _noCompetition
+             : value.competitions.contains(Competition.juvenile) &&
+                   value.groups.isEmpty
+             ? noAgeGroupText
+             : null,
+         builder: (field) {
+           final value = field.value ?? initialValue;
 
-            return _PickerBody(
-              selected: field.value ?? const {},
-              enabled: field.widget.enabled,
-              errorText: field.errorText,
-              onToggle: toggle,
-            );
-          },
-        );
+           void change(CompetitionChoice next) {
+             field.didChange(next);
+             onChanged(next);
+           }
+
+           return _PickerBody(
+             choice: value,
+             enabled: field.widget.enabled,
+             showError: field.hasError,
+             onToggle: (competition) {
+               final next = {...value.competitions};
+               if (!next.remove(competition)) next.add(competition);
+               change((competitions: next, groups: value.groups));
+             },
+             onToggleGroup: (group) {
+               final next = {...value.groups};
+               if (!next.remove(group)) next.add(group);
+               change((competitions: value.competitions, groups: next));
+             },
+           );
+         },
+       );
+
+  static const _noCompetition = 'Choose at least one competition.';
 }
 
 class _PickerBody extends StatelessWidget {
   const _PickerBody({
-    required this.selected,
+    required this.choice,
     required this.enabled,
-    required this.errorText,
+    required this.showError,
     required this.onToggle,
+    required this.onToggleGroup,
   });
 
-  final Set<Competition> selected;
+  final CompetitionChoice choice;
   final bool enabled;
-  final String? errorText;
+  final bool showError;
   final ValueChanged<Competition> onToggle;
+  final ValueChanged<AgeGroup> onToggleGroup;
 
-  String get _summary {
-    final division = selected.contains(Competition.division);
-    final juvenile = selected.contains(Competition.juvenile);
-    if (division && juvenile) {
-      return 'Your club will have a senior side and a youth side.';
+  Set<Competition> get selected => choice.competitions;
+
+  /// The line under the cards: it follows the choice. Null while the
+  /// Juvenile has no age group (its card says so in red).
+  String? get _summary {
+    if (!selected.contains(Competition.juvenile)) {
+      return 'Your club will play in the Third Division.';
     }
-    if (juvenile) return 'Your club will have U13, U15 and U17 squads.';
-    return 'Your club will play in the Third Division.';
+    if (choice.groups.isEmpty) return null;
+    final groups = JuvenileGroups.text(choice.groups);
+    final sides = choice.groups.length == 1
+        ? 'a $groups side'
+        : '$groups sides';
+    return selected.contains(Competition.division)
+        ? 'Your club will have a senior side and $sides.'
+        : 'Your club will have $sides.';
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final error = errorText;
+    final summary = _summary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -83,20 +121,29 @@ class _PickerBody extends StatelessWidget {
             competition: competition,
             selected: selected.contains(competition),
             onTap: enabled ? () => onToggle(competition) : null,
+            below:
+                competition == Competition.juvenile &&
+                    selected.contains(competition)
+                ? AgeGroupQuestion(
+                    chosen: choice.groups,
+                    onToggle: enabled ? onToggleGroup : null,
+                  )
+                : null,
           ),
           const SizedBox(height: 10),
         ],
-        if (error != null)
-          Text(
-            error,
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.error,
-              fontWeight: FontWeight.w500,
+        if (selected.isEmpty) ...[
+          if (showError)
+            Text(
+              CompetitionPicker._noCompetition,
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.error,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          )
-        else if (selected.isNotEmpty)
+        ] else if (summary != null)
           Text(
-            _summary,
+            summary,
             style:
                 textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
@@ -110,11 +157,16 @@ class _CompetitionCard extends StatelessWidget {
     required this.competition,
     required this.selected,
     required this.onTap,
+    this.below,
   });
 
   final Competition competition;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// The age groups, inside a ticked Juvenile card (HT3). Taps there never
+  /// tick or untick the card itself.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -122,26 +174,26 @@ class _CompetitionCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(16);
 
-    return Semantics(
-      button: true,
-      checked: selected,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.08)
-            : scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outline,
-            width: selected ? 2 : 1.5,
-          ),
+    return Material(
+      color: selected ? scheme.primary.withValues(alpha: 0.08) : scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outline,
+          width: selected ? 2 : 1.5,
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
+      ),
+      child: _withBelow(
+        Semantics(
+          button: true,
+          checked: selected,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              // The age groups' line comes closer (mockup: 13 px)
+              padding: EdgeInsets.fromLTRB(14, 14, 14, below == null ? 14 : 1),
+              child: Row(
               children: [
                 Container(
                   width: 44,
@@ -167,16 +219,6 @@ class _CompetitionCard extends StatelessWidget {
                         style: textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
-                      if (competition == Competition.juvenile) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            for (final group in Competition.juvenileAgeGroups)
-                              _SmallChip(label: group),
-                          ],
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -198,59 +240,72 @@ class _CompetitionCard extends StatelessWidget {
                       : null,
                 ),
               ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
-}
 
-class _SmallChip extends StatelessWidget {
-  const _SmallChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
-      ),
+  Widget _withBelow(Widget card) {
+    final below = this.below;
+    if (below == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: below),
+      ],
     );
   }
 }
 
+/// "Division" in blue and one violet pill per age group, "Juvenile U13":
+/// the Competitions row on Team profile and the FA's team page (HT3).
+class CompetitionPills extends StatelessWidget {
+  const CompetitionPills({
+    super.key,
+    required this.competitions,
+    required this.ageGroups,
+  });
+
+  final Set<Competition> competitions;
+  final List<AgeGroup> ageGroups;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (competitions.contains(Competition.division))
+          const TonePill('Division', PillTone.blue),
+        for (final group in ageGroups)
+          TonePill('Juvenile ${group.label}', PillTone.violet),
+      ],
+    ),
+  );
+}
+
 /// Read-only chips for Review and Status, e.g. "Division" and
-/// "Juvenile · U13 · U15 · U17".
+/// "Juvenile · U13 · U17" (the age groups the club entered).
 class CompetitionChips extends StatelessWidget {
   const CompetitionChips({
     super.key,
     required this.competitions,
-    this.compact = false,
+    required this.ageGroups,
     this.center = false,
   });
 
   final Set<Competition> competitions;
-  final bool compact;
+  final Iterable<AgeGroup> ageGroups;
   final bool center;
 
   String _text(Competition competition) {
     if (competition != Competition.juvenile) return competition.label;
-    return compact
-        ? 'Juvenile · U13–U17'
-        : 'Juvenile · ${Competition.juvenileAgeGroups.join(' · ')}';
+    return ['Juvenile', ...JuvenileGroups.toList(ageGroups)].join(' · ');
   }
 
   @override

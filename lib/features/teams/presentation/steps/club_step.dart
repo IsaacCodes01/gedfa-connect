@@ -4,6 +4,7 @@ import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/utils/validators.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/logo_picker.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/competition_picker.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/juvenile_name_picker.dart';
@@ -19,6 +20,7 @@ class ClubStep extends StatelessWidget {
     required this.town,
     required this.homeGround,
     required this.competitions,
+    required this.ageGroups,
     required this.onCompetitionsChanged,
     required this.directions,
     required this.yearFounded,
@@ -47,7 +49,10 @@ class ClubStep extends StatelessWidget {
   final TextEditingController town;
   final TextEditingController homeGround;
   final Set<Competition> competitions;
-  final ValueChanged<Set<Competition>> onCompetitionsChanged;
+
+  /// The juvenile age groups ticked (HT3)
+  final Set<AgeGroup> ageGroups;
+  final ValueChanged<CompetitionChoice> onCompetitionsChanged;
   final TextEditingController directions;
   final TextEditingController yearFounded;
   final TextEditingController email;
@@ -125,7 +130,7 @@ class ClubStep extends StatelessWidget {
                 ),
                 gap,
                 CompetitionPicker(
-                  initialValue: competitions,
+                  initialValue: (competitions: competitions, groups: ageGroups),
                   onChanged: onCompetitionsChanged,
                   enabled: enabled,
                 ),
@@ -137,6 +142,7 @@ class ClubStep extends StatelessWidget {
                     clubShortName: shortName.text,
                     ownName: juvenileOwnName,
                     onOwnNameChanged: onJuvenileOwnNameChanged,
+                    ageGroups: ageGroups,
                     name: juvenileName,
                     shortName: juvenileShortName,
                     nameError: juvenileNameError,

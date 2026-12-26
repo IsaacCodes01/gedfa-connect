@@ -39,7 +39,9 @@ import 'package:gedfa_connect/features/teams/presentation/steps/officials_step.d
 import 'package:gedfa_connect/features/teams/presentation/steps/payment_step.dart';
 import 'package:gedfa_connect/features/teams/presentation/steps/review_step.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/officials_editor.dart';
+import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
 /// The steps in order (2.13: officials before kits). The last one,
@@ -133,6 +135,9 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
   // Competitions (step 1)
   Set<Competition> _competitions = {Competition.division};
 
+  /// The juvenile age groups ticked (HT3); none by default
+  Set<AgeGroup> _ageGroups = {};
+
   // Juvenile side's name (JSb): "B" (false) or its own name, clubs in both
   bool _juvenileOwnName = false;
   final _juvenileName = TextEditingController();
@@ -163,6 +168,8 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
       _shortNameEdited = true;
       _existingLogoUrl = existing.logoUrl;
       _competitions = {...existing.categories};
+      // A request from before HT3 meant all three
+      _ageGroups = {...existing.ageGroups};
       _juvenileOwnName = existing.hasOwnJuvenileName;
       _juvenileName.text = existing.juvenileName ?? '';
       _juvenileShortName.text = existing.juvenileShortName ?? '';
@@ -509,6 +516,9 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
       email: _email.text,
       logoUrl: logoUrl,
       categories: _competitions,
+      juvenileCategories: _competitions.contains(Competition.juvenile)
+          ? JuvenileGroups.inOrder(_ageGroups)
+          : null,
       juvenileName: _bothCompetitions && _juvenileOwnName
           ? _juvenileName.text
           : null,
@@ -764,8 +774,11 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
             _existingLogoUrl = null;
           }),
           competitions: _competitions,
-          onCompetitionsChanged: (value) =>
-              setState(() => _competitions = value),
+          ageGroups: _ageGroups,
+          onCompetitionsChanged: (value) => setState(() {
+            _competitions = value.competitions;
+            _ageGroups = value.groups;
+          }),
           juvenileOwnName: _juvenileOwnName,
           onJuvenileOwnNameChanged: (value) =>
               setState(() => _juvenileOwnName = value),
@@ -857,6 +870,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
           officials: _officials,
           logoUrl: _existingLogoUrl,
           competitions: _competitions,
+          ageGroups: _ageGroups,
           juvenileSide: _bothCompetitions
               ? (_juvenileOwnName
                     ? '${_juvenileName.text.trim()} · '

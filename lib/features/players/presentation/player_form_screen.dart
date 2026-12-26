@@ -25,6 +25,7 @@ import 'package:gedfa_connect/features/players/domain/position.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
@@ -114,6 +115,10 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
     _prefilled = true;
   }
 
+  /// The club's juvenile age groups (HT3)
+  List<AgeGroup> get _entered =>
+      ref.read(myTeamProvider).value?.ageGroups ?? const [];
+
   // ---------- Date of birth ----------
 
   Future<void> _pickDob() async {
@@ -137,10 +142,11 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
       _dob = DateTime(picked.year, picked.month, picked.day);
       _dobText.text = formatDate(_dob!);
       // The tab's group, or moved up if the child is too old for it.
-      // Too old for Juvenile: keep the tab (saving is blocked anyway).
+      // Up only to an age group the club has entered (HT3). None fits:
+      // no group is lit, and saving is blocked.
       final tab = _tab;
       if (_isJuvenile && tab != null) {
-        _ageGroup = AgeGroup.registerIn(_dob!, tab) ?? tab;
+        _ageGroup = AgeGroup.registerIn(_dob!, tab, entered: _entered);
       }
     });
   }
@@ -213,6 +219,7 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
     final juvenileOk = !_isJuvenile ||
         (_dob != null &&
             AgeGroup.allowedFor(_dob!).contains(_ageGroup) &&
+            team.ageGroups.contains(_ageGroup) &&
             _relation != null);
     if (!formOk || !_hasPhoto || !juvenileOk) {
       AppToast.warning(context, 'Please fix the highlighted fields.');
@@ -483,6 +490,7 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
             dob: _dob!,
             tab: _tab,
             selected: _ageGroup,
+            entered: _entered,
           ),
         ],
         gap,
@@ -669,16 +677,21 @@ class _AgeBox extends StatelessWidget {
 }
 
 /// "Register in  [U13] [U15] [U17]" (board J2). The club can't pick:
-/// only the group from [AgeGroup.registerIn] is lit, the other two are
-/// greyed out. A note under them says why.
+/// only the group from [AgeGroup.registerIn] is lit, the others are
+/// greyed out. A note under them says why. Only the club's own age groups
+/// show (HT3).
 class _GroupChips extends StatelessWidget {
   const _GroupChips({
     required this.dob,
     required this.tab,
     required this.selected,
+    required this.entered,
   });
 
   final DateTime dob;
+
+  /// The club's age groups: only these are shown (HT3)
+  final List<AgeGroup> entered;
 
   /// The tab they came from, e.g. U13
   final AgeGroup? tab;
@@ -694,9 +707,17 @@ class _GroupChips extends StatelessWidget {
     final tab = this.tab;
     final selected = this.selected;
     final movedUp = tab != null && selected != null && selected != tab;
+    // Old enough for a group the club hasn't entered, and no older one
+    final noGroup = selected == null;
 
     // Gold when moved up (worth noticing), blue otherwise
-    final (bg, ink, icon) = movedUp
+    final (bg, ink, icon) = noGroup
+        ? (
+            isDark ? AppColors.darkRejectedBg : AppColors.rejectedBg,
+            isDark ? AppColors.darkRejectedText : AppColors.rejectedText,
+            Icons.error_outline_rounded,
+          )
+        : movedUp
         ? (
             isDark ? AppColors.darkPendingBg : AppColors.pendingBg,
             isDark ? AppColors.darkPendingText : AppColors.pendingText,
@@ -709,12 +730,16 @@ class _GroupChips extends StatelessWidget {
           );
 
     final String note;
-    if (tab != null && selected != null && selected != tab) {
+    if (noGroup) {
+      note = 'This player fits ${own?.label ?? 'an older group'}. Your club '
+          'plays in ${JuvenileGroups.text(entered)}. Ask GEDFA to add an age '
+          'group: More › Team profile › Competitions.';
+    } else if (tab != null && selected != tab) {
       final bornFrom = Season.startYear(Season.current) - tab.maxAge;
       note = 'Too old for ${tab.label} (born before $bornFrom). Moved up '
           'to ${selected.label}. This player will be on the '
           '${selected.label} tab.';
-    } else if (own != null && selected != null && selected != own) {
+    } else if (own != null && selected != own) {
       note = '${own.label} age, registered in the ${selected.label} squad. '
           'The coach can also pick them for ${own.label} matches.';
     } else {
@@ -732,8 +757,8 @@ class _GroupChips extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            for (final group in AgeGroup.values) ...[
-              if (group != AgeGroup.values.first) const SizedBox(width: 8),
+            for (final group in entered) ...[
+              if (group != entered.first) const SizedBox(width: 8),
               Expanded(
                 child: ChoiceChip(
                   label: Text(group.label),

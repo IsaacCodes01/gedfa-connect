@@ -86,7 +86,15 @@ class TeamHomeScreen extends ConsumerStatefulWidget {
 
 class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
   Competition? _competition; // null = the team's first competition
-  AgeGroup _ageGroup = AgeGroup.u13; // Juvenile tab (2.14)
+  AgeGroup? _chosenGroup; // Juvenile tab (2.14); null = the youngest
+
+  /// The age group shown: always one the club has entered (HT3)
+  AgeGroup get _ageGroup {
+    final groups = ref.read(myTeamProvider).value?.ageGroups ?? const [];
+    return groups.contains(_chosenGroup)
+        ? _chosenGroup!
+        : groups.firstOrNull ?? AgeGroup.u13;
+  }
   SquadFilter? _filter; // null = show everyone
   bool _searching = false;
   String _search = '';
@@ -295,7 +303,7 @@ class _TeamHomeScreenState extends ConsumerState<TeamHomeScreen> {
             ],
             ageGroup: _ageGroup,
             onAgeGroupChanged: (group) => setState(() {
-              _ageGroup = group;
+              _chosenGroup = group;
               _filter = null;
             }),
             filter: _filter,
@@ -383,7 +391,7 @@ class _SquadBody extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: FilterPills<AgeGroup>(
                   pills: [
-                    for (final g in AgeGroup.values)
+                    for (final g in team.ageGroups)
                       FilterPill(
                         g,
                         g.label,
@@ -399,7 +407,7 @@ class _SquadBody extends ConsumerWidget {
             ? null
             : ScreeningCards(
                 waiting: {
-                  for (final g in AgeGroup.values)
+                  for (final g in team.ageGroups)
                     g: competitionPlayers
                         .where(
                           (p) => p.ageGroup == g && p.isWaitingForScreening,
