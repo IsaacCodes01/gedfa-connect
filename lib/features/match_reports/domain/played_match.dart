@@ -6,7 +6,8 @@ import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 /// it is worked out from the report's events, so it can't disagree with
 /// the timeline.
 ///
-/// - From kick-off: the starters have P. Nothing more for the clubs.
+/// - As soon as the sheet is saved: the starters have P, as on GEDFA's
+///   paper sheet. Nothing more for the clubs until the approval.
 /// - While the match is on, for the referee, the 4th official and the
 ///   commissioner: what the live log has ([report] is the log).
 /// - After the FA's approval, for everyone who sees the sheet: the whole
@@ -27,6 +28,11 @@ class PlayedMatch {
 
   /// The report is approved but couldn't be read: say so, don't guess.
   final bool unreadable;
+
+  /// What the PDF may say: everything once the report is approved, before
+  /// that only P (the S boxes are empty, to tick by hand). The live log is
+  /// never printed.
+  PlayedMatch get onPaper => isFinal ? this : const PlayedMatch();
 
   PlayedTeam team(String teamId) => PlayedTeam(this, teamId);
 
@@ -138,7 +144,7 @@ class PlayedMark {
 
   bool get played => started || on != null;
 
-  /// "P" started, "S" came on, null = not on the pitch (yet).
+  /// "P" in the starting 11, "S" came on, null = not on the pitch (yet).
   String? get tick => started
       ? 'P'
       : on != null

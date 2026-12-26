@@ -54,8 +54,8 @@ class SheetPaper extends StatelessWidget {
   /// ("GE26-0004") instead of the position, to check against the card.
   final bool showIds;
 
-  /// Who really played (4c2), from kick-off. Null = the sheet as it was
-  /// saved.
+  /// Who starts and who really played (4c2), once the sheet is saved.
+  /// Null = no marks.
   final PlayedTeam? played;
 
   @override

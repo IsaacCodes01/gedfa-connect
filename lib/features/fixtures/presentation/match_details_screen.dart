@@ -1063,7 +1063,7 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    // Who really played (4c2): P from kick-off, the live log, the report
+    // Who really played (4c2): P for the starters, the live log, the report
     final played = ref.watch(playedMatchProvider(f.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -440,8 +440,10 @@ class _BuilderState extends ConsumerState<_Builder> {
     final starters = [for (final id in picks.starters) ?byId[id]];
     final bench = [for (final id in picks.bench) ?byId[id]];
 
-    // Who really played (4c2), from kick-off
-    final played = locked ? ref.watch(playedMatchProvider(f.id)) : null;
+    // P for the 11 once the sheet is saved, then who really played (4c2)
+    final played = locked || saved != null
+        ? ref.watch(playedMatchProvider(f.id))
+        : null;
 
     Widget paper({bool live = false}) => SheetPaper(
       title: live ? 'The sheet' : team.sideName(f.category),

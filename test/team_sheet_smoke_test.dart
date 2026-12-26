@@ -189,6 +189,7 @@ Future<void> _pump(
   Brightness b, {
   AgeGroup? group,
   Map<String, TeamSheet> sheets = const {},
+  TeamSheet? saved,
   List<Player> extraPlayers = const [],
   DivisionJuveniles named = const DivisionJuveniles(),
   Map<String, List<String>> banned = const {},
@@ -230,7 +231,7 @@ Future<void> _pump(
           (ref) => Stream.value([..._players(group: group), ...extraPlayers]),
         ),
         myDivisionJuvenilesProvider.overrideWith((ref) => Stream.value(named)),
-        teamSheetProvider.overrideWith((ref, key) => Stream.value(null)),
+        teamSheetProvider.overrideWith((ref, key) => Stream.value(saved)),
         myTeamSheetsProvider.overrideWith((ref) => Stream.value(sheets)),
         teamProfilesProvider.overrideWith(
           (ref) => Stream.value({
@@ -463,6 +464,37 @@ void main() {
       findsOneWidget,
     );
     expect(button(tester, 'Save team sheet').onPressed, isNotNull);
+  });
+
+  testWidgets('P for the 11 once the sheet is saved, not while it is a draft', (
+    tester,
+  ) async {
+    await _pump(tester, const Size(1280, 2400), Brightness.light);
+    await pickEleven(tester);
+    expect(find.text('P'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      const Size(1280, 2400),
+      Brightness.light,
+      saved: TeamSheet(
+        fixtureId: 'm1',
+        teamId: 'ruf',
+        category: Competition.division,
+        starters: [for (var i = 0; i <= 10; i++) 'p$i'],
+        bench: const ['p12'],
+        captainId: 'p4',
+        goalkeeperId: 'p0',
+        numbers: {
+          for (final i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]) 'p$i': i + 1,
+        },
+        savedAt: DateTime(2026, 11, 1),
+      ),
+    );
+    _noError(tester);
+    expect(find.text('P'), findsNWidgets(12), reason: '11 and the key');
+    expect(find.text('S'), findsNothing);
   });
 
   testWidgets('laptop (MS7): players left, the sheet filling in on the right', (

@@ -135,7 +135,7 @@ Future<Uint8List> officialSheetPdf(
                 pw.Expanded(child: _team(s.teams.last, photos)),
               ],
             ),
-          if (s.playedNote != null) _playedKey(),
+          if (s.hasMarks) _marksKey(isPlayed: s.playedNote != null),
           pw.SizedBox(height: 10),
           _officials(s.officials),
           pw.SizedBox(height: 26),
@@ -300,7 +300,7 @@ pw.Widget _team(OfficialSheetTeam t, KitPictures photos) => pw.Container(
 pw.Widget _players(List<OfficialSheetLine> lines) => pw.Table(
   columnWidths: {
     for (final (i, w) in [
-      // P or S, only on a played sheet
+      // The P / S box
       if (lines.any((l) => l.mark != null)) const pw.FixedColumnWidth(12),
       const pw.FixedColumnWidth(18),
       const pw.FlexColumnWidth(),
@@ -317,26 +317,23 @@ pw.Widget _players(List<OfficialSheetLine> lines) => pw.Table(
       pw.TableRow(
         verticalAlignment: pw.TableCellVerticalAlignment.middle,
         children: [
-          if (l.mark case final m?) _tick(m.tick),
+          if (l.mark case final m?) _tick(m.tick, unused: l.isUnused),
           _cell(
             '${l.number ?? ''}',
             bold: true,
             align: pw.TextAlign.right,
-            color: _unused(l) ? _faint : null,
+            color: l.isUnused ? _faint : null,
           ),
           pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(5, 2.2, 2, 2.2),
             child: _nameAndMarks(l),
           ),
-          _cell(l.position, color: _unused(l) ? _faint : _grey),
-          _cell(l.code ?? '', size: 7.5, color: _unused(l) ? _faint : null),
+          _cell(l.position, color: l.isUnused ? _faint : _grey),
+          _cell(l.code ?? '', size: 7.5, color: l.isUnused ? _faint : null),
         ],
       ),
   ],
 );
-
-/// On the sheet, never on the pitch: grey.
-bool _unused(OfficialSheetLine l) => !(l.mark?.played ?? true);
 
 pw.Widget _nameAndMarks(OfficialSheetLine l) {
   final name = pw.RichText(
@@ -346,7 +343,7 @@ pw.Widget _nameAndMarks(OfficialSheetLine l) {
           text: l.nameWithRoles,
           style: l.roles.contains('C')
               ? pw.TextStyle(fontWeight: pw.FontWeight.bold)
-              : _unused(l)
+              : l.isUnused
               ? const pw.TextStyle(color: _faint)
               : null,
         ),
@@ -375,13 +372,15 @@ pw.Widget _nameAndMarks(OfficialSheetLine l) {
 
 // ---------- the played sheet (4c2) ----------
 
-pw.Widget _tick(String? letter) => pw.Center(
+/// Before the match a substitute's box is empty with a dark edge: the
+/// official ticks it by hand. Pale = the player never came on.
+pw.Widget _tick(String? letter, {required bool unused}) => pw.Center(
   child: pw.Container(
     width: 9.5,
     height: 9.5,
     alignment: pw.Alignment.center,
     decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: letter == null ? _line : _ink, width: 0.7),
+      border: pw.Border.all(color: unused ? _line : _ink, width: 0.7),
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2)),
     ),
     child: pw.Text(
@@ -426,7 +425,7 @@ pw.Widget _mark(String svg, String text, [PdfColor color = _grey]) => pw.Row(
   ],
 );
 
-pw.Widget _playedKey() {
+pw.Widget _marksKey({required bool isPlayed}) {
   pw.Widget item(String svg, String text) => pw.Row(
     mainAxisSize: pw.MainAxisSize.min,
     children: [
@@ -444,13 +443,17 @@ pw.Widget _playedKey() {
       runSpacing: 2,
       crossAxisAlignment: pw.WrapCrossAlignment.center,
       children: [
-        words('P started'),
-        words('S came on'),
-        item(_arrowSvg(on: false), 'went off'),
-        item(_injurySvg, 'went off injured'),
-        item(_arrowSvg(on: true), 'came on'),
-        item(_cardSvg(_redCard), 'sent off'),
-        item(_twoCardsSvg, 'second yellow'),
+        words('P starting 11'),
+        if (!isPlayed)
+          words('Empty box: write S when the substitute comes on')
+        else ...[
+          words('S came on'),
+          item(_arrowSvg(on: false), 'went off'),
+          item(_injurySvg, 'went off injured'),
+          item(_arrowSvg(on: true), 'came on'),
+          item(_cardSvg(_redCard), 'sent off'),
+          item(_twoCardsSvg, 'second yellow'),
+        ],
       ],
     ),
   );

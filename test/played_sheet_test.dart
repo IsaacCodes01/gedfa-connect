@@ -319,19 +319,30 @@ void main() {
       return container.read(playedMatchProvider('m1'));
     }
 
-    test('before kick-off: the sheet as it was saved', () async {
+    test('before kick-off: P only, and nothing is asked for', () async {
       final soon = DateTime.now().add(const Duration(minutes: 30));
-      expect(await seen(UserRole.teamAdmin, kickoffAt: soon), isNull);
-    });
-
-    test('a club: P from kick-off, and it never asks for more', () async {
-      for (final result in [null, _sent]) {
-        final m = await seen(UserRole.teamAdmin, result: result);
-        expect(m, isNotNull);
-        expect(m!.report, isNull);
+      for (final (role, uid) in [
+        (UserRole.teamAdmin, 'club'),
+        (UserRole.faAdmin, 'fa1'),
+        (UserRole.referee, 'referee'),
+      ]) {
+        final m = await seen(role, uid: uid, kickoffAt: soon);
+        expect(m, const PlayedMatch(), reason: uid);
         expect((reports.listened, logs.listened), (0, 0));
       }
     });
+
+    test(
+      'a club after kick-off: still P only, and it never asks for more',
+      () async {
+        for (final result in [null, _sent]) {
+          final m = await seen(UserRole.teamAdmin, result: result);
+          expect(m, isNotNull);
+          expect(m!.report, isNull);
+          expect((reports.listened, logs.listened), (0, 0));
+        }
+      },
+    );
 
     test('referee, 4th official, commissioner: the live log', () async {
       for (final p in ['referee', 'fourth', 'commissioner']) {
@@ -474,7 +485,7 @@ void main() {
     });
   }
 
-  testWidgets('from kick-off for a club: P only, positions, a short key', (
+  testWidgets('a saved sheet for a club: P only, positions, a short key', (
     tester,
   ) async {
     await pump(
@@ -511,12 +522,38 @@ void main() {
       played: played,
     );
 
-    test('before the approval: exactly as it was', () {
-      for (final played in [null, PlayedMatch(report: _report)]) {
+    test('before the approval: P, and empty boxes to tick by hand', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // Even with a live log: it is never printed
+      for (final played in [
+        const PlayedMatch(),
+        PlayedMatch(report: _report),
+      ]) {
         final s = paper(played);
         expect(s.playedNote, isNull);
-        expect(s.teams.last.starters.first.mark, isNull);
+        expect(s.hasMarks, isTrue);
+        for (final team in s.teams) {
+          expect(team.starters.map((l) => l.mark!.tick), everyElement('P'));
+          expect(team.starters.map((l) => l.mark!.off), everyElement(isNull));
+          expect(team.bench.map((l) => l.mark!.tick), everyElement(isNull));
+          // Nobody is grey before the match
+          expect(team.bench.map((l) => l.isUnused), everyElement(isFalse));
+        }
       }
+      final bytes = await officialSheetPdf(
+        paper(const PlayedMatch()),
+        fonts: await OfficialSheetFonts.load(),
+        printedAt: DateTime(2026, 12, 19, 9, 5),
+      );
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(bytes)),
+        hasLength(1),
+      );
+      if (out != null) File('$out/before.pdf').writeAsBytesSync(bytes);
+    });
+
+    test('a match nobody kicked off: no boxes', () {
+      expect(paper(null).hasMarks, isFalse);
     });
 
     test('after it: the green band, the marks, still one page', () async {
@@ -526,6 +563,7 @@ void main() {
         s.playedNote,
         'PLAYED · Full time 3–2 · report approved by the FA, Sun 20 Dec',
       );
+      expect(s.teams.last.bench[4].isUnused, isTrue);
       expect(s.teams.last.starters[6].mark!.off!.minuteText, "46'");
       final bytes = await officialSheetPdf(
         s,

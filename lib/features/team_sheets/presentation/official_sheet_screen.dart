@@ -223,10 +223,10 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
     final officials = mayRead && (!isTeam || MatchOfficials.clubsMaySee(f, now))
         ? ref.watch(matchOfficialsProvider(widget.fixtureId))
         : null;
-    // Approved: the paper says who really played (4c2). Before that it stays
-    // as it is, so nothing half-known is printed.
+    // Approved: the paper says who really played (4c2). Before that only P
+    // and empty S boxes, so nothing half-known is printed.
     final marks = mayRead ? ref.watch(playedMatchProvider(f.id)) : null;
-    final played = marks != null && marks.isFinal ? marks : null;
+    final played = marks?.onPaper;
     final ownSheet = isTeam ? (home ?? away)?.value : null;
 
     final error =

@@ -6,7 +6,7 @@ import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
-/// The small box before the number (4c2): P started, S came on. Empty
+/// The small box before the number (4c2): P in the starting 11, S came on. Empty
 /// for a player who wasn't on the pitch.
 class PlayedTick extends StatelessWidget {
   const PlayedTick(this.letter, {super.key});
@@ -20,7 +20,7 @@ class PlayedTick extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tone = text == 'P' ? AccentTone.green : AccentTone.blue;
     return Semantics(
-      label: text == 'P' ? 'Started' : 'Came on',
+      label: text == 'P' ? 'In the starting 11' : 'Came on',
       excludeSemantics: true,
       child: Container(
         width: 17,
@@ -174,7 +174,7 @@ class PopIn extends StatelessWidget {
 class PlayedKey extends StatelessWidget {
   const PlayedKey({super.key, required this.withEvents});
 
-  /// False from kick-off for the clubs: only P is on the sheet.
+  /// False before kick-off, and for the clubs until the approval: only P is on the sheet.
   final bool withEvents;
 
   @override
@@ -202,7 +202,7 @@ class PlayedKey extends StatelessWidget {
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          item(const PlayedTick('P'), 'started'),
+          item(const PlayedTick('P'), 'starting 11'),
           if (withEvents) ...[
             item(const PlayedTick('S'), 'came on'),
             item(const OnOffArrow(on: false), 'off'),

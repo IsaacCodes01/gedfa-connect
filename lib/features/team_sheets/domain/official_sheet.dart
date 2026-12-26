@@ -49,6 +49,10 @@ class OfficialSheet {
   /// and every line has its marks.
   final String? playedNote;
 
+  /// P or S boxes on the paper: they need their key.
+  bool get hasMarks =>
+      teams.any((t) => [...t.starters, ...t.bench].any((l) => l.mark != null));
+
   /// Home then away; just the one team on a team's own copy.
   final List<OfficialSheetTeam> teams;
 
@@ -71,8 +75,8 @@ class OfficialSheet {
     String? onlyTeamId,
     PlayedMatch? played,
   }) {
-    // Only the approved report goes on paper
-    final done = played != null && played.isFinal ? played : null;
+    // Only P until the report is approved, never the live log
+    final marks = played?.onPaper;
     final f = fixture;
     final kickoff = f.kickoffAt;
     final due = f.sheetDueAt;
@@ -113,12 +117,12 @@ class OfficialSheet {
                 : 'DRAFT · the teams can change their sheets until '
                       '${formatShortDate(due)}, ${formatTime(due)}'
           : null,
-      playedNote: done?.paperLine,
+      playedNote: marks?.paperLine,
       teams: [
         if (!one || onlyTeamId == f.home.id)
-          OfficialSheetTeam.of(f, f.home, homeSheet, done?.team(f.home.id)),
+          OfficialSheetTeam.of(f, f.home, homeSheet, marks?.team(f.home.id)),
         if (!one || onlyTeamId == f.away.id)
-          OfficialSheetTeam.of(f, f.away, awaySheet, done?.team(f.away.id)),
+          OfficialSheetTeam.of(f, f.away, awaySheet, marks?.team(f.away.id)),
       ],
       officials: [
         for (final place in OfficialPlace.values)
@@ -180,6 +184,7 @@ class OfficialSheetTeam {
       final number = s.numbers[id];
       final usual = p?.usual ?? 0;
       final group = p?.ageGroup;
+      final mark = played?.markOf(id, starter: s.starters.contains(id));
       return OfficialSheetLine(
         number: number,
         name: p?.name ?? 'Player (saved before names were copied)',
@@ -193,7 +198,8 @@ class OfficialSheetTeam {
         // A juvenile in the Division, or playing up (as on the screen)
         ageGroup: group != null && group != f.ageGroup ? group.label : null,
         usual: usual > 0 && usual != number ? usual : null,
-        mark: played?.markOf(id, starter: s.starters.contains(id)),
+        mark: mark,
+        isUnused: mark != null && played!.isUnused(mark),
       );
     }
 
@@ -237,6 +243,7 @@ class OfficialSheetLine {
     this.ageGroup,
     this.usual,
     this.mark,
+    this.isUnused = false,
   });
 
   /// The shirt number for this match.
@@ -256,8 +263,12 @@ class OfficialSheetLine {
   /// The registered number, only when it differs from [number].
   final int? usual;
 
-  /// Who really played (4c2); null before the approval.
+  /// P, S and the rest (4c2). Before the approval: P for the starters, and
+  /// an empty box for the bench.
   final PlayedMark? mark;
+
+  /// Grey: the approved report says they never played.
+  final bool isUnused;
 
   /// "Emmanuel Tetteh (C)"
   String get nameWithRoles =>

@@ -9,8 +9,9 @@ import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 
-/// The marks this person may see on the sheets of one match (4c2); null
-/// before kick-off, and for a match nobody kicked off.
+/// The marks this person may see on the sheets of one match (4c2): P for
+/// the starters from the moment the sheet is saved, the rest from kick-off.
+/// Null for a postponed or cancelled match, and one nobody kicked off.
 ///
 /// It asks only for what the rules allow: a club's phone never asks for
 /// the live log, nor for the report before the FA approved it.
@@ -19,12 +20,14 @@ final playedMatchProvider = Provider.autoDispose.family<PlayedMatch?, String>((
   fixtureId,
 ) {
   final f = ref.watch(fixtureProvider(fixtureId)).value;
-  final kickoff = f?.kickoffAt;
-  if (f == null || kickoff == null || !f.isScheduled) return null;
+  if (f == null || !f.isScheduled) return null;
+  final kickoff = f.kickoffAt;
   final result = f.result;
   if (PlayedMatch.neverStarted(result)) return null;
-  if (result == null && ref.watch(minuteProvider).isBefore(kickoff)) {
-    return null;
+  // Before kick-off there is nothing to ask for: only P
+  if (result == null &&
+      (kickoff == null || ref.watch(minuteProvider).isBefore(kickoff))) {
+    return const PlayedMatch();
   }
 
   final me = ref.watch(appUserProvider).value;
