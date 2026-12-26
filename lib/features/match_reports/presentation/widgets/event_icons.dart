@@ -9,6 +9,7 @@ import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 enum MatchGlyph {
   goal('Goal'),
   penalty('Penalty goal'),
+  penaltyMissed('Penalty missed'),
   ownGoal('Own goal'),
   yellow('Yellow card'),
   red('Red card'),
@@ -27,7 +28,7 @@ enum MatchGlyph {
   static MatchGlyph of(MatchEvent e, {bool secondYellow = false}) =>
       switch (e.type) {
         MatchEventType.goal => switch (e.goal) {
-          GoalKind.open => goal,
+          GoalKind.open || GoalKind.header || GoalKind.freeKick => goal,
           GoalKind.penalty => penalty,
           GoalKind.own => ownGoal,
         },
@@ -38,6 +39,7 @@ enum MatchGlyph {
               ? MatchGlyph.secondYellow
               : yellow,
         MatchEventType.sub => e.isInjury ? injurySub : sub,
+        MatchEventType.miss => penaltyMissed,
       };
 }
 
@@ -87,6 +89,8 @@ class _GlyphPainter extends CustomPainter {
         _ball(canvas, AppColors.cardRed, AppColors.cardRedLine, Colors.white);
       case MatchGlyph.penalty:
         _penalty(canvas);
+      case MatchGlyph.penaltyMissed:
+        _penalty(canvas, missed: true);
       case MatchGlyph.yellow:
         _tilted(canvas, AppColors.ghanaGold, AppColors.cardYellowLine);
       case MatchGlyph.red:
@@ -155,8 +159,9 @@ class _GlyphPainter extends CustomPainter {
     canvas.drawCircle(c, 10.2, _line(edge, 1.7));
   }
 
-  /// The goal frame and net with the ball in front.
-  void _penalty(Canvas canvas) {
+  /// The goal frame and net with the ball in front; [missed]: a red cross
+  /// where the ball would be.
+  void _penalty(Canvas canvas, {bool missed = false}) {
     final net = _line(ink.withValues(alpha: 0.4), 0.8);
     for (final x in const [6.5, 10.2, 13.8, 17.5]) {
       canvas.drawLine(Offset(x, 4), Offset(x, 13), net);
@@ -173,6 +178,13 @@ class _GlyphPainter extends CustomPainter {
       ], false),
       _line(ink, 2.2),
     );
+    if (missed) {
+      final cross = _line(AppColors.cardRed, 3);
+      canvas
+        ..drawLine(const Offset(7.8, 11.6), const Offset(16.2, 20), cross)
+        ..drawLine(const Offset(16.2, 11.6), const Offset(7.8, 20), cross);
+      return;
+    }
     canvas
       ..save()
       ..translate(5.1, 8.9)

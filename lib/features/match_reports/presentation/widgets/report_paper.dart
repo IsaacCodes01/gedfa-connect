@@ -57,13 +57,12 @@ class ReportPaper extends StatelessWidget {
       final second = r.isSecondYellow(e);
       final glyph = MatchGlyph.of(e, secondYellow: second);
       final small = switch (e.type) {
-        MatchEventType.goal => switch (e.goal) {
-          GoalKind.penalty => 'Penalty',
-          GoalKind.own => 'Own goal',
-          GoalKind.open when e.assistId != null =>
+        MatchEventType.goal => [
+          ?e.kindText,
+          if (e.canHaveAssist && e.assistId != null)
             'Assist ${who(e.teamId, e.assistId)}',
-          _ => '',
-        },
+        ].join(' · '),
+        MatchEventType.miss => '', // under its own heading
         MatchEventType.card => second ? 'Second yellow card' : e.reason ?? '',
         MatchEventType.sub => [
           ?e.reason,
@@ -221,6 +220,9 @@ class ReportPaper extends StatelessWidget {
             ],
             if (end.ending != MatchEnding.noShow) ...[
               ...part('Goals', 'No goals', MatchEventType.goal),
+              // Only when there was one
+              if (r.events.any((e) => e.isMiss))
+                ...part('Penalties missed', '', MatchEventType.miss),
               ...part('Cards', 'No cards', MatchEventType.card),
               ...part('Substitutions', 'None', MatchEventType.sub),
             ],

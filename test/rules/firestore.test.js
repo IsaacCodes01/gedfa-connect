@@ -5945,6 +5945,30 @@ describe('Live log (4a2)', () => {
     await assertFails(log(db, goal(), { key: '999' })); // under another ID
   });
 
+  it('HT5: a header (with its assist), a free kick and a missed penalty', async () => {
+    await seedMatch();
+    const db = dbAs('ref2');
+    const miss = (changes = {}) => ({ id: 1005, type: 'miss', teamId: 'royal', playerId: 'p1', minute: 60, ...changes });
+    await assertSucceeds(log(db, goal({ goal: 'header', assistId: 'p2' })));
+    await assertSucceeds(log(db, goal({ id: 1003, goal: 'freeKick' })));
+    await assertSucceeds(log(db, miss()));
+    await assertSucceeds(log(db, miss({ minute: 45, added: 1 })));
+    await assertSucceeds(log(db, goal({ id: 1005, goal: 'penalty' }))); // corrected: it went in
+    await assertSucceeds(log(db, miss())); // and back
+    // No assist for a free kick; a miss is never a goal and has no assist
+    await assertFails(log(db, goal({ id: 1003, goal: 'freeKick', assistId: 'p2' })));
+    await assertFails(log(db, goal({ goal: 'missed' })));
+    await assertFails(log(db, miss({ goal: 'penalty' })));
+    await assertFails(log(db, miss({ assistId: 'p2' })));
+    await assertFails(log(db, miss({ card: 'yellow' })));
+    await assertFails(log(db, miss({ reason: 'Saved' })));
+    // Only a player on that team's sheet, and only the one who keeps the log
+    await assertFails(log(db, miss({ playerId: 'official-1' })));
+    await assertFails(log(db, miss({ playerId: 'p9' })));
+    await assertFails(log(dbAs('ref1'), miss(), { by: 'ref1' }));
+    await assertFails(log(dbAs('admin1'), miss(), { by: 'admin1' }));
+  });
+
   it('one entry per write: no second event, no period slipped in', async () => {
     await seedMatch();
     const db = dbAs('ref2');

@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.107, matches the rules after step HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; before it HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.108, matches the rules after step HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -847,7 +847,7 @@ What the 4th official writes while the match is played. The referee's report is 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
 | `fixtureId` | string | Same as the document ID |
-| `events` | map | Entry ID (the time it was made, in milliseconds) → `{ id, type, teamId, playerId, minute, added?, goal?, assistId?, card?, onId?, reason?, serious? }`; `type` is `goal` / `card` / `sub`; `goal` is `open` / `penalty` / `own`; `card` is `yellow` / `red`. `teamId` is the player's own team, also for an own goal. A carded coach or manager is `official-0` … `official-9` (their place on the sheet) |
+| `events` | map | Entry ID (the time it was made, in milliseconds) → `{ id, type, teamId, playerId, minute, added?, goal?, assistId?, card?, onId?, reason?, serious? }`; `type` is `goal` / `card` / `sub` / `miss` (a missed penalty, HT5: its own type, so it can never count in the score; it carries only the player and the minute); `goal` is `open` / `header` / `freeKick` / `penalty` / `own` (missing or unknown = open play); `assistId` only with `open` and `header`; `card` is `yellow` / `red`. `teamId` is the player's own team, also for an own goal. A carded coach or manager is `official-0` … `official-9` (their place on the sheet) |
 | `addedTime` | map | Half (`0` first, `1` second, `2` and `3` extra time) → minutes added, 0–20 |
 | `stage` | string | `first` / `halfTime` / `second` / `finished`; missing = `first` |
 | `secondHalfAt` | timestamp | When "Start the second half" was pressed (the phone's clock): the minute counts from it |
@@ -1069,7 +1069,7 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 - **Assist:** tap a goal, then add the assist if there was one. Drawn boot icon.
 - **New from the live log:** when the referee started the report before the log was finished, later events wait in a box at the top of the report, each with **Add**, and **Add all**. Nothing the referee wrote is ever overwritten; an event the referee already has is marked, and Add all leaves it out.
 - **Scoreboard:** when the score changes, that number flips like a card on a stadium board (the old one falls, the new one lands); with reduced motion it just changes.
-- **Goal icons:** goal = the ball; penalty = a goal frame with the ball in front; own goal = a red ball. Assist = a slim, tilted, grey boot. No assist is asked for penalties and own goals.
+- **Goal icons:** goal = the ball; penalty = a goal frame with the ball in front; own goal = a red ball; penalty missed (HT5) = the goal frame with a red cross. Assist = a slim, tilted, grey boot. An assist is asked for open play and a header only; not for a free kick, a penalty or an own goal (HT5).
 - **Added time** is recorded for each half (+2, +5), each extra-time half too; minutes like 90+4 use it.
 - **Substitution reason is optional:** Injury, Head injury (concussion) or typed. A head-injury substitution isn't one of the 5, and the other team then gets one extra, each time. **No limit** on head-injury substitutions (Isaac). A serious injury can be noted for the FA.
 - **Reasons:** every reason list (cards, substitutions, abandoned, walkover / no-show, incidents, protests, FA decisions) also takes a **typed** reason, shown the same way. A card's reason is **optional in the live log, required in the referee's report**.
@@ -1131,6 +1131,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 26 Dec 2026 | v2.108 (HT5): goal kinds `header` and `freeKick` (old goals stay open play), an assist also for a header, and the entry type `miss` (penalty missed) in `liveLogs.events` and the report's `events`. 538 rules tests. |
 | 26 Dec 2026 | v2.107 (HT4): Team Home; no data or rules change. The result pill chosen on Home is kept on the phone only (`home.resultsPill`). |
 | 26 Dec 2026 | v2.106 (HT3): `juvenileCategories` on `teamRequests`, `teams` and Add Juvenile requests (missing = all three); change kind `ageGroups`; new `settings/publishedGroups`; note kind `ageGroupsChanged`; juvenile players only in a group the club has entered. 537 rules tests. |
 | 26 Dec 2026 | v2.105 (HT2): `fixtureOfficials.cantMake.{uid}.at`; the official may take their line back until kick-off; note kinds `officialsChanged` (the match's two clubs, from 24 h before) and `canComeAfterAll` (FA). 519 rules tests. |

@@ -594,6 +594,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Two sides on the same day: a pill each with its time
 - [ ] Laptop: matches and Squad on the left, the rest on the right; dark mode too
 
+**HT5 Report and live log: header, free kick, penalty missed** (deploy `firestore:rules` first: until then the live log refuses the new choices)
+- [ ] As the referee, open the match report and tap **Goal**, then a player. The sheet says "Goal" with the minute, the player and the team, and asks **How?** with six boxes: Open play, Header, Free kick, Penalty, Own goal, Penalty missed.
+- [ ] Choose **Header**, tap **Add the assist**, pick a teammate: the name shows on the sheet. "No assist" takes it away again.
+- [ ] Choose Free kick, Penalty, Own goal or Penalty missed: "Add the assist" is gone.
+- [ ] Add a **Penalty missed**: the score does not change; the timeline shows the goal frame with a red cross and "Penalty missed".
+- [ ] Tap that entry › Correct it › Penalty: it becomes a goal and the score goes up by one. Correct it back: the score goes down again.
+- [ ] As the 4th official, do the same in the live log. The other officials' phones show the new kinds too.
+- [ ] Check the report before sending: the paper says "Header · Assist …", "Free kick", and has "Penalties missed" only when there was one.
+- [ ] Open a report sent before HT5: its goals still count, with no kind written beside open play.
+
 ## Known and accepted
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.

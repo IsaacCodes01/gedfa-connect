@@ -44,8 +44,8 @@ Future<T?> _open<T>(BuildContext context, Widget child) =>
       builder: (_) => SheetKeyboardSpace(child: child),
     );
 
-/// Adds a goal, a card or a substitution: first who, then the minute and
-/// the rest. With [personId] (tapped on the laptop) the first step is
+/// Adds a goal (or a missed penalty, HT5), a card or a substitution: first
+/// who, then the minute and the rest. With [personId] (tapped on the laptop) the first step is
 /// done already. Gives the event, or null when closed.
 Future<MatchEvent?> showAddEventSheet(
   BuildContext context,
@@ -167,6 +167,7 @@ Future<(MatchEventType, CardColour)?> showWhatHappenedSheet(
             MatchEventType type, {
             CardColour card = CardColour.yellow,
             bool enabled = true,
+            String? help,
           }) => ListTile(
             enabled: enabled,
             leading: Opacity(
@@ -174,6 +175,7 @@ Future<(MatchEventType, CardColour)?> showWhatHappenedSheet(
               child: MatchIcon(glyph, size: 26),
             ),
             title: Text(text),
+            subtitle: help == null ? null : Text(help),
             onTap: () => Navigator.of(context).pop((type, card)),
           );
           return Column(
@@ -183,6 +185,7 @@ Future<(MatchEventType, CardColour)?> showWhatHappenedSheet(
                   MatchGlyph.goal,
                   'Goal',
                   MatchEventType.goal,
+                  help: 'Or a missed penalty',
                   enabled: state.played,
                 ),
               row(
@@ -463,25 +466,29 @@ class _NumberRow extends StatelessWidget {
     final added = this.added;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          step(Icons.remove_rounded, 'One less', -1),
-          const SizedBox(width: 12),
-          box(controller, 96, 36, label, prefix: prefix),
-          if (added != null) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                '+',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+      // With the added time box it is a little too wide for a 320 px phone
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            step(Icons.remove_rounded, 'One less', -1),
+            const SizedBox(width: 12),
+            box(controller, 96, 36, label, prefix: prefix),
+            if (added != null) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '+',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                ),
               ),
-            ),
-            box(added, 48, 26, 'Added time', hint: '0'),
+              box(added, 48, 26, 'Added time', hint: '0'),
+            ],
+            const SizedBox(width: 12),
+            step(Icons.add_rounded, 'One more', 1),
           ],
-          const SizedBox(width: 12),
-          step(Icons.add_rounded, 'One more', 1),
-        ],
+        ),
       ),
     );
   }
@@ -540,6 +547,11 @@ class _EventSheetState extends State<_EventSheet> {
   late String? _person = widget.editing?.playerId ?? widget.personId;
   late String? _on = widget.editing?.onId;
   late GoalKind _goal = widget.editing?.goal ?? GoalKind.open;
+
+  /// "Penalty missed" is chosen: not a goal.
+  late bool _missed = widget.editing?.isMiss ?? false;
+  late String? _assist = widget.editing?.assistId;
+  bool _pickingAssist = false;
   late CardColour _card = widget.editing?.card ?? widget.card;
   late String? _reason = widget.editing?.reason;
   late bool _serious = widget.editing?.serious ?? false;
@@ -547,6 +559,11 @@ class _EventSheetState extends State<_EventSheet> {
   late final TextEditingController _minute;
   late final TextEditingController _added;
   late final TextEditingController _own;
+
+  /// The goal sheet: a goal, or the penalty that wasn't one.
+  bool get _isGoalSheet =>
+      widget.type == MatchEventType.goal || widget.type == MatchEventType.miss;
+  bool get _canHaveAssist => _isGoalSheet && !_missed && _goal.canHaveAssist;
 
   MatchReport get _report => widget.match.report;
   MatchClock get _clock => widget.match.clock;
@@ -585,7 +602,7 @@ class _EventSheetState extends State<_EventSheet> {
           : _card == CardColour.red
           ? ReportReasons.red
           : ReportReasons.yellow,
-    MatchEventType.goal => const [],
+    MatchEventType.goal || MatchEventType.miss => const [],
   };
 
   /// The minute and added time as typed; null = not a number.
@@ -604,13 +621,17 @@ class _EventSheetState extends State<_EventSheet> {
     final old = widget.editing;
     return MatchEvent(
       id: old?.id ?? _report.nextId,
-      type: widget.type,
+      type: !_isGoalSheet
+          ? widget.type
+          : _missed
+          ? MatchEventType.miss
+          : MatchEventType.goal,
       teamId: _team,
       playerId: _person!,
       minute: minute,
       added: added,
       goal: _goal,
-      assistId: _goal == GoalKind.open ? old?.assistId : null,
+      assistId: _canHaveAssist ? _assist : null,
       card: _card,
       onId: _on,
       reason: reason == null || reason.isEmpty ? null : reason,
@@ -630,6 +651,7 @@ class _EventSheetState extends State<_EventSheet> {
   Widget build(BuildContext context) => switch ((_person, _on)) {
     (null, _) => _who(context),
     (_, null) when widget.type == MatchEventType.sub => _whoComesOn(context),
+    _ when _pickingAssist => _whoAssisted(context),
     _ => _details(context),
   };
 
@@ -639,17 +661,18 @@ class _EventSheetState extends State<_EventSheet> {
     final isSub = widget.type == MatchEventType.sub;
     return _SheetFrame(
       glyph: switch (widget.type) {
-        MatchEventType.goal => MatchGlyph.goal,
+        MatchEventType.goal || MatchEventType.miss => MatchGlyph.goal,
         MatchEventType.card => MatchGlyph.yellow,
         MatchEventType.sub => MatchGlyph.sub,
       },
       title: switch (widget.type) {
-        MatchEventType.goal => 'Goal',
+        MatchEventType.goal || MatchEventType.miss => 'Goal',
         MatchEventType.card => 'Card',
         MatchEventType.sub => 'Substitution',
       },
       subtitle: switch (widget.type) {
-        MatchEventType.goal => 'Who scored?',
+        MatchEventType.goal ||
+        MatchEventType.miss => 'Who scored, or missed a penalty?',
         MatchEventType.card => 'Who gets the card?',
         MatchEventType.sub => 'Who goes off?',
       },
@@ -669,7 +692,7 @@ class _EventSheetState extends State<_EventSheet> {
             showOfficials: widget.type == MatchEventType.card,
             // Someone who went off may still have scored before that
             canPick: (_, s) => switch (widget.type) {
-              MatchEventType.goal => s.played,
+              MatchEventType.goal || MatchEventType.miss => s.played,
               MatchEventType.card => true,
               MatchEventType.sub => s.onPitch,
             },
@@ -705,6 +728,48 @@ class _EventSheetState extends State<_EventSheet> {
     ),
   );
 
+  // The assist, before the goal is added: back to the goal after it
+  Widget _whoAssisted(BuildContext context) {
+    void pick(String? id) => setState(() {
+      _assist = id;
+      _pickingAssist = false;
+    });
+    final (minute, added) = _time;
+    return _SheetFrame(
+      glyph: MatchGlyph.assist,
+      title: 'Assist',
+      subtitle:
+          "For ${_report.personText(_team, _person, name: shortName)}'s goal",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OptionRow(
+            title: 'No assist',
+            selected: _assist == null,
+            onTap: () => pick(null),
+          ),
+          PlayerGrid(
+            fixture: widget.match.fixture,
+            report: _report,
+            teamId: _team,
+            selectedId: _assist,
+            canPick: (p, _) =>
+                p.id != _person &&
+                minute != null &&
+                _report.problemOf(
+                      _event(minute, added ?? 0).withAssist(p.id),
+                      clock: _clock,
+                      subsBase: widget.match.subsBase,
+                    ) ==
+                    null,
+            onPick: pick,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+
   // Last step: when, and why
   Widget _details(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -733,14 +798,19 @@ class _EventSheetState extends State<_EventSheet> {
         ? 'substitution'
         : isCard
         ? 'card'
+        : _missed
+        ? 'missed penalty'
         : 'goal';
 
     final glyph = switch (widget.type) {
-      MatchEventType.goal => switch (_goal) {
-        GoalKind.open => MatchGlyph.goal,
-        GoalKind.penalty => MatchGlyph.penalty,
-        GoalKind.own => MatchGlyph.ownGoal,
-      },
+      MatchEventType.goal || MatchEventType.miss =>
+        _missed
+            ? MatchGlyph.penaltyMissed
+            : switch (_goal) {
+                GoalKind.penalty => MatchGlyph.penalty,
+                GoalKind.own => MatchGlyph.ownGoal,
+                _ => MatchGlyph.goal,
+              },
       MatchEventType.card =>
         _card == CardColour.red
             ? MatchGlyph.red
@@ -754,8 +824,15 @@ class _EventSheetState extends State<_EventSheet> {
 
     return _SheetFrame(
       glyph: glyph,
-      title: isSub ? '${who(_on)} for ${who(_person)}' : who(_person),
-      subtitle: widget.match.side(_team).name,
+      title: isSub
+          ? '${who(_on)} for ${who(_person)}'
+          : _isGoalSheet
+          ? '${_missed ? 'Penalty missed' : 'Goal'}'
+                '${minute == null ? '' : ", ${MatchClock.text(minute, added ?? 0)}"}'
+          : who(_person),
+      subtitle: _isGoalSheet
+          ? '${who(_person)} · ${widget.match.side(_team).name}'
+          : widget.match.side(_team).name,
       footer: FilledButton(
         onPressed: problem != null || reasonMissing || event == null
             ? null
@@ -802,26 +879,39 @@ class _EventSheetState extends State<_EventSheet> {
             onStep: _step,
           ),
           _HintLine(problem),
-          if (widget.type == MatchEventType.goal) ...[
-            _Segments(
-              items: const [
-                (MatchGlyph.goal, 'Goal'),
-                (MatchGlyph.penalty, 'Penalty'),
-                (MatchGlyph.ownGoal, 'Own goal'),
-              ],
-              selected: _goal.index,
-              onChanged: (i) => setState(() => _goal = GoalKind.values[i]),
+          if (_isGoalSheet) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Text(
+                'How?',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
             ),
-            if (_goal == GoalKind.own)
+            _HowBoxes(
+              selected: _missed ? null : _goal,
+              onChanged: (kind) => setState(() {
+                _missed = kind == null;
+                // A missed penalty turned back into a goal starts open
+                _goal = kind ?? GoalKind.open;
+              }),
+            ),
+            if (_missed || _goal == GoalKind.own)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Text(
-                  'Counts for ${widget.match.side(_report.otherTeam(_team)).name}.',
+                  _missed
+                      ? 'The score stays the same.'
+                      : 'Counts for ${widget.match.side(_report.otherTeam(_team)).name}.',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              ),
+            if (_canHaveAssist)
+              _AssistRow(
+                assist: _assist == null ? null : who(_assist),
+                onTap: () => setState(() => _pickingAssist = true),
               ),
           ],
           if (isSub || isCard) ...[
@@ -913,6 +1003,103 @@ class _SubsLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How a goal was scored, or that the penalty was missed (HT5): six boxes,
+/// three in a row, one of them blue.
+class _HowBoxes extends StatelessWidget {
+  const _HowBoxes({required this.selected, required this.onChanged});
+
+  /// Null = Penalty missed.
+  final GoalKind? selected;
+  final ValueChanged<GoalKind?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget box(GoalKind? kind) {
+      final chosen = kind == selected;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: chosen,
+          child: Material(
+            color: chosen ? scheme.primary : scheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: chosen ? scheme.primary : scheme.outline,
+                width: 1.5,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onChanged(kind),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 58),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                alignment: Alignment.center,
+                child: OneLine(
+                  Text(
+                    kind?.label ?? 'Penalty\nmissed',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: chosen ? scheme.onPrimary : scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget row(List<GoalKind?> kinds) => Row(
+      children: [
+        for (final (i, k) in kinds.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          box(k),
+        ],
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 9, 20, 8),
+      child: Column(
+        children: [
+          row(const [GoalKind.open, GoalKind.header, GoalKind.freeKick]),
+          const SizedBox(height: 8),
+          row(const [GoalKind.penalty, GoalKind.own, null]),
+        ],
+      ),
+    );
+  }
+}
+
+/// The boot: "Add the assist", or who made it. A tap chooses the player.
+class _AssistRow extends StatelessWidget {
+  const _AssistRow({required this.assist, required this.onTap});
+
+  /// "8 F. Gyan"; null = none yet.
+  final String? assist;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+    leading: const MatchIcon(MatchGlyph.assist, size: 28),
+    title: Text(
+      assist ?? 'Add the assist',
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    ),
+    subtitle: Text(assist == null ? 'If there was one' : 'Assist'),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: onTap,
+  );
 }
 
 /// Two or three choices in one row, each with its drawn icon.
@@ -1094,12 +1281,14 @@ class _ViewSheet extends StatelessWidget {
               Text(
                 e.isCard
                     ? reason
+                    : e.isMiss
+                    ? 'The score stayed the same'
                     : switch (e.goal) {
                         GoalKind.open => 'Scored',
-                        GoalKind.penalty => 'Penalty',
                         GoalKind.own =>
                           'Own goal, counts for '
                               '${match.side(r.otherTeam(e.teamId)).name}',
+                        final kind => kind.label,
                       },
               ),
             ),

@@ -166,6 +166,7 @@ String? lastLogged(
     MatchEventType.card =>
       last.card == CardColour.red ? 'a red card' : 'a yellow card',
     MatchEventType.sub => 'a substitution',
+    MatchEventType.miss => 'a missed penalty',
   };
   final side = last.teamId == f.home.id ? f.home : f.away;
   final number = shirt(last.teamId, last.playerId);

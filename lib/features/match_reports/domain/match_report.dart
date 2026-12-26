@@ -5,17 +5,34 @@ import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 
-enum MatchEventType { goal, card, sub }
+/// [miss] = a penalty that wasn't scored (HT5). It is its own type, not a
+/// kind of goal, so nothing can ever count it in the score: an app from
+/// before HT5 leaves it out.
+enum MatchEventType { goal, card, sub, miss }
 
-enum GoalKind { open, penalty, own }
+/// How a goal was scored (header and free kick since HT5; the names are
+/// what Firestore stores). Goals from before HT5 count as open play.
+enum GoalKind {
+  open('Open play'),
+  header('Header'),
+  freeKick('Free kick'),
+  penalty('Penalty'),
+  own('Own goal');
+
+  const GoalKind(this.label);
+  final String label;
+
+  /// Isaac, 26 Dec 2026: not for a free kick, a penalty or an own goal.
+  bool get canHaveAssist => this == open || this == header;
+}
 
 enum CardColour { yellow, red }
 
 T? _enum<T extends Enum>(List<T> values, Object? name) =>
     values.where((v) => v.name == name).firstOrNull;
 
-/// One thing that happened in a match (4a1): a goal, a card or a
-/// substitution, always with its minute.
+/// One thing that happened in a match (4a1): a goal, a card, a
+/// substitution or a missed penalty (HT5), always with its minute.
 ///
 /// [teamId] and [playerId] are the person's own team and ID; an own goal
 /// counts for the other side ([MatchReport.scoringTeam]). In a
@@ -45,7 +62,7 @@ class MatchEvent {
   final int added;
   final GoalKind goal;
 
-  /// Only for an open goal.
+  /// Only for a goal from open play or a header.
   final String? assistId;
   final CardColour card;
   final String? onId;
@@ -59,15 +76,24 @@ class MatchEvent {
   bool get isGoal => type == MatchEventType.goal;
   bool get isCard => type == MatchEventType.card;
   bool get isSub => type == MatchEventType.sub;
+  bool get isMiss => type == MatchEventType.miss;
   bool get isHeadInjury => isSub && reason == ReportReasons.headInjury;
 
   /// The player going off was hurt: its own icon (Isaac, 25 Dec 2026).
   bool get isInjury =>
       isSub && (serious || reason == ReportReasons.injury || isHeadInjury);
-  bool get canHaveAssist => isGoal && goal == GoalKind.open;
+  bool get canHaveAssist => isGoal && goal.canHaveAssist;
 
   int get at => minute * 100 + added;
   String get minuteText => MatchClock.text(minute, added);
+
+  /// The small word on a timeline: "Header", "Penalty missed"; null for a
+  /// goal from open play, a card or a substitution.
+  String? get kindText => isMiss
+      ? 'Penalty missed'
+      : isGoal && goal != GoalKind.open
+      ? goal.label
+      : null;
 
   MatchEvent withAssist(String? id) => MatchEvent(
     id: this.id,
@@ -430,6 +456,8 @@ class MatchReport {
       if (e.teamId != teamId || e.id == without) continue;
       if (until != null && (inclusive ? e.at > until : e.at >= until)) break;
       switch (e.type) {
+        case MatchEventType.miss:
+          break;
         case MatchEventType.goal:
           if (e.playerId == personId && e.goal != GoalKind.own) s.goals++;
         case MatchEventType.sub:

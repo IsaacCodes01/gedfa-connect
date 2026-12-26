@@ -225,10 +225,7 @@ class LogNewsBox extends StatelessWidget {
         ? fixture.home.shortName
         : fixture.away.shortName;
     if (e.isGoal && e.goal == GoalKind.own) return ('Own goal ($team)', false);
-    final extra = switch (e.goal) {
-      GoalKind.penalty when e.isGoal => 'Penalty',
-      _ => e.reason,
-    };
+    final extra = e.kindText ?? e.reason;
     return (extra == null ? team : '$team · $extra', false);
   }
 }

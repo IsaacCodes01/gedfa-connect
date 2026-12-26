@@ -262,7 +262,7 @@ class _EventRow extends StatelessWidget {
 }
 
 /// Who, and the small grey line under them: the reason, the assist (the
-/// boot), "Penalty", "Own goal (OJO)". What is missing or can't be right
+/// boot), "Header", "Own goal", "Penalty missed". What is missing or can't be right
 /// is red.
 class EventText extends StatelessWidget {
   const EventText({
@@ -321,10 +321,8 @@ class EventText extends StatelessWidget {
           withIcon(const OnOffArrow(on: false), who(e.playerId), strong),
         ] else
           Text(who(e.playerId), style: strong, textAlign: align),
-        if (e.isGoal && e.goal == GoalKind.penalty)
-          Text('Penalty', style: soft),
-        if (e.isGoal && e.goal == GoalKind.own)
-          Text('Own goal', style: soft, textAlign: align),
+        if (e.kindText case final kind?)
+          Text(kind, style: soft, textAlign: align),
         if (e.assistId case final assist? when e.canHaveAssist)
           withIcon(
             MatchIcon(

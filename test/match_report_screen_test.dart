@@ -34,6 +34,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/live_log_scree
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
@@ -487,6 +488,141 @@ void main() {
     expect(saved()!.events.last.assistId, isNull);
   });
 
+  for (final (size, b) in const [
+    (Size(320, 568), Brightness.light),
+    (Size(375, 667), Brightness.light),
+    (Size(375, 667), Brightness.dark),
+  ]) {
+    final name = '${size.width.toInt()}_${b.name}';
+    testWidgets('HT5: a header with its assist, then a free kick, $name', (
+      tester,
+    ) async {
+      await pump(tester, size: size, b: b);
+      await tap(tester, find.text('Goal'));
+      await tap(tester, player('9 Ben Mensah'));
+      await tester.enterText(minuteBox(), '38');
+      await tester.pumpAndSettle();
+      expect(find.text("Goal, 38'"), findsOneWidget);
+      expect(find.text('9 B. Mensah · Royal Unique FC'), findsOneWidget);
+      await tap(tester, find.text('Header'));
+      await shot(tester, 'ht5_header_$name');
+      await tap(tester, find.text('Add the assist'));
+      await tester.tap(player('9 Ben Mensah'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('No assist'), findsOneWidget); // not the scorer
+      await tap(tester, player('10 Isaac Donkor'));
+      expect(find.text('10 I. Donkor'), findsOneWidget);
+      // A free kick has no assist; back to a header it is still there
+      await tap(tester, find.text('Free kick'));
+      expect(find.text('10 I. Donkor'), findsNothing);
+      await tap(tester, find.text('Header'));
+      await tap(tester, find.text("Add goal · 38'"));
+      final e = saved()!.events.single;
+      expect((e.goal, e.assistId), (GoalKind.header, 'ruf10'));
+      expect(find.text('Header'), findsOneWidget);
+
+      await tap(tester, find.text("38'"));
+      await tap(tester, find.text('Correct it'));
+      await tap(tester, find.text('Free kick'));
+      await tap(tester, find.text("Save goal · 38'"));
+      final now = saved()!.events.single;
+      expect((now.goal, now.assistId), (GoalKind.freeKick, null));
+    });
+
+    testWidgets('HT5: a missed penalty is not a goal, $name', (tester) async {
+      await pump(tester, size: size, b: b, draft: full);
+      await tap(tester, find.text('Goal'));
+      await tap(tester, player('8 Kwame Adu'));
+      await tester.enterText(minuteBox(), '66');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Penalty\nmissed'));
+      expect(find.text("Penalty missed, 66'"), findsOneWidget);
+      expect(find.text('The score stays the same.'), findsOneWidget);
+      expect(find.text('Add the assist'), findsNothing);
+      await shot(tester, 'ht5_missed_$name');
+      await tap(tester, find.text("Add missed penalty · 66'"));
+      expect(saved()!.score(), (3, 1));
+      expect(find.text('Penalty missed'), findsOneWidget);
+      await tester.ensureVisible(find.text('Penalty missed'));
+      await tester.pumpAndSettle();
+      await shot(tester, 'ht5_timeline_$name');
+
+      // It went in after all: corrected into a goal
+      await tap(tester, find.text("66'"));
+      expect(find.text('The score stayed the same'), findsOneWidget);
+      await tap(tester, find.text('Correct it'));
+      await tap(tester, inSheet(find.text('Penalty')));
+      await tap(tester, find.text("Save goal · 66'"));
+      expect(saved()!.score(), (4, 1));
+    });
+  }
+
+  testWidgets('HT5: from the bench, one write each; large text fits', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      live: true,
+      uid: 'r2',
+      size: const Size(320, 568),
+      textScale: 1.5,
+    );
+    await tap(tester, find.text('Goal'));
+    await tap(tester, player('11 Yaw Sarpong'));
+    await tap(tester, find.text('Penalty\nmissed'));
+    await shot(tester, 'ht5_large_text');
+    await tap(tester, find.text("Add missed penalty · 23'"));
+    expect(gedfa.server!.events.values.single.isMiss, isTrue);
+  });
+
+  testWidgets("HT5: the referee's paper names all three", (tester) async {
+    await pump(
+      tester,
+      size: const Size(375, 1400),
+      screen: Scaffold(
+        body: SingleChildScrollView(
+          child: ReportPaper(
+            fixture: _match(),
+            name: 'Kwame Addo',
+            report: full.copyWith(
+              events: [
+                const MatchEvent(
+                  id: 1,
+                  type: MatchEventType.goal,
+                  teamId: 'ruf',
+                  playerId: 'ruf9',
+                  minute: 23,
+                  goal: GoalKind.header,
+                  assistId: 'ruf8',
+                ),
+                const MatchEvent(
+                  id: 2,
+                  type: MatchEventType.goal,
+                  teamId: 'ojo',
+                  playerId: 'ojo10',
+                  minute: 30,
+                  goal: GoalKind.freeKick,
+                ),
+                const MatchEvent(
+                  id: 3,
+                  type: MatchEventType.miss,
+                  teamId: 'ojo',
+                  playerId: 'ojo9',
+                  minute: 77,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Header · Assist 8 K. Adu'), findsOneWidget);
+    expect(find.text('Free kick'), findsOneWidget);
+    expect(find.text('Penalties missed'), findsOneWidget);
+    expect(find.text('9 B. Mensah (OJO)'), findsOneWidget);
+    await shot(tester, 'ht5_paper');
+  });
+
   testWidgets('no assist is asked for a penalty or an own goal', (
     tester,
   ) async {
@@ -640,6 +776,24 @@ void main() {
     await tap(tester, find.text('Dissent by word or action'));
     await tap(tester, find.text("Add card · 90'"));
     expect(saved()!.events, hasLength(10));
+  });
+
+  testWidgets('HT5: a header on the laptop', (tester) async {
+    await pump(tester, size: const Size(1280, 760), draft: full);
+    await tap(tester, find.bySemanticsLabel('8 Kwame Adu'));
+    expect(find.text('Or a missed penalty'), findsOneWidget);
+    await tap(tester, inSheet(find.text('Goal')));
+    await tap(tester, find.text('Header'));
+    await shot(tester, 'ht5_laptop');
+    await tap(tester, find.text("Add goal · 90'"));
+    expect(saved()!.score(), (4, 1));
+    expect(
+      [
+        for (final e in saved()!.events)
+          if (e.goal == GoalKind.header) e.playerId,
+      ],
+      ['ruf8'],
+    );
   });
 
   // ---------- 4a2: the live log ----------

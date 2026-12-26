@@ -423,6 +423,22 @@ void main() {
         lastLogged(_goal, _next, (_, _) => null),
         "N. Boateng logged a goal, OJO, 14'",
       );
+      const missed = LiveLog(
+        events: {
+          1: MatchEvent(
+            id: 1,
+            type: MatchEventType.miss,
+            teamId: 'ojo',
+            playerId: 'ojo9',
+            minute: 20,
+          ),
+        },
+        byName: 'Nana Boateng',
+      );
+      expect(
+        lastLogged(missed, _next, (_, _) => 9),
+        "N. Boateng logged a missed penalty, OJO 9, 20'",
+      );
       expect(lastLogged(const LiveLog(), _next, (_, _) => 1), isNull);
     });
   });

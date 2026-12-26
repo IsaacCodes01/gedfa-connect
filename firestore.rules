@@ -1997,10 +1997,16 @@ service cloud.firestore {
           && e.get('serious', false) is bool
           && ((e.type == 'goal'
                 && e.playerId in players
-                && e.get('goal', '') in ['open', 'penalty', 'own']
+                // Header and free kick since HT5; an assist only for open play
+                // and a header
+                && e.get('goal', '') in ['open', 'header', 'freeKick', 'penalty', 'own']
                 && (!('assistId' in e)
-                    || (e.goal == 'open' && e.assistId in players && e.assistId != e.playerId))
+                    || (e.goal in ['open', 'header'] && e.assistId in players && e.assistId != e.playerId))
                 && !('card' in e) && !('onId' in e))
+            // A missed penalty (HT5): who took it, and nothing else
+            || (e.type == 'miss'
+                && e.playerId in players
+                && !e.keys().hasAny(['goal', 'assistId', 'card', 'onId', 'reason', 'serious']))
             || (e.type == 'card'
                 // A coach or manager: their place on the sheet
                 && (e.playerId in players || e.playerId.matches('official-[0-9]'))

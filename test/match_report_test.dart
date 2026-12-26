@@ -84,6 +84,71 @@ String? _problem(MatchReport r, MatchEvent e, {bool entering = true}) =>
     r.problemOf(e, clock: _clock, subsBase: 5, entering: entering);
 
 void main() {
+  group('HT5: header, free kick, penalty missed', () {
+    MatchEvent miss(int id, String team, int no, int min) => MatchEvent(
+      id: id,
+      type: MatchEventType.miss,
+      teamId: team,
+      playerId: '$team$no',
+      minute: min,
+    );
+
+    test('a header and a free kick count; a missed penalty never does', () {
+      final r = _with([
+        _goal(1, 'h', 9, 10, kind: GoalKind.header, assist: 'h7'),
+        _goal(2, 'a', 9, 20, kind: GoalKind.freeKick),
+        miss(3, 'h', 9, 30),
+      ]);
+      expect(r.score(), (1, 1));
+      expect(r.stateOf('h', 'h9').goals, 1);
+      expect(r.isHomeSide(r.events.last), isTrue); // on their own side
+      expect(
+        [for (final e in r.timeline) e.kindText],
+        ['Header', 'Free kick', 'Penalty missed'],
+      );
+    });
+
+    test('an assist: open play and header only', () {
+      expect(
+        [
+          for (final k in GoalKind.values)
+            if (k.canHaveAssist) k,
+        ],
+        [GoalKind.open, GoalKind.header],
+      );
+      expect(miss(1, 'h', 9, 10).canHaveAssist, isFalse);
+    });
+
+    test('saved and read back; a goal from before HT5 is open play', () {
+      for (final e in [
+        _goal(1, 'h', 9, 10, kind: GoalKind.header, assist: 'h7'),
+        _goal(2, 'a', 9, 20, kind: GoalKind.freeKick),
+        miss(3, 'h', 9, 30),
+      ]) {
+        expect(MatchEvent.fromMap(e.toMap())!.fingerprint, e.fingerprint);
+      }
+      // Just what the rules let in, and nothing else
+      expect(miss(3, 'h', 9, 30).toMap(), {
+        'id': 3,
+        'type': 'miss',
+        'teamId': 'h',
+        'playerId': 'h9',
+        'minute': 30,
+      });
+      expect(
+        _goal(2, 'a', 9, 20, kind: GoalKind.freeKick).toMap()['goal'],
+        'freeKick',
+      );
+      final old = _goal(1, 'h', 9, 10).toMap()..remove('goal');
+      expect(MatchEvent.fromMap(old)!.goal, GoalKind.open);
+    });
+
+    test('only someone on the pitch takes a penalty', () {
+      expect(_problem(_empty, miss(1, 'h', 9, 30)), isNull);
+      expect(_problem(_empty, miss(1, 'h', 14, 30)), contains('not on the'));
+    });
+  });
+
   group('the minute', () {
     test('typed: 28, 45+2, with a tick or spaces; nonsense is null', () {
       expect(MatchClock.parse('28'), (28, 0));
