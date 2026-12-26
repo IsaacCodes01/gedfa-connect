@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/features/officials/domain/referee_home.dart';
+import 'package:gedfa_connect/features/officials/presentation/widgets/cant_make_it.dart';
 import 'package:gedfa_connect/features/officials/presentation/widgets/referee_kits.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
@@ -29,7 +32,11 @@ class OfficialsSection extends ConsumerWidget {
     required this.fixture,
     this.isFa = false,
     this.isOfficial = false,
+    this.lit = false,
   });
+
+  /// HT: opened from a note about them: light them up.
+  final bool lit;
 
   final Fixture fixture;
   final bool isFa;
@@ -122,7 +129,10 @@ class OfficialsSection extends ConsumerWidget {
               ? null
               : '${officials.count} of ${OfficialPlace.values.length}',
         ),
-        DashboardCard(padding: EdgeInsets.zero, child: body),
+        Spotlight(
+          on: lit,
+          child: DashboardCard(padding: EdgeInsets.zero, child: body),
+        ),
         if (isOfficial && myUid != null)
           _CantMakeIt(
             fixture: f,
@@ -177,7 +187,12 @@ class OfficialsSection extends ConsumerWidget {
           .read(officialsRepositoryProvider)
           .save(f, before, after, by: user);
       if (context.mounted) {
-        AppToast.success(context, 'Saved. The officials have been told.');
+        final clubs = before.newsForClubs(f, after, DateTime.now()).isNotEmpty;
+        AppToast.success(
+          context,
+          'Saved. The officials${clubs ? ' and both clubs' : ''} have been '
+          'told.',
+        );
       }
     } catch (error) {
       if (context.mounted) AppToast.error(context, appErrorMessage(error));
@@ -274,63 +289,45 @@ class _CantMakeIt extends ConsumerWidget {
     final me = place == null ? null : officials[place];
     if (place == null || me == null) return const SizedBox.shrink();
     final sent = officials.cantMake[uid];
+    final mine = (match: f, place: place, officials: officials);
+    final open = maySayCantMakeIt(f, DateTime.now());
     final scheme = Theme.of(context).colorScheme;
     if (sent != null) {
       return Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: scheme.error.withValues(alpha: .1),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text(
-            "You told the FA you can't make it: \"$sent\". The FA will "
-            'appoint someone else; you are told when it does.',
-            style: TextStyle(fontSize: 12.5, color: scheme.error),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.error.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                "You told the FA you can't make it: \"$sent\". The FA will "
+                'appoint someone else; you are told when it does.',
+                style: TextStyle(fontSize: 12.5, color: scheme.error),
+              ),
+            ),
+            if (open) ...[
+              const SizedBox(height: 8),
+              ComeAfterAllButton(appointment: mine),
+            ],
+          ],
         ),
       );
     }
-    if (f.isCancelled || f.isPlayed(DateTime.now())) {
-      return const SizedBox.shrink();
-    }
+    if (!open) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: FilledButton.tonalIcon(
-        onPressed: () async {
-          final reason = await _askWhy(context);
-          if (reason == null || !context.mounted) return;
-          try {
-            await ref
-                .read(officialsRepositoryProvider)
-                .cantMakeIt(f, place: place, me: me, reason: reason);
-            if (context.mounted) {
-              AppToast.success(context, 'The FA has been told.');
-            }
-          } catch (error) {
-            if (context.mounted) {
-              AppToast.error(context, appErrorMessage(error));
-            }
-          }
-        },
+        onPressed: () => askCantMakeIt(context, ref, mine),
         icon: const Icon(Icons.event_busy_rounded),
         label: const Text("Can't make it"),
       ),
     );
   }
-
-  /// BK2: why, in a sheet that slides up (a long text).
-  static Future<String?> _askWhy(BuildContext context) => showTextSheet(
-    context,
-    icon: Icons.event_busy_rounded,
-    tone: AccentTone.gold,
-    title: "Can't make it?",
-    label: 'Why? *',
-    helper: 'The FA reads it and appoints someone else.',
-    minLength: 3,
-    action: 'Tell the FA',
-  );
 }
 
 /// MO2: pick a person for [place] of [fixture]. Referees for the first

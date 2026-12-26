@@ -8,6 +8,7 @@ import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/open_link.dart';
@@ -53,7 +54,11 @@ class MatchDetailsScreen extends ConsumerWidget {
     required this.fixtureId,
     this.isFa = false,
     this.isOfficial = false,
+    this.spot,
   });
+
+  /// HT: the place to scroll to and light up.
+  final MatchSpot? spot;
 
   final String fixtureId;
   final bool isFa;
@@ -77,7 +82,12 @@ class MatchDetailsScreen extends ConsumerWidget {
                 message: 'It may have been removed.',
               ),
             )
-          : _Details(fixture: f, isFa: isFa, isOfficial: isOfficial),
+          : _Details(
+              fixture: f,
+              isFa: isFa,
+              isOfficial: isOfficial,
+              spot: spot,
+            ),
     );
   }
 }
@@ -87,8 +97,10 @@ class _Details extends ConsumerStatefulWidget {
     required this.fixture,
     required this.isFa,
     this.isOfficial = false,
+    this.spot,
   });
 
+  final MatchSpot? spot;
   final Fixture fixture;
   final bool isFa;
   final bool isOfficial;
@@ -199,11 +211,13 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                           : 'Due ${formatShortDate(f.sheetDueAt!)}, '
                               '${formatTime(f.sheetDueAt!)}',
                     ),
-                    if (widget.isOfficial)
-                      // Officials see both sheets from the lock (3.5c)
-                      _OfficialSheets(fixture: f, now: now)
-                    else
-                      _Sheets(fixture: f, now: now, isFa: widget.isFa),
+                    Spotlight(
+                      on: widget.spot == MatchSpot.sheets,
+                      child: widget.isOfficial
+                          // Officials see both sheets from the lock (3.5c)
+                          ? _OfficialSheets(fixture: f, now: now)
+                          : _Sheets(fixture: f, now: now, isFa: widget.isFa),
+                    ),
                     // The commissioner's players check (3.6b, MC2)
                     if (widget.isOfficial || widget.isFa)
                       _PlayersCheckCard(
@@ -220,6 +234,7 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                       fixture: f,
                       isFa: widget.isFa,
                       isOfficial: widget.isOfficial,
+                      lit: widget.spot == MatchSpot.officials,
                     ),
                   ],
                 ),
@@ -717,10 +732,7 @@ class _Info extends StatelessWidget {
             title: f.venue,
             detail: '${f.home.name} is the home team',
             trailing: TextButton.icon(
-              onPressed: () => openLink(
-                'https://www.google.com/maps/search/?api=1&query='
-                '${Uri.encodeComponent('${f.venue}, Gomoa East, Ghana')}',
-              ),
+              onPressed: () => openLink(directionsLink(f.venue)),
               icon: const Icon(Icons.directions_outlined, size: 18),
               label: const Text('Directions'),
             ),

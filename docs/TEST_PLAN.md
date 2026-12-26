@@ -559,6 +559,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Scroll down on one tab, go to another and come back: ✅ the first is where you left it
 - [ ] FA Home › Season stats: **Most assists** has the gold boot (as in a match's timeline)
 
+**HT2 Referee Home** (deploy the rules first)
+- [ ] Another day: Next appointment with big kits, "You: black or …" in the middle; Directions opens Google Maps; the other officials with their places
+- [ ] Coming up: the soonest first; "All matches ›" opens Matches; My season › Open opens Matches on **Played**
+- [ ] On the match's day: the header counts down to kick-off; the steps, Pack this, With you today
+- [ ] Can't make it (also on match day): the card turns gold with the time and your reason; the FA gets a note
+- [ ] "I can come after all": the normal card is back; the FA gets a note. From kick-off the button is gone
+- [ ] 1 hour before kick-off (+ 1 min): "Both team sheets are open"; the button opens the match **at the sheets**, lit up in gold
+- [ ] During the match: referee "Open the timeline", 4th official "Open the live log"; the score follows the log
+- [ ] After it: "Match report to write" with the hours; sent = grey; sent back = gold with the FA's reason
+- [ ] FA changes an official **less than 24 h** before kick-off: both clubs get a note with the name; it opens the match at the officials
+- [ ] FA changes an official **more than 24 h** before: the clubs get nothing
+
 ## Known and accepted
 
 - The live log has no extra time yet: it comes with cup matches (3.0c2). The referee's report has it.

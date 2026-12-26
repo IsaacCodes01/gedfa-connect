@@ -133,6 +133,7 @@ class NotificationWriter {
       groupKey: switch (kind) {
         NotificationKind.teamRequest ||
         NotificationKind.cantMakeIt ||
+        NotificationKind.canComeAfterAll ||
         NotificationKind.playerMismatch => 'all',
         _ => null,
       },

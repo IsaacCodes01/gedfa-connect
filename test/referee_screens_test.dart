@@ -308,19 +308,13 @@ void main() {
       testWidgets('RD1 Home, $width wide, ${b.name}', (tester) async {
         await pump(tester, const RefereeHomeScreen(), Size(width, 1600), b);
         expect(find.text('You: Referee'), findsOneWidget);
-        expect(find.textContaining('With: E. Owusu (A1)'), findsOneWidget);
-        expect(
-          find.textContaining('Team sheets open to you at'),
-          findsOneWidget,
-        );
-        expect(find.text('You: Assistant 1'), findsOneWidget); // coming up
-        expect(find.text('2 appointments'), findsOneWidget);
-        // S11c: the kits beside the words (teams, then the referee's)
-        expect(find.text('Kits:'), findsOneWidget);
+        // HT2: the rest is in referee_home_test.dart
+        expect(find.text('E. Owusu'), findsOneWidget);
+        expect(find.text('Assistant 1'), findsNWidgets(2)); // and coming up
+        expect(find.textContaining('2 appointments coming up'), findsOneWidget);
         expect(find.byType(SmallTeamKit), findsNWidgets(2));
-        expect(find.text('You wear:'), findsOneWidget);
         expect(find.byType(RefereeKit), findsNWidgets(2));
-        expect(find.text('black or'), findsOneWidget);
+        expect(find.textContaining('You: black or'), findsOneWidget);
       });
 
       testWidgets('RD2 Matches (S11d), $width wide, ${b.name}', (tester) async {
@@ -433,6 +427,7 @@ void main() {
       const MatchDetailsScreen(fixtureId: 'm1', isOfficial: true),
       const Size(360, 2600),
       Brightness.light,
+      desk: _FakeOfficials(),
     );
     expect(find.text('Kwame Addo (you)'), findsOneWidget);
     expect(find.text('Esi Owusu'), findsOneWidget);
@@ -639,7 +634,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pump(
         tester,
-        const RefereeHomeScreen(),
+        RefereeHomeScreen(now: DateTime(2027, 1, 10, 9)),
         Size(width, 1800),
         Brightness.dark,
         officials: {
@@ -651,7 +646,7 @@ void main() {
         season: [f],
         minute: DateTime(2027, 1, 10, 9),
       );
-      expect(find.text('Match report: RUF v AST'), findsOneWidget);
+      expect(find.text('Match report to write'), findsOneWidget);
       // Above the next appointment (mockup SR3)
       expect(
         tester.getTopLeft(find.text('Needs you')).dy,
@@ -696,6 +691,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Can't make it"), findsNothing);
+    // HT2: it can be taken back until kick-off
+    expect(find.text('I can come after all'), findsOneWidget);
     await pump(
       tester,
       const MatchDetailsScreen(fixtureId: 'm1', isFa: true),

@@ -80,6 +80,19 @@ class OfficialsRepository {
         line: 'Taken off${AppNotification.lineBreak}$line.',
       );
     }
+    // HT2: from 24 hours before kick-off both clubs hear of each change
+    for (final news in before.newsForClubs(f, after, DateTime.now())) {
+      for (final side in [f.home, f.away]) {
+        writer.forTeamInBatch(
+          batch,
+          kind: NotificationKind.officialsChanged,
+          teamId: side.id,
+          teamName: side.name,
+          name: '$news.',
+          targetId: f.id,
+        );
+      }
+    }
     return batch.commit().timeout(_timeout);
   }
 
@@ -96,7 +109,10 @@ class OfficialsRepository {
     final why = reason.trim();
     final batch = _db.batch()
       ..update(_all.doc(f.id), {
-        FieldPath(['cantMake', me.uid]): {'reason': why},
+        FieldPath(['cantMake', me.uid]): {
+          'reason': why,
+          'at': FieldValue.serverTimestamp(),
+        },
       });
     NotificationWriter(_db).forFaInBatch(
       batch,
@@ -107,6 +123,30 @@ class OfficialsRepository {
       name:
           '${me.name} (${place.label})${AppNotification.lineBreak}'
           '${appointmentLine(f)}. "$why"',
+    );
+    return batch.commit().timeout(_timeout);
+  }
+
+  /// HT2: the person in [place] can come after all (until kick-off). Their
+  /// line goes and the FA is told, in one batch.
+  Future<void> canComeAfterAll(
+    Fixture f, {
+    required OfficialPlace place,
+    required AppointedOfficial me,
+  }) {
+    final batch = _db.batch()
+      ..update(_all.doc(f.id), {
+        FieldPath(['cantMake', me.uid]): FieldValue.delete(),
+      });
+    NotificationWriter(_db).forFaInBatch(
+      batch,
+      kind: NotificationKind.canComeAfterAll,
+      teamId: '',
+      teamName: me.name,
+      targetId: f.id,
+      name:
+          '${me.name} (${place.label})${AppNotification.lineBreak}'
+          '${appointmentLine(f)}.',
     );
     return batch.commit().timeout(_timeout);
   }

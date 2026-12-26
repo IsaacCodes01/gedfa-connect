@@ -1,5 +1,15 @@
+/// A place on Match details to open at (HT): the page scrolls there and
+/// lights it up for a moment.
+enum MatchSpot { sheets, officials }
+
 class Routes {
   Routes._();
+
+  static String _at(String route, MatchSpot? at) =>
+      at == null ? route : '$route?at=${at.name}';
+
+  static MatchSpot? spotOf(Uri uri) =>
+      MatchSpot.values.asNameMap()[uri.queryParameters['at']];
 
   static const startup = '/startup';
   /// R-b: the three intro screens, once per phone, before Log in.
@@ -138,7 +148,8 @@ class Routes {
   }) =>
       '$adminFixtures/officials?c=$competitionId&r=$round'
       '${ageGroup == null ? '' : '&g=$ageGroup'}';
-  static String teamMatch(String id) => '$teamFixtures/match/$id';
+  static String teamMatch(String id, {MatchSpot? at}) =>
+      _at('$teamFixtures/match/$id', at);
 
   /// A played match's result (MT-g): the score, and until the referee's
   /// report is approved (Phase 4) "Result to come".
@@ -227,7 +238,11 @@ class Routes {
 
   /// The referee's area (3.5b): Home (/referee), Matches, More; the bell.
   static const refereeMatches = '/referee/matches';
-  static String refereeMatch(String id) => '$refereeMatches/match/$id';
+  static String refereeMatch(String id, {MatchSpot? at}) =>
+      _at('$refereeMatches/match/$id', at);
+
+  /// Matches with Played chosen (Home › My season, HT2).
+  static const refereePlayed = '$refereeMatches?list=played';
   static const refereeMore = '/referee/more';
   static const refereeNotifications = '/referee/notifications';
   static String refereeNote(String id) => '$refereeNotifications/note/$id';

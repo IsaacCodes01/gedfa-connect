@@ -46,7 +46,14 @@ final _refreshLists = <ProviderOrFamily>[
 /// app bar shows the month with my place on each match day; 🔍 finds a
 /// team or a ground.
 class RefereeMatchesScreen extends ConsumerStatefulWidget {
-  const RefereeMatchesScreen({super.key, this.now});
+  const RefereeMatchesScreen({
+    super.key,
+    this.now,
+    this.list = RefereeList.coming,
+  });
+
+  /// The list it opens on.
+  final RefereeList list;
 
   /// For tests; default: now.
   final DateTime? now;
@@ -60,7 +67,7 @@ class _RefereeMatchesScreenState extends ConsumerState<RefereeMatchesScreen> {
   // Moves matches from "coming up" to "played" and the countdown on
   late final Timer _clock;
 
-  RefereeList _list = RefereeList.coming;
+  late RefereeList _list = widget.list;
   RefereeFilter _filter = const RefereeFilter();
   bool _calendar = false;
   bool _searching = false;
@@ -72,6 +79,13 @@ class _RefereeMatchesScreenState extends ConsumerState<RefereeMatchesScreen> {
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  @override
+  void didUpdateWidget(RefereeMatchesScreen old) {
+    super.didUpdateWidget(old);
+    // The tab keeps this screen alive; a new link still decides
+    if (widget.list != old.list) _list = widget.list;
   }
 
   @override

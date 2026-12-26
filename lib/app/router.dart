@@ -45,6 +45,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/fa_report_scre
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
+import 'package:gedfa_connect/features/officials/domain/referee_matches.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_matches_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/appoint_round_screen.dart';
 import 'package:gedfa_connect/features/suspensions/presentation/suspend_player_screen.dart';
@@ -691,6 +692,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => MatchDetailsScreen(
                       fixtureId: state.pathParameters['id']!,
+                      spot: Routes.spotOf(state.uri),
                     ),
                   ),
                   // A played match's result (MT-g)
@@ -845,7 +847,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.refereeMatches,
-                builder: (_, _) => const RefereeMatchesScreen(),
+                // ?list=played opens Played (Home › My season, HT2)
+                builder: (_, state) => RefereeMatchesScreen(
+                  list: state.uri.queryParameters['list'] == 'played'
+                      ? RefereeList.played
+                      : RefereeList.coming,
+                ),
                 routes: [
                   // The main referee's match report (4a1)
                   GoRoute(
@@ -886,6 +893,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, state) => MatchDetailsScreen(
                       fixtureId: state.pathParameters['id']!,
                       isOfficial: true,
+                      spot: Routes.spotOf(state.uri),
                     ),
                   ),
                 ],

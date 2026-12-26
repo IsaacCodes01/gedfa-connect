@@ -28,7 +28,19 @@ class DashboardHeader extends ConsumerWidget {
     this.subtitle,
     this.tags,
     this.refreshLists,
+    this.now,
+    this.small = false,
+    this.below,
   });
+
+  /// For tests; default: now.
+  final DateTime? now;
+
+  /// Match day (HT2): a smaller greeting, room for [below].
+  final bool small;
+
+  /// Under the greeting: the match day board.
+  final Widget? below;
 
   /// Tablet or laptop: more room and a bigger greeting.
   final bool wide;
@@ -57,7 +69,7 @@ class DashboardHeader extends ConsumerWidget {
         AuthRepository.nameOf(ref.watch(currentUserProvider).value) ??
         ref.watch(appUserProvider).value?.displayName;
     final settings = ref.watch(leagueSettingsProvider).value;
-    final now = DateTime.now();
+    final now = this.now ?? DateTime.now();
     // Under the phone's status bar the gradient goes on, the text doesn't
     final top = MediaQuery.paddingOf(context).top;
 
@@ -146,35 +158,39 @@ class DashboardHeader extends ConsumerWidget {
                         greeting: _greeting(now, name),
                         subtitle: subtitle ?? formatLongDate(now),
                         wide: wide,
+                        small: small,
                       ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children:
-                            tags ??
-                            [
-                              HeaderTag(
-                                icon: Icons.emoji_events_outlined,
-                                label:
-                                    'Season ${Season.label(settings?.season ?? Season.current)}',
-                              ),
-                              if (settings != null) ...[
+                      ?below,
+                      if (tags == null || tags!.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children:
+                              tags ??
+                              [
                                 HeaderTag(
-                                  open: settings.teamRegistrationOpen,
-                                  label: settings.teamRegistrationOpen
-                                      ? 'Teams open'
-                                      : 'Teams closed',
+                                  icon: Icons.emoji_events_outlined,
+                                  label:
+                                      'Season ${Season.label(settings?.season ?? Season.current)}',
                                 ),
-                                HeaderTag(
-                                  open: settings.playerRegistrationOpen,
-                                  label: settings.playerRegistrationOpen
-                                      ? 'Players open'
-                                      : 'Players closed',
-                                ),
+                                if (settings != null) ...[
+                                  HeaderTag(
+                                    open: settings.teamRegistrationOpen,
+                                    label: settings.teamRegistrationOpen
+                                        ? 'Teams open'
+                                        : 'Teams closed',
+                                  ),
+                                  HeaderTag(
+                                    open: settings.playerRegistrationOpen,
+                                    label: settings.playerRegistrationOpen
+                                        ? 'Players open'
+                                        : 'Players closed',
+                                  ),
+                                ],
                               ],
-                            ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -207,7 +223,10 @@ class _Greeting extends StatelessWidget {
     required this.greeting,
     required this.subtitle,
     required this.wide,
+    this.small = false,
   });
+
+  final bool small;
 
   final Widget? crest;
   final String greeting;
@@ -225,7 +244,11 @@ class _Greeting extends StatelessWidget {
             greeting,
             style: TextStyle(
               color: Colors.white,
-              fontSize: crest == null ? (wide ? 28 : 23) : (wide ? 26 : 21),
+              fontSize: small
+                  ? 17
+                  : crest == null
+                  ? (wide ? 28 : 23)
+                  : (wide ? 26 : 21),
               fontWeight: FontWeight.w700,
               height: 1.2,
             ),

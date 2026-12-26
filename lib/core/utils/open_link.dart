@@ -12,6 +12,11 @@ import 'open_link_io.dart'
 /// iPhone Safari blocks new tabs that don't come straight from a tap.
 Future<bool> openLink(String url) => platform.openLink(url);
 
+/// Google Maps, looking for a ground in Gomoa East.
+String directionsLink(String venue) =>
+    'https://www.google.com/maps/search/?api=1&query='
+    '${Uri.encodeComponent('$venue, Gomoa East, Ghana')}';
+
 /// WhatsApp's "share this text" link. WhatsApp opens and lets you pick
 /// the chat.
 String whatsAppShareLink(String text) =>

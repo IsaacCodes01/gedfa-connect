@@ -52,6 +52,8 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.appointed => Icons.sports_rounded,
   NotificationKind.appointmentRemoved => Icons.person_remove_rounded,
   NotificationKind.cantMakeIt => Icons.do_not_disturb_on_rounded,
+  NotificationKind.canComeAfterAll => Icons.thumb_up_alt_rounded,
+  NotificationKind.officialsChanged => Icons.manage_accounts_rounded,
   NotificationKind.playerMismatch => Icons.face_retouching_off_rounded,
   NotificationKind.teamRequest => AppIcons.teamCrest,
   NotificationKind.playersSubmitted => Icons.person_add_alt_1_rounded,
@@ -270,6 +272,22 @@ const announcementIcon = Icons.campaign_rounded;
           : Routes.adminFixtures,
       n.people == 1 ? 'Open the match' : 'Open Fixtures',
     ),
+    NotificationKind.canComeAfterAll => (
+      NoteLook.ok,
+      n.people == 1 && n.targetId != null
+          ? Routes.adminMatch(n.targetId!)
+          : Routes.adminFixtures,
+      n.people == 1 ? 'Open the match' : 'Open Fixtures',
+    ),
+    // HT2: the match, at its officials
+    NotificationKind.officialsChanged => switch (n.targetId) {
+      final id? when n.people == 1 => (
+        NoteLook.fa,
+        Routes.teamMatch(id, at: MatchSpot.officials),
+        'Open the match',
+      ),
+      _ => (NoteLook.fa, Routes.teamFixtures, fixtures),
+    },
     // 4b2: the match, where the report is
     NotificationKind.reportToWrite || NotificationKind.reportDueSoon => (
       NoteLook.ref,

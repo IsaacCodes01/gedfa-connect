@@ -374,14 +374,19 @@ class _Switch extends StatelessWidget {
 
 /// The faint bar-chart picture in the corner of a chart card (MT8).
 class GhostBars extends StatelessWidget {
-  const GhostBars({super.key});
+  const GhostBars({super.key, this.ink});
+
+  /// Default: a hint of the text colour. On a navy card: white.
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = Theme.of(
-      context,
-    ).colorScheme.onSurface.withValues(alpha: dark ? 0.10 : 0.07);
+    final ink =
+        this.ink ??
+        Theme.of(
+          context,
+        ).colorScheme.onSurface.withValues(alpha: dark ? 0.10 : 0.07);
     return Padding(
       // The card puts its corner picture 12 / 14 px over the edge
       padding: const EdgeInsets.only(right: 22, bottom: 20),

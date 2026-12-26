@@ -60,6 +60,7 @@ class MatchOfficials {
     required this.fixtureId,
     this.places = const {},
     this.cantMake = const {},
+    this.cantMakeAt = const {},
     this.formerIds = const {},
     this.fourthAbsent,
   });
@@ -76,6 +77,9 @@ class MatchOfficials {
   /// 3.5b: uid → why they can't make it (they press Can't make it; the FA
   /// is told and appoints someone else). Only people still appointed.
   final Map<String, String> cantMake;
+
+  /// HT2: uid → when they said so ("1:20 pm"). Missing on older ones.
+  final Map<String, DateTime> cantMakeAt;
 
   /// MD-fix (Isaac, 22 Dec 2026): people taken off this match after its
   /// sheets locked. They keep read-only access to the sheets and the
@@ -103,6 +107,7 @@ class MatchOfficials {
       fixtureId: fixtureId,
       places: places,
       cantMake: cantMake,
+      cantMakeAt: cantMakeAt,
       formerIds: {
         ...before.formerIds,
         if (locked)
@@ -140,6 +145,10 @@ class MatchOfficials {
         for (final MapEntry(:key, :value) in cantMake.entries)
           if (ids.contains(key)) key: value,
       },
+      cantMakeAt: {
+        for (final MapEntry(:key, :value) in cantMakeAt.entries)
+          if (ids.contains(key)) key: value,
+      },
       formerIds: formerIds,
       // Someone else (or nobody) is the 4th official now
       fourthAbsent:
@@ -155,6 +164,28 @@ class MatchOfficials {
     return kickoff != null && !now.add(clubsSeeBefore).isBefore(kickoff);
   }
 
+  /// HT2: what the clubs of [f] are told when the FA saves [after] over
+  /// this roster: one line per place that changed, "Assistant 2 for OJO v
+  /// RUF is now J. Mensah — …". Only from 24 hours before kick-off (Isaac,
+  /// 26 Dec 2026): before that the clubs haven't seen any names. A minute
+  /// later than that, as the phone's clock may be a little fast.
+  List<String> newsForClubs(Fixture f, MatchOfficials after, DateTime now) {
+    if (!f.isScheduled ||
+        !clubsMaySee(f, now.subtract(const Duration(minutes: 1)))) {
+      return const [];
+    }
+    final match = '${f.home.shortName} v ${f.away.shortName}';
+    return [
+      for (final place in OfficialPlace.values)
+        if (this[place]?.uid != after[place]?.uid)
+          '${place.label} for $match '
+              '${switch (after[place]) {
+                final who? => 'is now ${shortName(who.name)}',
+                null => 'was taken off',
+              }} — ${appointmentLine(f)}',
+    ];
+  }
+
   Map<String, dynamic> toMap({required String season, required String by}) => {
     'fixtureId': fixtureId,
     'season': season,
@@ -167,7 +198,10 @@ class MatchOfficials {
     if (cantMake.isNotEmpty)
       'cantMake': {
         for (final MapEntry(:key, :value) in cantMake.entries)
-          key: {'reason': value},
+          key: {
+            'reason': value,
+            if (cantMakeAt[key] case final at?) 'at': Timestamp.fromDate(at),
+          },
       },
     'fourthAbsent': ?fourthAbsent,
     'updatedBy': by,
@@ -193,6 +227,12 @@ class MatchOfficials {
           for (final e in cant.entries)
             if (e.value is Map && (e.value as Map)['reason'] is String)
               e.key.toString(): (e.value as Map)['reason'] as String,
+      },
+      cantMakeAt: {
+        if (cant is Map)
+          for (final e in cant.entries)
+            if (e.value case {'at': final Timestamp at})
+              e.key.toString(): at.toDate(),
       },
       places: {
         if (raw is Map)

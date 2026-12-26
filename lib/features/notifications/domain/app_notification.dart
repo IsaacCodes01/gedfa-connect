@@ -29,6 +29,7 @@ enum NotificationKind {
   leagueCancelled,
   playerSuspended, // the FA suspends a player for matches (3.1e1)
   playerSuspensionLifted,
+  officialsChanged, // a match official changed, from 24 h before (HT2)
   // For one person: a referee or FA official (3.5a), written by the FA
   appointed,
   appointmentRemoved,
@@ -44,6 +45,7 @@ enum NotificationKind {
   paymentSent, // a team added a payment (2.13c)
   divisionJuveniles, // a club named or removed juveniles for the Division (3.1d)
   cantMakeIt, // an appointed official can't come (3.5b)
+  canComeAfterAll, // … and can after all (HT2)
   playerMismatch, // the commissioner: a player doesn't match (3.6c)
   registrationChanged, // an FA official opened or closed registration
   payAccountChanged, // the chairman changed GEDFA's bank account (BK)
@@ -220,6 +222,14 @@ class AppNotification {
         NotificationKind.cantMakeIt => people == 1
             ? "${splitLine(names.firstOrNull ?? 'An official').$1} can't make it"
             : "$people officials can't make it",
+        NotificationKind.canComeAfterAll => people == 1
+            ? '${splitLine(names.firstOrNull ?? 'An official').$1} can come '
+                'after all'
+            : '$people officials can come after all',
+        // "Assistant 2 for OJO v RUF is now J. Mensah"
+        NotificationKind.officialsChanged => people == 1
+            ? splitLine(names.firstOrNull ?? 'A match official changed').$1
+            : '$people changes of match officials',
         // "#9 Nana Agyei (Asebu Stars) doesn't match"
         NotificationKind.playerMismatch => people == 1
             ? "${splitLine(names.firstOrNull ?? 'A player').$1} doesn't match"
@@ -267,6 +277,8 @@ class AppNotification {
       NotificationKind.appointed ||
       NotificationKind.appointmentRemoved ||
       NotificationKind.cantMakeIt ||
+      NotificationKind.canComeAfterAll ||
+      NotificationKind.officialsChanged ||
       NotificationKind.playerMismatch ||
       NotificationKind.leaguePostponed ||
       NotificationKind.leagueCancelled => people > 1,
@@ -283,7 +295,8 @@ class AppNotification {
       NotificationKind.inviteAccepted ||
       NotificationKind.registrationChanged ||
       NotificationKind.payAccountChanged => 'GEDFA',
-      NotificationKind.cantMakeIt when people > 1 => '$people officials',
+      NotificationKind.cantMakeIt ||
+      NotificationKind.canComeAfterAll when people > 1 => '$people officials',
       NotificationKind.playerMismatch when people > 1 => 'Players check',
       _ => teamName.isEmpty ? 'GEDFA' : teamName,
     };
@@ -390,6 +403,15 @@ class AppNotification {
           ? '${splitLine(this.names.firstOrNull ?? '').$2} Appoint someone '
                 'else.'
           : withNames('Appoint someone else in each match.'),
+      NotificationKind.canComeAfterAll => people == 1
+          ? '${splitLine(this.names.firstOrNull ?? '').$2} Nobody else is '
+                'needed.'
+          : withNames('Nobody else is needed in these matches.'),
+      NotificationKind.officialsChanged => people == 1
+          ? splitLine(this.names.firstOrNull ?? '').$2
+          : names == null
+              ? 'Each change is below.'
+              : 'Open it to see each one.',
       NotificationKind.playerMismatch => people == 1
           ? '${splitLine(this.names.firstOrNull ?? '').$2} Recorded by the '
                 'commissioner for the FA and the match report; the player was '

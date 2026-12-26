@@ -5272,6 +5272,51 @@ describe('Match officials (3.5a)', () => {
       day: '2026-11-12', updatedAt: serverTimestamp(),
     }));
   });
+
+  // ---------- HT2: the clubs hear of a changed official ----------
+
+  const clubNote = (db, batch, { team = 'royal', match = 'soon', line = 'Assistant 1 for RUF v GST is now E. Owusu' } = {}) =>
+    batch.set(doc(db, `${D}/notifications/team-${team}_officialsChanged_${team}_2026-11-12`), {
+      audience: `team:${team}`, kind: 'officialsChanged', teamId: team, teamName: team,
+      names: arrayUnion(`${line} — Royal Unique FC v Gomoa Stars.`), count: increment(1),
+      day: '2026-11-12', updatedAt: serverTimestamp(), targetId: match,
+    }, { merge: true });
+  const tellClub = (db, options) => {
+    const batch = writeBatch(db);
+    clubNote(db, batch, options);
+    return batch.commit();
+  };
+
+  it('HT2: from 24 hours before, both clubs are told with the change itself', async () => {
+    await seedAppointed();
+    let teams = [];
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      teams = (await getDoc(doc(context.firestore(), `${D}/fixtures/soon`))).data().teamIds;
+    });
+    const db = dbAs('fa1');
+    const batch = writeBatch(db);
+    // The referee moves to assistant 1 and somebody new is referee: two
+    // places change, so each club's note is written twice
+    batch.set(ref(db, 'soon'), officials({ referee: REF2, assistant1: REF1, commissioner: OFF1 }, { fixtureId: 'soon' }));
+    for (const uid of ['ref1', 'ref2']) {
+      batch.set(doc(db, `${D}/notifications/person-${uid}_appointed_all_2026-11-12`), {
+        audience: `person:${uid}`, kind: 'appointed', teamId: '', teamName: '', names: arrayUnion('You'),
+        count: increment(1), day: '2026-11-12', updatedAt: serverTimestamp(), targetId: 'soon',
+      }, { merge: true });
+    }
+    for (const line of ['Referee is now E. Owusu', 'Assistant 1 is now E. Quaye']) {
+      for (const team of teams) clubNote(db, batch, { team, line });
+    }
+    await assertSucceeds(batch.commit());
+  });
+
+  it('HT2: never earlier than 24 hours before, never another club, never by anyone else', async () => {
+    await assertSucceeds(tellClub(dbAs('fa1')));
+    await assertFails(tellClub(dbAs('fa1'), { match: 'f1' }));
+    await assertFails(tellClub(dbAs('fa1'), { team: 'elsewhere' }));
+    await assertFails(tellClub(dbAs('ref1')));
+    await assertFails(tellClub(dbAs('admin1')));
+  });
 });
 
 // ---------- Can't make it (3.5b) ----------
@@ -5337,6 +5382,53 @@ describe("Can't make it (3.5b)", () => {
     await assertSucceeds(save({ ref1: { reason: 'Family funeral' } }));
     await assertSucceeds(save({}));
     await assertFails(save({ ref2: { reason: 'Ill' } }));
+  });
+
+  // ---------- HT2: when they said so, and "I can come after all" ----------
+
+  const kickOffIn = (hours) => testEnv.withSecurityRulesDisabled((context) =>
+    updateDoc(doc(context.firestore(), `${D}/fixtures/f1`),
+      { kickoffAt: Timestamp.fromMillis(Date.now() + hours * 3600000) }));
+
+  function comeAfterAll(db, uid = 'ref1', { save = true, tell = true } = {}) {
+    const batch = writeBatch(db);
+    if (save) batch.update(ref(db), { [`cantMake.${uid}`]: deleteField() });
+    if (tell) {
+      batch.set(doc(db, `${D}/notifications/fa_canComeAfterAll_all_2026-11-12`), {
+        ...note(db).data, kind: 'canComeAfterAll',
+      }, { merge: true });
+    }
+    return batch.commit();
+  }
+
+  it('HT2: the time they said so is the server\'s, on match day too', async () => {
+    await kickOffIn(1);
+    await assertSucceeds(updateDoc(ref(dbAs('ref1')), {
+      'cantMake.ref1': { reason: 'My car broke down', at: serverTimestamp() },
+    }));
+    await assertFails(updateDoc(ref(dbAs('ref1')), {
+      'cantMake.ref1': { reason: 'My car broke down', at: Timestamp.fromMillis(0) },
+    }));
+  });
+
+  it('HT2: they can come after all, and the FA is told in the same batch', async () => {
+    await assertSucceeds(cantMakeIt(dbAs('ref1')));
+    await assertSucceeds(comeAfterAll(dbAs('ref1')));
+  });
+
+  it('HT2: only their own line, only before kick-off, only when they had said it', async () => {
+    await assertFails(comeAfterAll(dbAs('ref1')));
+    await testEnv.withSecurityRulesDisabled((context) => updateDoc(ref(context.firestore()), {
+      officials: { referee: REF1, assistant1: { uid: 'ref2', name: 'Esi Owusu' } },
+      officialIds: ['ref1', 'ref2'], cantMake: { ref1: { reason: 'Ill' } },
+    }));
+    await assertFails(comeAfterAll(dbAs('ref2'), 'ref1'));
+    await assertFails(comeAfterAll(dbAs('ref2'), 'ref2', { save: false }));
+    await assertFails(comeAfterAll(dbAs('ref1'), 'ref1', { save: false }));
+    await kickOffIn(-0.1);
+    await assertFails(comeAfterAll(dbAs('ref1')));
+    await kickOffIn(0.1);
+    await assertSucceeds(comeAfterAll(dbAs('ref1')));
   });
 });
 

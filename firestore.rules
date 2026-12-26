@@ -506,6 +506,8 @@ service cloud.firestore {
                            'playerSuspended', 'playerSuspensionLifted',
                            'appointed', 'appointmentRemoved', 'cantMakeIt',
                            'playerMismatch',
+                           // HT2
+                           'canComeAfterAll', 'officialsChanged',
                            // BK: the chairman changed GEDFA's bank account
                            'payAccountChanged']
           // What the note's button opens (3.1e1: a player; MT-h: a match,
@@ -542,9 +544,30 @@ service cloud.firestore {
               || (data.kind == 'cantMakeIt'
                   && getAfter(fixtureOfficialDoc(data.get('targetId', '-'))).data
                        .get('cantMake', {}).keys().hasAny([request.auth.uid]))
+              // HT2: they can come after all: only when the same batch
+              // takes their own reason away
+              || (data.kind == 'canComeAfterAll'
+                  && get(fixtureOfficialDoc(data.get('targetId', '-'))).data
+                       .get('cantMake', {}).keys().hasAny([request.auth.uid])
+                  && !getAfter(fixtureOfficialDoc(data.get('targetId', '-'))).data
+                       .get('cantMake', {}).keys().hasAny([request.auth.uid]))
               // The commissioner records a player who doesn't match (3.6c):
               // only with that "Doesn't match" saved by them, same batch
               || (data.kind == 'playerMismatch' && isMismatchJustRecorded(data)));
+      }
+
+      // HT2: a club hears of a changed official of its own match, and only
+      // from 24 hours before kick-off (Isaac, 26 Dec 2026): the clubs may
+      // not know the names earlier (isClubOfMatchSoon)
+      function mayTellClub(data) {
+        return data.kind != 'officialsChanged' || isClubMatchSoon(data);
+      }
+
+      function isClubMatchSoon(data) {
+        let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
+        return fixture.teamIds.hasAny([data.teamId])
+          && fixture.get('kickoffAt', null) != null
+          && request.time + duration.value(24, 'h') >= fixture.kickoffAt;
       }
 
       match /notifications/{notificationId} {
@@ -560,7 +583,8 @@ service cloud.firestore {
           && ((request.resource.data.audience == 'fa'
                 && canNotifyFa(request.resource.data))
               || (request.resource.data.audience == 'team:' + request.resource.data.teamId
-                && isFaAdmin())
+                && isFaAdmin()
+                && mayTellClub(request.resource.data))
               || (request.resource.data.audience.matches('person:[A-Za-z0-9_-]+')
                 && request.resource.data.kind in ['appointed', 'appointmentRemoved']
                 && isFaAdmin()));
@@ -1724,6 +1748,11 @@ service cloud.firestore {
           && request.time + duration.value(24, 'h') >= fixture.kickoffAt;
       }
 
+      function isBeforeKickoff(fixture) {
+        return fixture.get('kickoffAt', null) == null
+          || request.time < fixture.kickoffAt;
+      }
+
       match /fixtureOfficials/{fixtureId} {
         allow get, list: if isFaAdmin()
           || (request.auth != null && request.auth.uid in resource.data.officialIds);
@@ -1742,8 +1771,20 @@ service cloud.firestore {
           && request.resource.data.cantMake is map
           && request.resource.data.cantMake.diff(resource.data.get('cantMake', {}))
                .affectedKeys().hasOnly([request.auth.uid])
-          && request.resource.data.cantMake[request.auth.uid].keys().hasOnly(['reason'])
+          && request.resource.data.cantMake[request.auth.uid].keys().hasOnly(['reason', 'at'])
+          // When they said so (HT2)
+          && request.resource.data.cantMake[request.auth.uid].get('at', request.time) == request.time
           && isText(request.resource.data.cantMake[request.auth.uid].get('reason', ''), 3, 200);
+
+        // HT2: they can come after all: their own line goes, nothing else,
+        // until kick-off
+        allow update: if request.auth != null
+          && request.auth.uid in resource.data.officialIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cantMake'])
+          && request.resource.data.get('cantMake', {}).diff(resource.data.get('cantMake', {}))
+               .affectedKeys() == [request.auth.uid].toSet()
+          && !(request.auth.uid in request.resource.data.get('cantMake', {}))
+          && isBeforeKickoff(get(fixtureDoc(fixtureId)).data);
 
         // Isaac, 25 Dec 2026: the 4th official isn't here. The match's
         // commissioner says so (or takes it back) from the lock, and keeps

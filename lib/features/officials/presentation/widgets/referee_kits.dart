@@ -5,13 +5,10 @@ import 'package:gedfa_connect/features/teams/presentation/widgets/kit_preview.da
 
 /// S11c (Isaac, 23 Dec 2026, mockup S11c): the referee colours drawn as
 /// small referee kits instead of square boxes. Kits are 28 px wide on
-/// Match details and 22 px on the Home card (beside the words).
+/// Match details and 42 px on the Home (HT2: big, mine in the middle).
 
 /// How wide a referee kit is on Match details (Isaac chose 28).
 const refereeKitWidth = 28.0;
-
-/// How wide the kits are on the referee's Home card, beside the words.
-const homeKitWidth = 22.0;
 
 /// One referee colour as a kit: shirt in the colour, black shorts.
 class RefereeKit extends StatelessWidget {
@@ -96,19 +93,20 @@ class RefereeKitsLine extends StatelessWidget {
 /// A team's kit on the referee's Home card: a small drawn kit (shirt and
 /// shorts), or, for a kit made from photos, a small picture of its shirt.
 class SmallTeamKit extends StatelessWidget {
-  const SmallTeamKit({super.key, required this.kit});
+  const SmallTeamKit({super.key, required this.kit, required this.width});
 
   final Kit kit;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final shirt = kit.photos?.shirt.url;
     if (!kit.isPhotos) {
-      return KitPreview(kit: kit, width: homeKitWidth, socks: false);
+      return KitPreview(kit: kit, width: width, socks: false);
     }
     return Container(
-      width: homeKitWidth,
-      height: homeKitWidth,
+      width: width,
+      height: width,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
