@@ -14,6 +14,8 @@ import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
+import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
@@ -95,7 +97,7 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
     with RelistenAtLock {
   /// What the PDF was last made from; it is made again only when one of
   /// them changes (a team saves, the FA appoints), not on every rebuild.
-  (Fixture, TeamSheet?, TeamSheet?, MatchOfficials?)? _madeFrom;
+  (Fixture, TeamSheet?, TeamSheet?, MatchOfficials?, PlayedMatch?)? _madeFrom;
   OfficialSheet? _sheet;
   Future<Uint8List>? _pdf;
   bool _busy = false;
@@ -112,13 +114,15 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
     TeamSheet? away,
     MatchOfficials? o, {
     String? onlyTeamId,
+    PlayedMatch? played,
   }) {
     final last = _madeFrom;
     if (last != null &&
         identical(last.$1, f) &&
         identical(last.$2, home) &&
         identical(last.$3, away) &&
-        identical(last.$4, o)) {
+        identical(last.$4, o) &&
+        last.$5 == played) {
       return;
     }
     final now = DateTime.now();
@@ -129,8 +133,9 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
       officials: o,
       now: now,
       onlyTeamId: onlyTeamId,
+      played: played,
     );
-    _madeFrom = (f, home, away, o);
+    _madeFrom = (f, home, away, o, played);
     _sheet = sheet;
     _pdf = () async {
       // Fonts and kit photos first, then the page
@@ -218,6 +223,10 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
     final officials = mayRead && (!isTeam || MatchOfficials.clubsMaySee(f, now))
         ? ref.watch(matchOfficialsProvider(widget.fixtureId))
         : null;
+    // Approved: the paper says who really played (4c2). Before that it stays
+    // as it is, so nothing half-known is printed.
+    final marks = mayRead ? ref.watch(playedMatchProvider(f.id)) : null;
+    final played = marks != null && marks.isFinal ? marks : null;
     final ownSheet = isTeam ? (home ?? away)?.value : null;
 
     final error =
@@ -270,6 +279,7 @@ class _OfficialSheetScreenState extends ConsumerState<OfficialSheetScreen>
         away?.value,
         officials?.value,
         onlyTeamId: isTeam ? mine : null,
+        played: played,
       );
       final pdf = _pdf!;
       final preview = sheetPreviewFor(

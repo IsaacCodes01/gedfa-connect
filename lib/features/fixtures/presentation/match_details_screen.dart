@@ -33,6 +33,8 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
 import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/team_sheet_view_screen.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/played_marks.dart';
+import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 import 'package:gedfa_connect/features/officials/presentation/widgets/officials_card.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -1061,9 +1063,15 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
       );
     }
     final scheme = Theme.of(context).colorScheme;
+    // Who really played (4c2): P from kick-off, the live log, the report
+    final played = ref.watch(playedMatchProvider(f.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        PlayedLine(
+          played: played,
+          onRetry: () => ref.invalidate(sentReportProvider(f.id)),
+        ),
         for (final side in [f.home, f.away]) ...[
           if (side != f.home) const SizedBox(height: 8),
           switch (ref.watch(teamSheetProvider((f.id, side.id)))) {
@@ -1095,7 +1103,7 @@ class _OfficialSheetsState extends ConsumerState<_OfficialSheets> {
             AsyncValue(value: final sheet?) when _open.contains(side.id) =>
               GestureDetector(
                 onTap: () => setState(() => _open.remove(side.id)),
-                child: savedSheetPaper(f, sheet, showIds: true),
+                child: savedSheetPaper(f, sheet, showIds: true, played: played),
               ),
             AsyncValue(value: final sheet?) => DashboardCard(
               onTap: () => setState(() => _open.add(side.id)),

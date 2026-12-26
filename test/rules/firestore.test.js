@@ -5866,6 +5866,22 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
     await assertSucceeds(save(result));
   });
 
+  it('4c2: all five officials read an approved report, not before; never the notes', async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled((context) => updateDoc(at(context.firestore(), 'fixtureOfficials'), {
+      officials: Object.fromEntries(['referee', 'assistant1', 'assistant2', 'fourth', 'commissioner']
+        .map((place, i) => [place, { uid: `ref${i + 1}`, name: `Official ${i + 1}` }])),
+      officialIds: ['ref1', 'ref2', 'ref3', 'ref4', 'ref5'],
+    }));
+    await assertSucceeds(send(dbAs('ref1')));
+    for (const uid of ['ref2', 'ref3', 'ref4', 'ref5']) await assertFails(getDoc(at(dbAs(uid), 'matchReports')));
+    await assertSucceeds(approve(dbAs('fa1')));
+    for (const uid of ['ref1', 'ref2', 'ref3', 'ref4', 'ref5']) await assertSucceeds(getDoc(at(dbAs(uid), 'matchReports')));
+    await assertFails(getDoc(at(dbAs('ref6'), 'matchReports')));
+    await assertFails(getDocs(collection(dbAs('ref5'), `${D}/matchReports`)));
+    await assertFails(getDoc(at(dbAs('ref5'), 'matchReportNotes')));
+  });
+
   it('the referee may look before sending; an official or a club with nothing to find may not', async () => {
     await seed();
     await assertSucceeds(getDoc(at(dbAs('ref1'), 'matchReports')));

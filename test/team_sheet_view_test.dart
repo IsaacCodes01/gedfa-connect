@@ -127,7 +127,7 @@ void main() {
       expect(find.text('GK'), findsOneWidget);
       expect(find.text('usual 15'), findsOneWidget);
       // The FA sees each player's ID (Isaac, 12 Nov 2026)
-      expect(find.text('CB · GE26-0004'), findsOneWidget);
+      expect(find.text('GE26-0004'), findsOneWidget);
       expect(find.text('U15'), findsOneWidget);
       expect(find.textContaining('Kojo Antwi (Team manager)'), findsOneWidget);
       expect(

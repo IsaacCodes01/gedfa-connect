@@ -4,6 +4,8 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:gedfa_connect/core/utils/color_hex.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/official_sheet.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_photos.dart';
@@ -40,6 +42,10 @@ const _band = PdfColor.fromInt(0xFFEFF1F3);
 const _green = PdfColor.fromInt(0xFF00703F);
 const _gold = PdfColor.fromInt(0xFFFFF4D6);
 const _goldInk = PdfColor.fromInt(0xFF7A5200);
+const _greenBand = PdfColor.fromInt(0xFFE3F2EA);
+const _greenInk = PdfColor.fromInt(0xFF00502D);
+const _red = PdfColor.fromInt(0xFFB3122A);
+const _faint = PdfColor.fromInt(0xFF85898D);
 
 /// Kit photos for the PDF (3.3b): the photo's URL → the image, loaded
 /// before drawing ([loadKitPhotos]).
@@ -96,21 +102,22 @@ Future<Uint8List> officialSheetPdf(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           _header(s),
-          if (s.draftNote case final note?) ...[
+          // Green once it is played and approved, gold while it is a draft
+          if (s.playedNote ?? s.draftNote case final note?) ...[
             pw.SizedBox(height: 8),
             pw.Container(
               padding: const pw.EdgeInsets.symmetric(
                 horizontal: 8,
                 vertical: 5,
               ),
-              decoration: const pw.BoxDecoration(
-                color: _gold,
-                borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
+              decoration: pw.BoxDecoration(
+                color: s.playedNote != null ? _greenBand : _gold,
+                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
               ),
               child: pw.Text(
                 note,
                 style: pw.TextStyle(
-                  color: _goldInk,
+                  color: s.playedNote != null ? _greenInk : _goldInk,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
@@ -128,6 +135,7 @@ Future<Uint8List> officialSheetPdf(
                 pw.Expanded(child: _team(s.teams.last, photos)),
               ],
             ),
+          if (s.playedNote != null) _playedKey(),
           pw.SizedBox(height: 10),
           _officials(s.officials),
           pw.SizedBox(height: 26),
@@ -290,11 +298,16 @@ pw.Widget _team(OfficialSheetTeam t, KitPictures photos) => pw.Container(
 );
 
 pw.Widget _players(List<OfficialSheetLine> lines) => pw.Table(
-  columnWidths: const {
-    0: pw.FixedColumnWidth(18),
-    1: pw.FlexColumnWidth(),
-    2: pw.FixedColumnWidth(24),
-    3: pw.FixedColumnWidth(56),
+  columnWidths: {
+    for (final (i, w) in [
+      // P or S, only on a played sheet
+      if (lines.any((l) => l.mark != null)) const pw.FixedColumnWidth(12),
+      const pw.FixedColumnWidth(18),
+      const pw.FlexColumnWidth(),
+      const pw.FixedColumnWidth(24),
+      const pw.FixedColumnWidth(56),
+    ].indexed)
+      i: w,
   },
   border: const pw.TableBorder(
     horizontalInside: pw.BorderSide(color: _line, width: 0.4),
@@ -304,38 +317,188 @@ pw.Widget _players(List<OfficialSheetLine> lines) => pw.Table(
       pw.TableRow(
         verticalAlignment: pw.TableCellVerticalAlignment.middle,
         children: [
-          _cell('${l.number ?? ''}', bold: true, align: pw.TextAlign.right),
+          if (l.mark case final m?) _tick(m.tick),
+          _cell(
+            '${l.number ?? ''}',
+            bold: true,
+            align: pw.TextAlign.right,
+            color: _unused(l) ? _faint : null,
+          ),
           pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(5, 2.2, 2, 2.2),
-            child: pw.RichText(
-              text: pw.TextSpan(
-                children: [
-                  pw.TextSpan(
-                    text: l.nameWithRoles,
-                    style: l.roles.contains('C')
-                        ? pw.TextStyle(fontWeight: pw.FontWeight.bold)
-                        : null,
-                  ),
-                  if (l.ageGroup case final g?)
-                    pw.TextSpan(
-                      text: '  $g',
-                      style: const pw.TextStyle(fontSize: 7, color: _grey),
-                    ),
-                  if (l.usual case final u?)
-                    pw.TextSpan(
-                      text: '  usual $u',
-                      style: const pw.TextStyle(fontSize: 7, color: _grey),
-                    ),
-                ],
-              ),
-            ),
+            child: _nameAndMarks(l),
           ),
-          _cell(l.position, color: _grey),
-          _cell(l.code ?? '', size: 7.5),
+          _cell(l.position, color: _unused(l) ? _faint : _grey),
+          _cell(l.code ?? '', size: 7.5, color: _unused(l) ? _faint : null),
         ],
       ),
   ],
 );
+
+/// On the sheet, never on the pitch: grey.
+bool _unused(OfficialSheetLine l) => !(l.mark?.played ?? true);
+
+pw.Widget _nameAndMarks(OfficialSheetLine l) {
+  final name = pw.RichText(
+    text: pw.TextSpan(
+      children: [
+        pw.TextSpan(
+          text: l.nameWithRoles,
+          style: l.roles.contains('C')
+              ? pw.TextStyle(fontWeight: pw.FontWeight.bold)
+              : _unused(l)
+              ? const pw.TextStyle(color: _faint)
+              : null,
+        ),
+        if (l.ageGroup case final g?)
+          pw.TextSpan(
+            text: '  $g',
+            style: const pw.TextStyle(fontSize: 7, color: _grey),
+          ),
+        if (l.usual case final u?)
+          pw.TextSpan(
+            text: '  usual $u',
+            style: const pw.TextStyle(fontSize: 7, color: _grey),
+          ),
+      ],
+    ),
+  );
+  final marks = l.mark == null ? const <pw.Widget>[] : _marks(l.mark!);
+  if (marks.isEmpty) return name;
+  return pw.Wrap(
+    spacing: 4,
+    runSpacing: 1,
+    crossAxisAlignment: pw.WrapCrossAlignment.center,
+    children: [name, ...marks],
+  );
+}
+
+// ---------- the played sheet (4c2) ----------
+
+pw.Widget _tick(String? letter) => pw.Center(
+  child: pw.Container(
+    width: 9.5,
+    height: 9.5,
+    alignment: pw.Alignment.center,
+    decoration: pw.BoxDecoration(
+      border: pw.Border.all(color: letter == null ? _line : _ink, width: 0.7),
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2)),
+    ),
+    child: pw.Text(
+      letter ?? '',
+      style: pw.TextStyle(fontSize: 6.5, fontWeight: pw.FontWeight.bold),
+    ),
+  ),
+);
+
+/// The same marks as on the screen (`playedMarks`), as small drawings.
+List<pw.Widget> _marks(PlayedMark m) => [
+  if (m.goals > 0) _mark(_ballSvg(), m.goals > 1 ? '×${m.goals}' : ''),
+  if (m.ownGoals > 0)
+    _mark(_ballSvg(own: true), m.ownGoals > 1 ? '×${m.ownGoals}' : ''),
+  if (m.yellow case final e?) _mark(_cardSvg(_yellow), e.minuteText),
+  if (m.on case final e?) _mark(_arrowSvg(on: true), e.minuteText, _green),
+  if (m.off case final MatchEvent e)
+    _mark(e.isInjury ? _injurySvg : _arrowSvg(on: false), e.minuteText, _red),
+  if (m.sentOff case final e?)
+    _mark(
+      m.isSecondYellow ? _twoCardsSvg : _cardSvg(_redCard),
+      e.minuteText,
+      _red,
+    ),
+];
+
+pw.Widget _mark(String svg, String text, [PdfColor color = _grey]) => pw.Row(
+  mainAxisSize: pw.MainAxisSize.min,
+  children: [
+    pw.SvgImage(svg: svg, width: 7.5, height: 7.5),
+    if (text.isNotEmpty) ...[
+      pw.SizedBox(width: 1),
+      pw.Text(
+        text,
+        style: pw.TextStyle(
+          fontSize: 7,
+          color: color,
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+    ],
+  ],
+);
+
+pw.Widget _playedKey() {
+  pw.Widget item(String svg, String text) => pw.Row(
+    mainAxisSize: pw.MainAxisSize.min,
+    children: [
+      pw.SvgImage(svg: svg, width: 7.5, height: 7.5),
+      pw.SizedBox(width: 2),
+      pw.Text(text, style: const pw.TextStyle(fontSize: 7, color: _grey)),
+    ],
+  );
+  pw.Widget words(String text) =>
+      pw.Text(text, style: const pw.TextStyle(fontSize: 7, color: _grey));
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 6),
+    child: pw.Wrap(
+      spacing: 10,
+      runSpacing: 2,
+      crossAxisAlignment: pw.WrapCrossAlignment.center,
+      children: [
+        words('P started'),
+        words('S came on'),
+        item(_arrowSvg(on: false), 'went off'),
+        item(_injurySvg, 'went off injured'),
+        item(_arrowSvg(on: true), 'came on'),
+        item(_cardSvg(_redCard), 'sent off'),
+        item(_twoCardsSvg, 'second yellow'),
+      ],
+    ),
+  );
+}
+
+String _svg(String body) =>
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">$body</svg>';
+
+const _yellow = ('#FCD116', '#B98F00');
+const _redCard = ('#D3122A', '#8E0C1B');
+
+String _cardSvg((String, String) c) => _svg(
+  '<rect x="5" y="2" width="14" height="20" rx="2" fill="${c.$1}" '
+  'stroke="${c.$2}" stroke-width="1.2"/>',
+);
+
+final _twoCardsSvg = _svg(
+  '<rect x="2" y="1" width="12" height="17" rx="2" fill="${_yellow.$1}" '
+  'stroke="${_yellow.$2}" stroke-width="1.2"/>'
+  '<rect x="9" y="6" width="12" height="17" rx="2" fill="${_redCard.$1}" '
+  'stroke="#FFFFFF" stroke-width="1.2"/>',
+);
+
+String _arrowSvg({required bool on}) => _svg(
+  '<path d="${on ? 'M12 21V4M5 11l7-7 7 7' : 'M12 3v17M5 13l7 7 7-7'}" '
+  'fill="none" stroke="${on ? '#00703F' : '#B3122A'}" stroke-width="4" '
+  'stroke-linecap="round" stroke-linejoin="round"/>',
+);
+
+/// The red curved arrow with a plus: went off injured.
+final _injurySvg = _svg(
+  '<path d="M20.5 13A8.6 8.6 0 0 1 5.4 17.6M4.6 21.8v-4.6h4.6" fill="none" '
+  'stroke="#DB2B40" stroke-width="2.6" stroke-linecap="round" '
+  'stroke-linejoin="round"/>'
+  '<path d="M12 5v10M7 10h10" fill="none" stroke="#D3122A" '
+  'stroke-width="3.2"/>',
+);
+
+String _ballSvg({bool own = false}) {
+  final skin = own ? '#D3122A' : '#FFFFFF', ink = own ? '#FFFFFF' : '#0F1B2D';
+  return _svg(
+    '<circle cx="12" cy="12" r="10" fill="$skin" '
+    'stroke="${own ? '#8E0C1B' : ink}" stroke-width="1.8"/>'
+    '<path d="M12 7.6l4.2 3-1.6 5H9.4l-1.6-5z" fill="$ink"/>'
+    '<path d="M12 7.6V2.4M16.2 10.6l5-1.6M14.6 15.6l3 4.4M9.4 15.6l-3 4.4'
+    'M7.8 10.6L2.8 9" fill="none" stroke="$ink" stroke-width="1.6"/>',
+  );
+}
 
 pw.Widget _cell(
   String text, {

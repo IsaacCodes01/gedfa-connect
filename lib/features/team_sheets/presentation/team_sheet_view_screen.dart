@@ -10,9 +10,13 @@ import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
+import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_roles.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/played_marks.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/sheet_check_step.dart';
 
 /// One team's sheet, read only (3.2): the FA any time, the other team from
@@ -37,6 +41,7 @@ class TeamSheetViewScreen extends ConsumerWidget {
     final sheet = ref.watch(teamSheetProvider((fixtureId, teamId)));
     final f = fixture.value;
     final s = sheet.value;
+    final played = ref.watch(playedMatchProvider(fixtureId));
     final side = f == null ? null : (f.home.id == teamId ? f.home : f.away);
 
     Widget body;
@@ -74,7 +79,11 @@ class TeamSheetViewScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // The FA sees the player IDs too, like the officials (Isaac)
-                savedSheetPaper(f, s, showIds: isFa),
+                PlayedLine(
+                  played: played,
+                  onRetry: () => ref.invalidate(sentReportProvider(fixtureId)),
+                ),
+                savedSheetPaper(f, s, showIds: isFa, played: played),
                 const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -161,7 +170,13 @@ class _Note extends StatelessWidget {
 /// A saved sheet drawn as paper (MS5): the read-only view (3.2) and the
 /// officials' Match details from the lock (3.5c, [showIds]: MC1). Drawn
 /// from the copies on the sheet, so nobody reads the club's player files.
-Widget savedSheetPaper(Fixture f, TeamSheet s, {bool showIds = false}) {
+/// With [played], the marks of who really played (4c2).
+Widget savedSheetPaper(
+  Fixture f,
+  TeamSheet s, {
+  bool showIds = false,
+  PlayedMatch? played,
+}) {
   SheetPlayer line(String id) =>
       s.players[id] ??
       // Saved before 3.2, without copies: the shirt number only
@@ -195,5 +210,6 @@ Widget savedSheetPaper(Fixture f, TeamSheet s, {bool showIds = false}) {
     officials: s.officials,
     matchGroup: f.ageGroup,
     showIds: showIds,
+    played: played?.team(s.teamId),
   );
 }

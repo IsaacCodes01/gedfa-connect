@@ -1,5 +1,6 @@
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
@@ -23,6 +24,7 @@ class OfficialSheet {
     required this.officials,
     required this.fileName,
     this.draftNote,
+    this.playedNote,
   });
 
   /// "Official team sheet", or "Team sheet" for one team's own copy.
@@ -42,6 +44,10 @@ class OfficialSheet {
 
   /// Before the lock the sheets can still change, so the paper says DRAFT.
   final String? draftNote;
+
+  /// Once the FA approved the report (4c2): "PLAYED · Full time 3–1 · …",
+  /// and every line has its marks.
+  final String? playedNote;
 
   /// Home then away; just the one team on a team's own copy.
   final List<OfficialSheetTeam> teams;
@@ -63,7 +69,10 @@ class OfficialSheet {
     required MatchOfficials? officials,
     required DateTime now,
     String? onlyTeamId,
+    PlayedMatch? played,
   }) {
+    // Only the approved report goes on paper
+    final done = played != null && played.isFinal ? played : null;
     final f = fixture;
     final kickoff = f.kickoffAt;
     final due = f.sheetDueAt;
@@ -104,11 +113,12 @@ class OfficialSheet {
                 : 'DRAFT · the teams can change their sheets until '
                       '${formatShortDate(due)}, ${formatTime(due)}'
           : null,
+      playedNote: done?.paperLine,
       teams: [
         if (!one || onlyTeamId == f.home.id)
-          OfficialSheetTeam.of(f, f.home, homeSheet),
+          OfficialSheetTeam.of(f, f.home, homeSheet, done?.team(f.home.id)),
         if (!one || onlyTeamId == f.away.id)
-          OfficialSheetTeam.of(f, f.away, awaySheet),
+          OfficialSheetTeam.of(f, f.away, awaySheet, done?.team(f.away.id)),
       ],
       officials: [
         for (final place in OfficialPlace.values)
@@ -157,7 +167,12 @@ class OfficialSheetTeam {
   /// The captain's line, for the signature ("4 Emmanuel Tetteh").
   final String? captain;
 
-  static OfficialSheetTeam of(Fixture f, FixtureSide side, TeamSheet? s) {
+  static OfficialSheetTeam of(
+    Fixture f,
+    FixtureSide side,
+    TeamSheet? s, [
+    PlayedTeam? played,
+  ]) {
     final kit = f.kitOf(side.id);
     final gk = side.id == f.home.id ? f.kits.homeGk : f.kits.awayGk;
     OfficialSheetLine line(String id) {
@@ -178,6 +193,7 @@ class OfficialSheetTeam {
         // A juvenile in the Division, or playing up (as on the screen)
         ageGroup: group != null && group != f.ageGroup ? group.label : null,
         usual: usual > 0 && usual != number ? usual : null,
+        mark: played?.markOf(id, starter: s.starters.contains(id)),
       );
     }
 
@@ -220,6 +236,7 @@ class OfficialSheetLine {
     this.roles = const [],
     this.ageGroup,
     this.usual,
+    this.mark,
   });
 
   /// The shirt number for this match.
@@ -238,6 +255,9 @@ class OfficialSheetLine {
 
   /// The registered number, only when it differs from [number].
   final int? usual;
+
+  /// Who really played (4c2); null before the approval.
+  final PlayedMark? mark;
 
   /// "Emmanuel Tetteh (C)"
   String get nameWithRoles =>

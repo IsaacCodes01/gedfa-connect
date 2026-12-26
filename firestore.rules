@@ -2031,6 +2031,10 @@ service cloud.firestore {
         // The two clubs: only once the FA has approved it
         allow get: if request.auth != null && resource != null
           && resource.data.status == 'approved' && isReportClub();
+        // 4c2: all five match officials too, for the marks on the sheets
+        allow get: if request.auth != null && resource != null
+          && resource.data.status == 'approved'
+          && request.auth.uid in get(fixtureOfficialDoc(fixtureId)).data.officialIds;
         allow create: if request.auth != null && isReportSent(fixtureId);
         allow update: if isFaAdmin() && isReportByFa(fixtureId);
         allow update: if request.auth != null

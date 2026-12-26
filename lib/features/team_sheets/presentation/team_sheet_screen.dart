@@ -27,11 +27,14 @@ import 'package:gedfa_connect/features/players/domain/position.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 import 'package:gedfa_connect/features/suspensions/data/player_suspension_repository.dart';
 import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_picks.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_roles.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_status.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/played_marks.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/sheet_check_step.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/sheet_roles_step.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/shirt_numbers.dart';
@@ -437,6 +440,9 @@ class _BuilderState extends ConsumerState<_Builder> {
     final starters = [for (final id in picks.starters) ?byId[id]];
     final bench = [for (final id in picks.bench) ?byId[id]];
 
+    // Who really played (4c2), from kick-off
+    final played = locked ? ref.watch(playedMatchProvider(f.id)) : null;
+
     Widget paper({bool live = false}) => SheetPaper(
       title: live ? 'The sheet' : team.sideName(f.category),
       subtitle: live
@@ -456,6 +462,12 @@ class _BuilderState extends ConsumerState<_Builder> {
       roles: roles,
       officials: sheetOfficials,
       matchGroup: f.ageGroup,
+      played: played?.team(team.id),
+    );
+
+    final playedLine = PlayedLine(
+      played: played,
+      onRetry: () => ref.invalidate(sentReportProvider(f.id)),
     );
 
     // The checks in words (MS5): what is wrong in red, what is right in
@@ -584,6 +596,7 @@ class _BuilderState extends ConsumerState<_Builder> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 4),
+                playedLine,
                 paper(live: true),
                 rolesStep(),
                 const _SectionHead(title: 'Checks', note: ''),
@@ -660,6 +673,7 @@ class _BuilderState extends ConsumerState<_Builder> {
           body = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              playedLine,
               paper(),
               const _SectionHead(title: 'Checks', note: ''),
               SheetCheckList(lines: checkLines),

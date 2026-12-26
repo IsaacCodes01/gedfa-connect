@@ -465,11 +465,11 @@ void main() {
       },
     );
     // The home sheet open, with IDs; the away one a tap away
-    expect(find.text('CB · GE26-0004'), findsOneWidget);
+    expect(find.text('GE26-0004'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('CB · GE26-0104'), findsOneWidget);
+    expect(find.text('GE26-0104'), findsOneWidget);
     expect(tester.takeException(), isNull);
     // 3.3 (MC4): the official sheet as a PDF, from the lock
     expect(find.text('Official team sheet'), findsOneWidget);

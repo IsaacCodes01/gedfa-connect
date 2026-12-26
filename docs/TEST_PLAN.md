@@ -519,6 +519,12 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] FA › Review the report › See the signed sheet photo: zoom in, the signatures can be read
 - [ ] Switch it off: the photo page is gone
 
+**4c2 The played sheet** (deploy the Firestore rules first)
+- [ ] From kick-off, any team sheet: every starter has P; a club sees nothing more, even after the referee sends the report
+- [ ] 4th official logs a substitution: on the referee's, 4th official's and commissioner's sheets the substitute gets S with ↑ and the player off gets ↓, by themselves
+- [ ] FA approves the report: both clubs, the FA and all five officials see every mark, the line "Played · Full time …" and unused substitutes in grey
+- [ ] The PDF: as before until the approval, then the green PLAYED band and the marks, on one page, captains' lines still there
+
 **4b2 The 24 hours** (deploy the rules first)
 - [ ] Referee, 2 hours after kick-off, no report yet: Home › Needs you "Match report: RUF v OJO", "Send it by …", "23 h left"; the bell has "Write your match report"
 - [ ] With 3 hours left, then late: the bell has a new note each time; Home says "2 h late" in red

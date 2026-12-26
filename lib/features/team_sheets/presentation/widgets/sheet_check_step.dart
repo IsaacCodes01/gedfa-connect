@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
+import 'package:gedfa_connect/features/match_reports/domain/played_match.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_roles.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/played_marks.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/kit_preview.dart';
@@ -27,6 +29,7 @@ class SheetPaper extends StatelessWidget {
     required this.officials,
     this.matchGroup,
     this.showIds = false,
+    this.played,
   });
 
   final String title;
@@ -47,9 +50,13 @@ class SheetPaper extends StatelessWidget {
   /// another group gets a pill, "U15" (DJ4).
   final AgeGroup? matchGroup;
 
-  /// The match officials' view (3.5c, MC1): each player's ID ("GE26-0004")
-  /// beside the position, to check against the player's card.
+  /// The FA's and the match officials' view (3.5c, MC1): each player's ID
+  /// ("GE26-0004") instead of the position, to check against the card.
   final bool showIds;
+
+  /// Who really played (4c2), from kick-off. Null = the sheet as it was
+  /// saved.
+  final PlayedTeam? played;
 
   @override
   Widget build(BuildContext context) {
@@ -69,19 +76,26 @@ class SheetPaper extends StatelessWidget {
       ),
     );
 
-    Widget line(SheetPlayer p) {
+    var order = 0;
+    Widget line(SheetPlayer p, {required bool starter}) {
       final number = numbers[p.id] ?? p.usual;
-      return Padding(
+      final mark = played?.markOf(p.id, starter: starter);
+      final unused = mark != null && played!.isUnused(mark);
+      final row = Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           children: [
+            if (mark != null) ...[
+              PlayedTick(mark.tick),
+              const SizedBox(width: 7),
+            ],
             SizedBox(
               width: 30,
               child: Text(
                 '$number',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: unused ? FontWeight.w500 : FontWeight.w800,
                 ),
               ),
             ),
@@ -102,18 +116,21 @@ class SheetPaper extends StatelessWidget {
                     ),
                   if (number != p.usual)
                     FixtureTag('usual ${p.usual}', tone: AccentTone.grey),
+                  if (mark != null)
+                    for (final m in playedMarks(mark))
+                      PopIn(order: order++, child: m),
                 ],
               ),
             ),
+            const SizedBox(width: 6),
             Text(
-              showIds && p.code != null
-                  ? '${p.position} · ${p.code}'
-                  : p.position,
+              showIds ? p.code ?? p.position : p.position,
               style: TextStyle(fontSize: 11.5, color: muted),
             ),
           ],
         ),
       );
+      return unused ? Opacity(opacity: .62, child: row) : row;
     }
 
     return DashboardCard(
@@ -152,10 +169,10 @@ class SheetPaper extends StatelessWidget {
           ),
           if (starters.isEmpty)
             Text('Nobody picked yet', style: TextStyle(color: muted)),
-          for (final p in starters) line(p),
+          for (final p in starters) line(p, starter: true),
           if (bench.isNotEmpty) ...[
             head('BENCH (${bench.length} of $maxBench)'),
-            for (final p in bench) line(p),
+            for (final p in bench) line(p, starter: false),
           ],
           if (officials.isNotEmpty) ...[
             head('OFFICIALS'),
@@ -166,6 +183,8 @@ class SheetPaper extends StatelessWidget {
               style: const TextStyle(fontSize: 12, height: 1.5),
             ),
           ],
+          if (played case final played?)
+            PlayedKey(withEvents: played.hasEvents),
         ],
       ),
     );
