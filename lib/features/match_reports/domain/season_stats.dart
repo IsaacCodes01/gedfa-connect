@@ -23,6 +23,9 @@ enum StatSide {
 
   /// "Division", "Juvenile U15"
   String get fullLabel => group == null ? label : 'Juvenile $label';
+
+  /// On a picture to share, for people outside the app: "Division 3"
+  String get publicLabel => group == null ? 'Division 3' : fullLabel;
 }
 
 /// The second row: every match, or only one kind.

@@ -732,7 +732,7 @@ void main() {
       expect([for (final d in s.matchdays) d.round], [2, 1]);
       // "All" means the league: a Gala has no matchday 2
       final two = day(s, 2, comp: StatComp.all);
-      expect(two.competition, 'Division · League');
+      expect((two.category, two.competition), ('Division 3', 'League'));
       expect(_boxes(two), {
         'Matches': 2,
         'Home wins': 0,
@@ -1087,7 +1087,7 @@ void main() {
         p.fileName,
         'gedfa-fixtures-matchday-8-division-league-2026-27.png',
       );
-      expect(p.competition, 'Division · League');
+      expect((p.category, p.competition), ('Division 3', 'League'));
     });
 
     test('many matches: numbered pictures, each under its day', () {
@@ -1151,6 +1151,16 @@ void main() {
           season: season,
           size: size,
         ),
+        // The longest badge beside the longest words
+        'juvenile': StatsPicture.list(
+          s,
+          category: StatCategory.goals,
+          teams: false,
+          side: StatSide.u15,
+          comp: StatComp.all,
+          season: season,
+          size: size,
+        ).single,
         'facts': StatsPicture.matchday(
           s,
           round: 6,
@@ -1189,6 +1199,7 @@ void main() {
           'cleanSheets-players',
           'penalties-players',
           'general',
+          'juvenile',
           'facts',
           'fixtures-1',
         }.contains(key)) {

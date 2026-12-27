@@ -103,6 +103,7 @@ String? photoForPicture(Player? player, StatSide side) =>
 class StatsPicture {
   const StatsPicture({
     required this.titleLines,
+    required this.category,
     required this.competition,
     required this.side,
     required this.sideSmall,
@@ -117,7 +118,11 @@ class StatsPicture {
   /// "Matchday / facts"
   final List<String> titleLines;
 
-  /// "Division · League"
+  /// The badge under the title, on every picture: "Division 3",
+  /// "Juvenile U15"
+  final String category;
+
+  /// Beside it: "League", "All competitions"
   final String competition;
 
   /// Up the left side: "Matchday 6", and small at the top "Season 2026/27".
@@ -219,7 +224,8 @@ class StatsPicture {
               .toList();
           return StatsPicture(
             titleLines: _titleOf(category, teams),
-            competition: '${side.fullLabel} · ${comp.fullLabel}',
+            category: side.publicLabel,
+            competition: comp.fullLabel,
             side: 'Season $season',
             sideSmall: _until(stats, comp),
             content: ListContent(
@@ -293,7 +299,8 @@ class StatsPicture {
       for (final (i, days) in pages.indexed)
         StatsPicture(
           titleLines: const ['Matchday', 'fixtures'],
-          competition: '${side.fullLabel} · ${kind.label}',
+          category: side.publicLabel,
+          competition: kind.label,
           side: 'Matchday $round',
           sideSmall: 'Season $season',
           content: FixturesContent(days),
@@ -337,7 +344,8 @@ class StatsPicture {
     final s = part.only((f) => f.round == round);
     return StatsPicture(
       titleLines: const ['Matchday', 'facts'],
-      competition: '${side.fullLabel} · ${kind.label}',
+      category: side.publicLabel,
+      competition: kind.label,
       side: 'Matchday $round',
       sideSmall: 'Season $season',
       size: size,
@@ -364,9 +372,8 @@ class StatsPicture {
     final scored = s.total(StatCategory.penalties);
     return StatsPicture(
       titleLines: const ['General', 'stats'],
-      competition:
-          '${side.fullLabel} · '
-          '${comp.fullLabel}',
+      category: side.publicLabel,
+      competition: comp.fullLabel,
       side: 'Season $season',
       sideSmall: _until(s, comp),
       size: size,

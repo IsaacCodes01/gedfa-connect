@@ -202,6 +202,9 @@ class AppColors {
   static const pictureMist = Color(0xFFEDF3FA);
   static const pictureInkSoft = Color(0xFF33425A);
   static const pictureGold = Color(0xFFFFE26A);
+
+  /// The blue behind GEDFA's own logo.
+  static const gedfaBlue = Color(0xFF0086FC);
   static const darkHeroGradient = [
     Color(0xFF081A30),
     heroDark,

@@ -471,7 +471,7 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
               Semantics(
                 label:
                     'Picture: ${p.titleLines.join(' ')}, '
-                    '${p.competition}, ${p.side}'
+                    '${p.category}, ${p.competition}, ${p.side}'
                     '${p.pages > 1 ? ', ${p.page} of ${p.pages}' : ''}',
                 excludeSemantics: true,
                 child: FittedBox(

@@ -531,31 +531,58 @@ class StatsPictureView extends StatelessWidget {
     ),
   );
 
-  static Widget _top(StatsPicture p) => Row(
+  /// Title and GEDFA's logo; under them whose picture it is.
+  static Widget _top(StatsPicture p) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
               p.titleLines.join('\n'),
               style: _text(
                 92,
                 FontWeight.w600,
               ).copyWith(height: 0.98, letterSpacing: -2),
             ),
-            const SizedBox(height: 20),
-            Text(
-              p.competition,
-              style: _text(34, FontWeight.w500, AppColors.ghanaGold),
+          ),
+          // The logo as GEDFA uses it, on its own blue
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.gedfaBlue,
+              borderRadius: BorderRadius.circular(18),
             ),
-          ],
-        ),
+            child: const Image(image: logo, width: 336),
+          ),
+        ],
       ),
-      const Padding(
-        padding: EdgeInsets.only(top: 10),
-        child: Image(image: logo, width: 330),
+      const SizedBox(height: 18),
+      Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.ghanaGold,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              p.category.toUpperCase(),
+              style: _text(34, FontWeight.w600, AppColors.ink),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Text(
+              p.competition,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _text(34, FontWeight.w500),
+            ),
+          ),
+        ],
       ),
     ],
   );

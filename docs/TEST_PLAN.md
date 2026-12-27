@@ -642,6 +642,7 @@ Match day (a match today):
 - [ ] **Story**: a tall picture, nothing cut off
 - [ ] Coming fixtures, then a matchday: teams, logos, day, time and venue; the home team at the left
 - [ ] Matchday facts has yellow and red cards
+- [ ] Every picture: GEDFA's logo on its blue, and a gold badge DIVISION 3 or JUVENILE U13 / U15 / U17
 - [ ] iPhone 8: Share a list of several pictures on WhatsApp; Download saves each one
 - [ ] No internet: logos that can't load give a gold note with Try again
 
