@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.115 (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules), matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.116, matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -884,6 +884,23 @@ What the 4th official writes while the match is played. The referee's report is 
 - **The 24 hours (4b2):** until the report comes, it is due 24 h after kick-off + 2 h; after that, 24 h after the final whistle the referee wrote. Reminders (after the match, 3 h left, late) and the FA's late list are worked out from the matches and the appointments, never saved; only for matches from 25 Dec 2026. When push notifications are built, they need a scheduled function.
 - **For Phase 5** (`MatchResult`): the **league table** uses `counted` from Send: the awarded score, or the played one; a match that didn't finish counts only when the FA has awarded it. **Top scorers, player stats and suspensions from cards** use a report only when `detailsCount` (approved).
 
+### 2.15h `matchStats/{fixtureId}` — the short copy for Season stats (SS-D)
+
+A copy of an **approved** report with only what Season stats counts, so teams and referees can see the numbers without reading the reports.
+
+| Field | What it is |
+|---|---|
+| `fixtureId`, `season`, `teamIds` | the match; `teamIds` = [home, away] |
+| `events` | goals (kind, assist), missed penalties, cards, substitutions (who and when) |
+| `addedTime` | minutes added to each half |
+| `squads` | team ID → `players` (as on the sheet), `officials` (IDs only) |
+| `end` | `ending`, `minute`? |
+| `updatedAt` | server time |
+
+- **Read:** everyone with a role. **Write:** the FA only, in the same batch as the approval, or by Repair for older reports; the report must be approved. Never deleted.
+- **Never in it:** why a player went off, the referee, incidents, notes, the sheet's photo, a coach's name. A card's reason typed by hand is saved as "Other". `matchStatsMap` writes field by field, so something new in a report stays private until it is added there.
+- Photos in Season stats: the FA from `players`, a referee from `playerPhotos`, a team only its own players (initials for the others). No rule of those collections changed.
+
 ## 3. Who can do what (summary)
 
 The security rules enforce this table. Screens hiding a button is **not** security.
@@ -1132,6 +1149,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 27 Dec 2026 | v2.116 (SS-D): new `matchStats/{fixtureId}` (Section 2.15h), read by everyone with a role, written by the FA with the approval. `firestore.rules` changed (550 rules tests); then press Repair once in League settings. No other rule changed |
 | 27 Dec 2026 | v2.115 (SS-C2): no data or rules change. The logo and the category badge on share pictures (`StatSide.publicLabel`: "Division 3") |
 | 27 Dec 2026 | v2.114 (SS-C): no data or rules change. Pictures are made on the device and never stored. They carry names, teams, numbers and venues only: no player ID, date of birth or phone, and no photo of a juvenile (`photoForPicture`) |
 | 27 Dec 2026 | v2.113 (SS-B): no data or rules change. The screens the FA Home search finds are a list in the app (`home_screens.dart`) |

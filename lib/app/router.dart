@@ -623,6 +623,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.teamHome,
                 builder: (_, _) => const TeamDashboardScreen(),
+                routes: [
+                  // ?view=mine opens My team (Season Stats 2, D)
+                  GoRoute(
+                    path: 'stats',
+                    builder: (_, state) => SeasonStatsScreen(
+                      viewer: UserRole.teamAdmin,
+                      mine: state.uri.queryParameters['view'] == 'mine',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -861,6 +871,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.referee,
                 builder: (_, _) => const RefereeHomeScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'stats',
+                    builder: (_, _) =>
+                        const SeasonStatsScreen(viewer: UserRole.referee),
+                  ),
                   GoRoute(
                     path: 'notifications',
                     parentNavigatorKey: rootNavigatorKey,

@@ -634,6 +634,17 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**SS-D Season stats for teams and referees** (deploy `firestore:rules` first, then press Repair once)
+- [ ] FA: Season stats shows the same numbers as before
+- [ ] FA: approve a report: its goals show in Season stats straight away
+- [ ] Team Home, Season, **My team**: played, won, drawn, lost and the 8 boxes; tap a card or the boot: the players sort by it
+- [ ] My team, the share icon: only Our season and Our players; Post and Story
+- [ ] **League** at the top right: the whole league, your own players lit up, no share icon; other clubs' players have initials
+- [ ] A club with only the Division sees no juvenile choice
+- [ ] Referee Home, Season stats: the whole league, no share icon, no My team
+- [ ] ← goes back to Home, for the team and the referee
+- [ ] Referee: the team sheets, Check players, the live log and the report still work
+
 **SS-C Pictures for everything** (no rules to deploy)
 - [ ] Overview › Players shows each player's photo (initials without one, or with Data saver on)
 - [ ] Goals, then the share icon: it opens on "Goals, players"; Picture has every other choice, players and teams

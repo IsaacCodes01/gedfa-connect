@@ -41,6 +41,7 @@ import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/presentation/widgets/team_logo.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/recent_results_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_entry.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/side_pager.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_match_day.dart';
 import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
@@ -245,6 +246,23 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
       ],
     );
   }
+
+  /// Season stats: My team | Whole league (Season Stats 2, D).
+  List<Widget> _season(Team team) => [
+    const DashboardSectionTitle(title: 'Season'),
+    SeasonStatsEntry(
+      crest: MediaQuery.withNoTextScaling(
+        child: TeamLogo(
+          label: team.shortName.isNotEmpty
+              ? team.shortName
+              : initialsFor(team.name),
+          color: team.logoColor,
+          url: team.logoUrl,
+          size: 24,
+        ),
+      ),
+    ),
+  ];
 
   static Widget _column(List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,6 +472,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
         ...results,
         ...squad(wide: false),
         ...withGedfa,
+        ..._season(team),
       ],
       // Laptop: every next match at once, two in a row; no swiping
       left: [
@@ -490,6 +509,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
         need.last,
         ...results,
         ...withGedfa,
+        ..._season(team),
       ],
     );
   }
@@ -628,11 +648,12 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
     final single = today.length == 1;
     final playsLater = now.isBefore(today.first.kickoffAt!);
     return (
-      phone: [pages(withFacts: true), ...rest()],
+      phone: [pages(withFacts: true), ...rest(), ..._season(team)],
       left: single ? match(today.single) : [pages(withFacts: true)],
       right: [
         if (single) ...facts(today.single, top: 2),
         ...rest(top: single && playsLater ? 20 : 2),
+        ..._season(team),
       ],
     );
   }

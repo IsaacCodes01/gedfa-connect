@@ -47,7 +47,7 @@ final _refreshLists = <ProviderOrFamily>[
   seasonFixturesProvider,
   seasonOfficialsProvider,
   reportsToReviewProvider,
-  approvedReportsProvider,
+  matchStatsProvider,
 ];
 
 /// FA: the Home tab, the first screen after signing in (2.12; new in HT6,

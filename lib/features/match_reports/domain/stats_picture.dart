@@ -7,10 +7,15 @@ import 'package:gedfa_connect/features/players/domain/player.dart';
 /// The label's colour on a box of the picture.
 enum BoxTone { blue, yellow, red }
 
-typedef StatBox = ({String label, int count, BoxTone tone});
+/// [words] instead of the number: "2 of 3".
+typedef StatBox = ({String label, int count, BoxTone tone, String? words});
 
-StatBox _box(String label, int count, [BoxTone tone = BoxTone.blue]) =>
-    (label: label, count: count, tone: tone);
+StatBox _box(
+  String label,
+  int count, [
+  BoxTone tone = BoxTone.blue,
+  String? words,
+]) => (label: label, count: count, tone: tone, words: words);
 
 /// The two sizes for Instagram, Facebook, X and the website.
 enum PictureSize {
@@ -41,7 +46,16 @@ enum PictureSize {
 }
 
 /// The pictures of the "Picture" list.
-enum PictureKind { players, teams, facts, general, fixtures }
+/// The last two are a club's own (My team).
+enum PictureKind {
+  players,
+  teams,
+  facts,
+  general,
+  fixtures,
+  ourSeason,
+  ourPlayers,
+}
 
 /// The middle of a picture; the header and the foot are always the same.
 /// A new picture (the league table) is one more of these, and one more
@@ -87,6 +101,22 @@ class FixturesContent extends PictureContent {
 
   static const headingHeight = 41.0;
   static const matchHeight = 144.0;
+}
+
+/// A club's own picture: its name and record on the gold banner, then its
+/// numbers in boxes, or its players.
+class TeamContent extends PictureContent {
+  const TeamContent(
+    this.team, {
+    this.boxes = const [],
+    this.players = const [],
+  });
+
+  final TeamSeason team;
+  final List<List<StatBox>> boxes;
+  final List<TeamPlayer> players;
+
+  static int rowsOn(PictureSize size) => size == PictureSize.post ? 7 : 8;
 }
 
 /// The photo a picture to share may show: never of a child. So nothing for
@@ -261,6 +291,104 @@ class StatsPicture {
               '${c == StatCategory.cards ? ' ${last == 1 ? 'card' : 'cards'}' : ''}'
         : '${rows.length - shown} more in GEDFA Connect';
   }
+
+  /// A club's own numbers.
+  static StatsPicture ourSeason(
+    TeamSeason team, {
+    required StatSide side,
+    required StatComp comp,
+    required String season,
+    PictureSize size = PictureSize.post,
+  }) => _ofTeam(
+    'season',
+    TeamContent(
+      team,
+      boxes: [
+        [
+          _box('Goals', team.total(StatCategory.goals)),
+          _box('Conceded', team.conceded),
+          _box('Assists', team.total(StatCategory.assists)),
+          _box('Clean sheets', team.total(StatCategory.cleanSheets)),
+        ],
+        [
+          _box('Yellow cards', team.total(StatCategory.yellow), BoxTone.yellow),
+          _box('Red cards', team.total(StatCategory.red), BoxTone.red),
+          _box(
+            'Penalties',
+            team.total(StatCategory.penalties),
+            BoxTone.blue,
+            team.penalties,
+          ),
+          _box('Own goals', team.total(StatCategory.ownGoals)),
+        ],
+      ],
+    ),
+    side: side,
+    comp: comp,
+    season: season,
+    size: size,
+  );
+
+  /// Its players with a number, the most of [by] first; all of them, on
+  /// numbered pictures.
+  static List<StatsPicture> ourPlayers(
+    TeamSeason team, {
+    required StatSide side,
+    required StatComp comp,
+    required String season,
+    StatCategory by = StatCategory.goals,
+    PictureSize size = PictureSize.post,
+  }) {
+    final all = team.players(by);
+    final rows = TeamContent.rowsOn(size);
+    final pages = (all.length / rows).ceil();
+    return [
+      for (var page = 1; page <= pages; page++)
+        _ofTeam(
+          'players',
+          TeamContent(
+            team,
+            players: all.skip((page - 1) * rows).take(rows).toList(),
+          ),
+          side: side,
+          comp: comp,
+          season: season,
+          size: size,
+          page: page,
+          pages: pages,
+        ),
+    ];
+  }
+
+  static StatsPicture _ofTeam(
+    String what,
+    TeamContent content, {
+    required StatSide side,
+    required StatComp comp,
+    required String season,
+    required PictureSize size,
+    int page = 1,
+    int pages = 1,
+  }) => StatsPicture(
+    titleLines: ['Our', what],
+    category: side.publicLabel,
+    competition: comp.fullLabel,
+    side: 'Season $season',
+    sideSmall: 'So far',
+    content: content,
+    size: size,
+    page: page,
+    pages: pages,
+    fileName: _file([
+      content.team.side.name,
+      what,
+      side.label,
+      comp == StatComp.all ? '' : comp.label,
+      season,
+      _sizeName(size),
+      if (pages > 1) '$page of $pages',
+    ]),
+  );
 
   /// The coming matches of one [round]; more than fit go on the next
   /// picture, under their own day.

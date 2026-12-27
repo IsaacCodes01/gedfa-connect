@@ -29,6 +29,10 @@ abstract final class ReportReasons {
 
   static const secondYellow = 'Second yellow card';
 
+  /// Every reason for a card that can be picked; a typed one is [other].
+  static const known = {...yellow, ...red, ...teamOfficial};
+  static const other = 'Other';
+
   static const injury = 'Injury';
 
   /// Concussion: not one of the substitutions allowed, and the other team

@@ -5,6 +5,7 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// One picture to share (HT8), drawn at its real size, 1080 wide. The
@@ -28,6 +29,7 @@ class StatsPictureView extends StatelessWidget {
   static Set<String> linksOf(StatsPicture p, {String? photo}) => {
     for (final side in switch (p.content) {
       BoxesContent() => const <FixtureSide>[],
+      TeamContent(:final team) => [team.side],
       ListContent(:final rows) => [for (final r in rows) r.team],
       FixturesContent(:final days) => [
         for (final (_, matches) in days)
@@ -151,6 +153,7 @@ class StatsPictureView extends StatelessWidget {
     ),
     final ListContent c => _list(c, p.size.gap),
     final FixturesContent c => _fixtures(c, p.size.gap),
+    final TeamContent c => _team(c, p.size),
   };
 
   static Widget _foot(StatsPicture p) => Row(
@@ -284,6 +287,135 @@ class StatsPictureView extends StatelessWidget {
       ],
     ),
   );
+
+  // ---------- A club's own ----------
+
+  static Widget _team(TeamContent c, PictureSize size) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        height: 190,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: const LinearGradient(
+            colors: [AppColors.ghanaGold, AppColors.pictureGold],
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 190,
+              height: 190,
+              color: AppColors.heroDark,
+              alignment: Alignment.center,
+              child: _Crest(c.team.side, size: 144),
+            ),
+            const SizedBox(width: 26),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.team.side.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(
+                      47,
+                      FontWeight.w600,
+                      AppColors.onGold,
+                    ).copyWith(height: 1.08, letterSpacing: -1),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    c.team.record,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(28, FontWeight.w500, AppColors.onGold),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 24),
+          ],
+        ),
+      ),
+      const SizedBox(height: 23),
+      if (c.players.isEmpty)
+        for (final (i, row) in c.boxes.indexed) ...[
+          if (i > 0) const SizedBox(height: 23),
+          Expanded(child: _row(row, false)),
+        ]
+      else
+        _players(c.players, size),
+    ],
+  );
+
+  static Widget _players(List<TeamPlayer> players, PictureSize size) {
+    Widget row(double height, Widget name, List<Widget> numbers) => SizedBox(
+      height: height,
+      child: Row(
+        children: [
+          const SizedBox(width: 24),
+          Expanded(child: name),
+          for (final n in numbers) SizedBox(width: 96, child: Center(child: n)),
+          const SizedBox(width: 20),
+        ],
+      ),
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: _shadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColors.pictureBlue,
+              border: Border(
+                bottom: BorderSide(color: AppColors.ghanaGold, width: 6),
+              ),
+            ),
+            child: row(60, Text('Player', style: _text(25, FontWeight.w600)), [
+              for (final c in TeamPlayer.columns)
+                StatIcon(c, size: 44, color: Colors.white),
+            ]),
+          ),
+          for (final (i, p) in players.indexed)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : const Border(
+                        top: BorderSide(color: AppColors.trackSoft, width: 2),
+                      ),
+              ),
+              child: row(
+                size == PictureSize.post ? 77 : 88,
+                Text(
+                  p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _text(31, FontWeight.w600, AppColors.ink),
+                ),
+                [
+                  for (final c in TeamPlayer.columns)
+                    Text(
+                      p.count(c) == 0 ? '–' : '${p.count(c)}',
+                      style: _text(36, FontWeight.w600, AppColors.ink),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   static Widget _line(StatRow r, StatCategory c) {
     final small = [
@@ -634,7 +766,7 @@ class StatsPictureView extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '${box.count}',
+                      box.words ?? '${box.count}',
                       style: _text(
                         few ? 150 : 104,
                         FontWeight.w600,

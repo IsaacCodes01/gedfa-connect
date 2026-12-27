@@ -181,6 +181,7 @@ class StatsRanking extends StatelessWidget {
     required this.shown,
     required this.photos,
     required this.none,
+    this.mine,
   });
 
   final StatCategory category;
@@ -191,6 +192,9 @@ class StatsRanking extends StatelessWidget {
   /// Player ID → photo.
   final Map<String, String?> photos;
   final String none;
+
+  /// The team whose own rows are lit up.
+  final String? mine;
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +212,7 @@ class StatsRanking extends StatelessWidget {
             most: most,
             query: query,
             photo: photos[r.playerId],
+            lit: r.team.id == mine,
           ),
         _End(shown: shown, all: found.length),
       ],
@@ -376,8 +381,11 @@ class _RankRow extends StatelessWidget {
     required this.most,
     required this.query,
     this.photo,
+    this.lit = false,
   });
 
+  /// A row of my own team.
+  final bool lit;
   final StatRow row;
 
   /// All cards: yellow and red apart.
@@ -391,11 +399,13 @@ class _RankRow extends StatelessWidget {
     final r = row;
     final first = r.place == 1 && r.count > 0;
     final player = r.playerName;
-    return Container(
+    final line = Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: statLine)),
+        border: Border(
+          top: BorderSide(color: lit ? Colors.transparent : statLine),
+        ),
       ),
       child: Row(
         children: [
@@ -466,6 +476,26 @@ class _RankRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (!lit) return line;
+    // A little wider than the list
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -10,
+          right: -10,
+          top: 0,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.ghanaGold.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        line,
+      ],
     );
   }
 }

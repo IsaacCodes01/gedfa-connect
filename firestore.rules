@@ -2238,6 +2238,33 @@ service cloud.firestore {
           && resource.data.status == 'returned' && isReportSent(fixtureId);
       }
 
+      // ---------- matchStats/{fixtureId} (Season Stats 2, D) ----------
+      // The short copy of an APPROVED report for Season stats, for everyone
+      // with a role. Only the FA writes it, in the same batch as the
+      // approval (or by Repair). What is private in the report has no place
+      // here: these keys and no others.
+      function isMatchStats(fixtureId) {
+        let data = request.resource.data;
+        let report = getAfter(matchReportDoc(fixtureId)).data;
+        return data.keys().hasOnly(['fixtureId', 'season', 'teamIds', 'events',
+                                    'addedTime', 'squads', 'end', 'updatedAt'])
+          && data.fixtureId == fixtureId
+          && report.status == 'approved'
+          && data.season == report.season
+          && data.teamIds == report.teamIds
+          && data.events is list && data.events.size() <= report.events.size()
+          && data.addedTime == report.addedTime
+          && data.squads is map && data.squads.keys().hasOnly(report.teamIds)
+          && data.end is map && data.end.keys().hasOnly(['ending', 'minute'])
+          && data.end.ending == report.ending
+          && data.updatedAt == request.time;
+      }
+
+      match /matchStats/{fixtureId} {
+        allow get, list: if hasRole();
+        allow create, update: if isFaAdmin() && isMatchStats(fixtureId);
+      }
+
       // Incidents, notes and serious injuries: the FA and the referee only,
       // before and after the approval
       match /matchReportNotes/{fixtureId} {

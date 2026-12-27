@@ -96,6 +96,11 @@ class FirestorePaths {
   static const matchReports = '$district/matchReports';
   static String matchReport(String fixtureId) =>
       '$district/matchReports/$fixtureId';
+  /// The short copy of an approved report for Season stats (everyone with
+  /// a role).
+  static const matchStats = '$district/matchStats';
+  static String matchStat(String fixtureId) =>
+      '$district/matchStats/$fixtureId';
   static String matchReportNotes(String fixtureId) =>
       '$district/matchReportNotes/$fixtureId';
 

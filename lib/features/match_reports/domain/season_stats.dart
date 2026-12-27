@@ -86,6 +86,7 @@ class StatRow {
   int missed = 0;
 
   String get name => playerName ?? team.name;
+  String get id => playerId ?? team.id;
 }
 
 /// The numbers of one side and kind of match, for the Season stats page
@@ -240,6 +241,59 @@ class SeasonStats {
   late final int awayGoals = _played.fold(0, (n, m) => n + m.$2.score().$2);
   int get goals => homeGoals + awayGoals;
 
+  /// "My team" (Season Stats 2, D): one team's own numbers; null before its
+  /// first approved report. They are the numbers of the rankings.
+  TeamSeason? teamSeason(String teamId) {
+    final side = _sides[teamId];
+    final mine = _reports
+        .where((m) => m.$1.home.id == teamId || m.$1.away.id == teamId)
+        .toList();
+    if (side == null || mine.isEmpty) return null;
+
+    /// [s] as this team sees it: (its goals, the other side's).
+    (int, int) own(Fixture f, MatchScore s) =>
+        f.home.id == teamId ? (s.home, s.away) : (s.away, s.home);
+    var won = 0, drawn = 0, lost = 0, conceded = 0, played = 0;
+    for (final (f, r) in mine) {
+      final counted = f.result?.counted;
+      if (_kickedOff(r) || counted != null) played++;
+      if (_kickedOff(r)) conceded += own(f, _scoreOf(r)).$2;
+      if (counted == null) continue;
+      final (us, them) = own(f, counted);
+      us > them
+          ? won++
+          : us < them
+          ? lost++
+          : drawn++;
+    }
+    StatRow? team(StatCategory c) =>
+        ranking(c, teams: true).where((r) => r.team.id == teamId).firstOrNull;
+    return TeamSeason._(
+      side: side,
+      played: played,
+      won: won,
+      drawn: drawn,
+      lost: lost,
+      conceded: conceded,
+      missedPenalties: team(StatCategory.penalties)?.missed ?? 0,
+      totals: {for (final c in StatCategory.values) c: team(c)?.count ?? 0},
+      everyone: _playersOf(teamId),
+    );
+  }
+
+  List<TeamPlayer> _playersOf(String teamId) {
+    final players = <String, TeamPlayer>{};
+    for (final c in StatCategory.values) {
+      for (final r in ranking(c)) {
+        if (r.team.id != teamId) continue;
+        final p = players[r.playerId!] ??= TeamPlayer._(r.playerId!, r.name);
+        p._numbers[c] = r.count;
+        if (c == StatCategory.penalties) p.missed = r.missed;
+      }
+    }
+    return players.values.toList();
+  }
+
   int goalsOf(GoalKind kind) =>
       _events.where((e) => e.$2.isGoal && e.$2.goal == kind).length;
 
@@ -306,22 +360,15 @@ class SeasonStats {
       _cards.where((c) => c.$2.card == CardColour.red).length;
   int get yellows => cards - secondYellows - straightReds;
 
-  static const otherReason = 'Other';
-
   /// The most common first. A reason typed by hand is "Other".
   late final List<(String, int)> reasons = () {
-    const known = {
-      ...ReportReasons.yellow,
-      ...ReportReasons.red,
-      ...ReportReasons.teamOfficial,
-    };
     final counts = <String, int>{};
     for (final (_, e, second) in _cards) {
       final reason = second
           ? ReportReasons.secondYellow
-          : known.contains(e.reason)
+          : ReportReasons.known.contains(e.reason)
           ? e.reason!
-          : otherReason;
+          : ReportReasons.other;
       counts.update(reason, (n) => n + 1, ifAbsent: () => 1);
     }
     return [for (final e in counts.entries) (e.key, e.value)]..sort(
@@ -355,7 +402,7 @@ class SeasonStats {
     return sums.values.toList()..sort((a, b) {
       final team = a.row.playerId == null;
       if (team != (b.row.playerId == null)) return team ? -1 : 1;
-      return a.row.name.toLowerCase().compareTo(b.row.name.toLowerCase());
+      return _byName(a.row.name, a.row.id, b.row.name, b.row.id);
     });
   }
 
@@ -448,7 +495,7 @@ class SeasonStats {
     list.sort((a, b) {
       if (a.count != b.count) return b.count.compareTo(a.count);
       if (a.red != b.red) return b.red.compareTo(a.red);
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return _byName(a.name, a.id, b.name, b.id);
     });
     for (final (i, r) in list.indexed) {
       r.place = i > 0 && list[i - 1].count == r.count
@@ -470,6 +517,94 @@ class SeasonStats {
         ? keeper.id
         : null;
   }
+}
+
+/// A to Z. Two people with the same name: by their ID, so the order is the
+/// same on every phone.
+int _byName(String a, String aId, String b, String bId) {
+  final names = a.toLowerCase().compareTo(b.toLowerCase());
+  return names != 0 ? names : aId.compareTo(bId);
+}
+
+/// One team's season: the numbers above "My team", and its players.
+class TeamSeason {
+  const TeamSeason._({
+    required this.side,
+    required this.played,
+    required this.won,
+    required this.drawn,
+    required this.lost,
+    required this.conceded,
+    required this.missedPenalties,
+    required this.totals,
+    required this.everyone,
+  });
+
+  final FixtureSide side;
+  final int played;
+  final int won;
+  final int drawn;
+  final int lost;
+  final int conceded;
+  final int missedPenalties;
+  final Map<StatCategory, int> totals;
+
+  /// In no order; see [players].
+  final List<TeamPlayer> everyone;
+
+  int total(StatCategory c) => totals[c] ?? 0;
+
+  String get record => '$played played · $won won · $drawn drawn · $lost lost';
+
+  /// "2 of 3" when one was missed.
+  String get penalties {
+    final scored = total(StatCategory.penalties);
+    return missedPenalties == 0
+        ? '$scored'
+        : '$scored of ${scored + missedPenalties}';
+  }
+
+  /// Everybody with a number, the most of [by] first.
+  List<TeamPlayer> players([StatCategory by = StatCategory.goals]) =>
+      [...everyone]..sort((a, b) {
+        for (final c in [by, StatCategory.goals, StatCategory.assists]) {
+          if (a.count(c) != b.count(c)) return b.count(c) - a.count(c);
+        }
+        return _byName(a.name, a.id, b.name, b.id);
+      });
+}
+
+/// A player on "My team".
+class TeamPlayer {
+  TeamPlayer._(this.id, this.name);
+
+  final String id;
+  final String name;
+  final _numbers = <StatCategory, int>{};
+  int missed = 0;
+
+  int count(StatCategory c) => _numbers[c] ?? 0;
+
+  /// The four columns; the rest is in [others].
+  static const columns = [
+    StatCategory.goals,
+    StatCategory.assists,
+    StatCategory.yellow,
+    StatCategory.red,
+  ];
+
+  /// "1 penalty · 1 free kick"
+  String get others => [
+    for (final (n, one, more) in [
+      (count(StatCategory.cleanSheets), 'clean sheet', 'clean sheets'),
+      (count(StatCategory.headers), 'header', 'headers'),
+      (count(StatCategory.penalties), 'penalty', 'penalties'),
+      (missed, 'penalty missed', 'penalties missed'),
+      (count(StatCategory.freeKicks), 'free kick', 'free kicks'),
+      (count(StatCategory.ownGoals), 'own goal', 'own goals'),
+    ])
+      if (n > 0) '$n ${n == 1 ? one : more}',
+  ].join(' · ');
 }
 
 /// One player or team with every number they have (Season Stats 2).

@@ -6187,6 +6187,88 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
   const sendBack = (db, reason = 'Check the scorer at 23') => updateDoc(at(db, 'matchReports'),
     { status: 'returned', returnReason: reason, returnedBy: 'fa1', returnedAt: serverTimestamp() });
 
+  // ---------- matchStats (Season Stats 2, D) ----------
+
+  /** The app's short copy of what send() sent. */
+  const STATS = {
+    fixtureId: 'f1', season: '2026-27', teamIds: ['royal', 'stars'], events: EVENTS, addedTime: { 0: 2 },
+    squads: { royal: { players: [{ id: 'p1', name: 'Kofi', number: 9, starter: true }], officials: [{ id: 'official-0' }] }, stars: {} },
+    end: { ending: 'fullTime' },
+  };
+  const statsOf = (extra = {}) => ({ ...STATS, updatedAt: serverTimestamp(), ...extra });
+  function approveWithStats(db, { by = 'fa1', stats = {} } = {}) {
+    const batch = writeBatch(db);
+    batch.update(at(db, 'matchReports'), { status: 'approved', approvedBy: by, approvedByName: 'Ama Boateng', approvedAt: serverTimestamp() });
+    batch.update(at(db, 'fixtures'), { 'result.status': 'approved' });
+    batch.set(at(db, 'matchStats'), statsOf(stats));
+    return batch.commit();
+  }
+  const statsList = (db) => getDocs(query(collection(db, `${D}/matchStats`), where('season', '==', '2026-27')));
+
+  it('SS-D: approved with its stats in one batch; the FA, teams and referees read them, also other clubs', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertSucceeds(approveWithStats(dbAs('fa1')));
+    for (const uid of ['fa1', 'admin1', 'clubStars', 'clubOther', 'ref1', 'ref4']) {
+      assert.equal((await assertSucceeds(getDoc(at(dbAs(uid), 'matchStats')))).data().events.length, 1);
+      assert.equal((await assertSucceeds(statsList(dbAs(uid)))).size, 1);
+    }
+  });
+
+  it('SS-D: nobody without a role reads them', async () => {
+    await testEnv.withSecurityRulesDisabled(async (c) => {
+      await setDoc(at(c.firestore(), 'matchStats'), { ...STATS, updatedAt: Timestamp.now() });
+      await setDoc(doc(c.firestore(), `${D}/users/newcomer`), { name: 'New' });
+    });
+    for (const db of [dbAs('newcomer'), dbAs('nobody'), testEnv.unauthenticatedContext().firestore()]) {
+      await assertFails(getDoc(at(db, 'matchStats')));
+      await assertFails(statsList(db));
+    }
+  });
+
+  it('SS-D: only the FA writes them, only of an approved report, and nobody deletes them', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertFails(setDoc(at(dbAs('fa1'), 'matchStats'), statsOf())); // not approved yet
+    await assertSucceeds(approve(dbAs('fa1')));
+    for (const uid of ['ref1', 'admin1', 'clubOther']) await assertFails(setDoc(at(dbAs(uid), 'matchStats'), statsOf()));
+    await assertSucceeds(setDoc(at(dbAs('fa1'), 'matchStats'), statsOf())); // Repair
+    for (const uid of ['ref1', 'admin1']) await assertFails(updateDoc(at(dbAs(uid), 'matchStats'), { events: [] }));
+    await assertFails(deleteDoc(at(dbAs('fa1'), 'matchStats')));
+    await assertFails(setDoc(doc(dbAs('fa1'), `${D}/matchStats/f9`), statsOf({ fixtureId: 'f9' }))); // no such report
+  });
+
+  it('SS-D: what is private has no place in them, and they are of this match', async () => {
+    await seed();
+    await assertSucceeds(send(dbAs('ref1')));
+    const db = dbAs('fa1');
+    for (const stats of [
+      { refereeId: 'ref1' }, { refereeName: 'Ebo Quaye' }, { incidents: ['Crowd trouble'] }, { notes: 'x' }, { sheetPhotoUrl: 'x' },
+      { end: { ending: 'fullTime', notes: 'x' } }, { end: { ending: 'fullTime', reason: 'x' } }, { end: { ending: 'abandoned' } },
+      { fixtureId: 'f2' }, { season: '2025-26' }, { teamIds: ['royal', 'other'] }, { squads: { other: {} } },
+      { addedTime: { 0: 9 } }, { events: [...EVENTS, ...EVENTS] }, { updatedAt: Timestamp.fromMillis(0) },
+    ]) await assertFails(approveWithStats(db, { stats }));
+    await assertSucceeds(approveWithStats(db));
+  });
+
+  it("SS-D: still refused: other clubs' players and profiles, and a list of all reports", async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), `${D}/players/secret`), { teamId: 'royal', fullName: 'Kofi', dob: 'x' });
+      await setDoc(doc(c.firestore(), `${D}/playerProfiles/secret`), { teamId: 'royal', phone: 'x' });
+    });
+    await assertSucceeds(send(dbAs('ref1')));
+    await assertSucceeds(approveWithStats(dbAs('fa1')));
+    for (const uid of ['ref1', 'ref4', 'clubOther']) {
+      for (const c of ['players', 'playerProfiles']) {
+        await assertFails(getDoc(doc(dbAs(uid), `${D}/${c}/secret`)));
+        await assertFails(getDocs(collection(dbAs(uid), `${D}/${c}`)));
+      }
+      await assertFails(getDocs(collection(dbAs(uid), `${D}/matchReports`)));
+      await assertFails(getDocs(query(collection(dbAs(uid), `${D}/matchReports`), where('status', '==', 'approved'))));
+    }
+  });
+
   it('a club BEFORE the approval: the score yes, the events no', async () => {
     await seed();
     await assertSucceeds(send(dbAs('ref1')));

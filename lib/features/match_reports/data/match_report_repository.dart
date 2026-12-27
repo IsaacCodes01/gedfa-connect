@@ -16,6 +16,7 @@ import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/sheet_photo_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/teams/data/team_request_repository.dart'
     show firebaseStorageProvider;
@@ -38,6 +39,9 @@ class MatchReportRepository {
       _db.doc(FirestorePaths.matchReportNotes(id));
   DocumentReference<Map<String, dynamic>> _match(String id) =>
       _db.doc(FirestorePaths.fixture(id));
+
+  DocumentReference<Map<String, dynamic>> _stats(String id) =>
+      _db.doc(FirestorePaths.matchStat(id));
 
   Stream<SentReport?> watch(String fixtureId) =>
       _report(fixtureId).snapshots().map((s) => _read(s.data()));
@@ -70,13 +74,13 @@ class MatchReportRepository {
         ]..sort((a, b) => (a.sentAt ?? now).compareTo(b.sentAt ?? now));
       });
 
-  /// The FA: every approved report of the season (HT6: Season stats).
-  Stream<List<SentReport>> watchApproved(String season) => _db
-      .collection(FirestorePaths.matchReports)
+  /// Everyone with a role: the approved matches of the season, without
+  /// their private parts (Season stats).
+  Stream<List<MatchReport>> watchStats(String season) => _db
+      .collection(FirestorePaths.matchStats)
       .where('season', isEqualTo: season)
-      .where('status', isEqualTo: ReportStatus.approved.name)
       .snapshots()
-      .map((s) => [for (final d in s.docs) ?_read(d.data())]);
+      .map((s) => [for (final d in s.docs) ?matchStatsFrom(d.data())]);
 
   static SentReport? _read(Map<String, dynamic>? m) {
     if (m == null) return null;
@@ -194,23 +198,61 @@ class MatchReportRepository {
     return batch.commit().timeout(_timeout);
   }
 
+  /// Approves, and writes the short copy for Season stats in the same
+  /// batch: both or neither. The report is read again, so the copy has
+  /// what another FA official may have corrected a moment ago.
   Future<void> approve(
     String fixtureId, {
     required String by,
     required String byName,
-  }) =>
-      (_db.batch()
-            ..update(_report(fixtureId), {
-              'status': ReportStatus.approved.name,
-              'approvedBy': by,
-              'approvedByName': byName,
-              'approvedAt': FieldValue.serverTimestamp(),
-            })
-            ..update(_match(fixtureId), {
-              'result.status': ReportStatus.approved.name,
-            }))
-          .commit()
-          .timeout(_timeout);
+  }) async {
+    final report = await _report(fixtureId).get().timeout(_timeout);
+    final batch = _db.batch()
+      ..update(_report(fixtureId), {
+        'status': ReportStatus.approved.name,
+        'approvedBy': by,
+        'approvedByName': byName,
+        'approvedAt': FieldValue.serverTimestamp(),
+      })
+      ..update(_match(fixtureId), {'result.status': ReportStatus.approved.name})
+      ..set(_stats(fixtureId), _statsOf(report.data())!);
+    await batch.commit().timeout(_timeout);
+  }
+
+  static Map<String, dynamic>? _statsOf(Map<String, dynamic>? report) {
+    final read = _read(report);
+    return read == null
+        ? null
+        : {
+            ...matchStatsMap(read.report),
+            'season': report!['season'],
+            'updatedAt': FieldValue.serverTimestamp(),
+          };
+  }
+
+  /// FA: the short copy of every report approved before it existed (27 Dec
+  /// 2026). Safe to run again. Returns how many it made.
+  Future<int> repairStats() async {
+    final approved = await _db
+        .collection(FirestorePaths.matchReports)
+        .where('status', isEqualTo: ReportStatus.approved.name)
+        .get()
+        .timeout(_timeout);
+    final copies = await _db
+        .collection(FirestorePaths.matchStats)
+        .get()
+        .timeout(_timeout);
+    final there = {for (final c in copies.docs) c.id};
+    var made = 0;
+    for (final r in approved.docs) {
+      if (there.contains(r.id)) continue;
+      final stats = _statsOf(r.data());
+      if (stats == null) continue;
+      await _stats(r.id).set(stats).timeout(_timeout);
+      made++;
+    }
+    return made;
+  }
 
   Future<void> sendBack(
     String fixtureId, {
@@ -258,9 +300,10 @@ final sentReportProvider = StreamProvider.family<SentReport?, String>(
   (ref, fixtureId) => ref.watch(matchReportRepositoryProvider).watch(fixtureId),
 );
 
-final approvedReportsProvider = StreamProvider<List<SentReport>>(
-  (ref) =>
-      ref.watch(matchReportRepositoryProvider).watchApproved(Season.current),
+/// The one source of Season stats, for the FA, the teams and the referees:
+/// everyone sees the same numbers.
+final matchStatsProvider = StreamProvider<List<MatchReport>>(
+  (ref) => ref.watch(matchReportRepositoryProvider).watchStats(Season.current),
 );
 
 final reportNotesProvider =

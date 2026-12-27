@@ -10,7 +10,7 @@ import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 final seasonStatsProvider = Provider.autoDispose
     .family<AsyncValue<SeasonStats>, (StatSide, StatComp)>((ref, filter) {
       final fixtures = ref.watch(seasonFixturesProvider);
-      final reports = ref.watch(approvedReportsProvider);
+      final reports = ref.watch(matchStatsProvider);
       final cups = ref.watch(seasonCupsProvider);
       for (final a in <AsyncValue<Object?>>[fixtures, reports, cups]) {
         if (a.hasError) return AsyncError(a.error!, a.stackTrace!);
@@ -21,7 +21,7 @@ final seasonStatsProvider = Provider.autoDispose
       return AsyncData(
         SeasonStats.of(
           fixtures: fixtures.value!,
-          approved: [for (final r in reports.value!) r.report],
+          approved: reports.value!,
           cups: {for (final c in cups.value!) c.id: c},
           now: ref.watch(minuteProvider),
           side: filter.$1,

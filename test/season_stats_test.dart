@@ -15,8 +15,12 @@ import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
+import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/core/utils/picture_out.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_entry.dart';
 import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
@@ -24,11 +28,13 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/match_reports/data/stats_photos_provider.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_leaders.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
-import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
@@ -40,9 +46,11 @@ import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
+import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
+import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -302,6 +310,45 @@ final _season = () {
   );
 }();
 
+/// What everybody reads of [r]: written and read back.
+MatchReport _copy(MatchReport r) =>
+    matchStatsFrom({...matchStatsMap(r), 'season': '2026-27'})!;
+
+const _club = Team(
+  id: 'RUF',
+  name: 'Royal Unique FC',
+  shortName: 'RUF',
+  town: 'Ojobi',
+  categories: {Competition.division, Competition.juvenile},
+  juvenileCategories: [AgeGroup.u15],
+  adminUids: ['me'],
+);
+
+/// Everybody on every sheet, each with their own photo; the even ones are
+/// juveniles who play in the Division.
+List<Player> _everyone() => [
+  for (final code in {
+    for (final (f, _) in _season.played) ...{f.home.id, f.away.id},
+  })
+    for (var i = 1; i <= 14; i++)
+      Player(
+        id: '$code$i',
+        teamId: code,
+        teamName: code,
+        category: i.isEven ? Competition.juvenile : Competition.division,
+        ageGroup: i.isEven ? AgeGroup.u17 : null,
+        fullName: '$code $i',
+        dob: DateTime(2000),
+        position: Position.gk,
+        jerseyNo: i,
+        photoUrl: 'https://photo/$code$i',
+        status: ApprovalStatus.approved,
+      ),
+];
+
+Future<void> _tapKey(WidgetTester tester, String key) =>
+    _press(tester, find.byKey(ValueKey(key)));
+
 // ---------- The screen ----------
 
 Future<GoRouter> _pump(
@@ -314,6 +361,7 @@ Future<GoRouter> _pump(
   bool refused = false,
   PictureOut? out,
   List<Player> players = const [],
+  UserRole role = UserRole.faAdmin,
   String at = Routes.adminStats,
 }) async {
   tester.view
@@ -333,6 +381,32 @@ Future<GoRouter> _pump(
           GoRoute(path: 'stats', builder: (_, _) => const SeasonStatsScreen()),
         ],
       ),
+      GoRoute(
+        path: Routes.teamHome,
+        builder: (_, _) => const Scaffold(
+          body: SeasonStatsEntry(crest: Icon(Icons.shield_rounded)),
+        ),
+        routes: [
+          GoRoute(
+            path: 'stats',
+            builder: (_, state) => SeasonStatsScreen(
+              viewer: UserRole.teamAdmin,
+              mine: state.uri.queryParameters['view'] == 'mine',
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: Routes.referee,
+        builder: (_, _) => const Scaffold(body: SeasonStatsEntry()),
+        routes: [
+          GoRoute(
+            path: 'stats',
+            builder: (_, _) =>
+                const SeasonStatsScreen(viewer: UserRole.referee),
+          ),
+        ],
+      ),
     ],
   );
   await tester.pumpWidget(
@@ -348,18 +422,32 @@ Future<GoRouter> _pump(
             ...others ?? _season.others,
           ]),
         ),
-        approvedReportsProvider.overrideWith(
+        // The screens only get the short copies (Season Stats 2, D)
+        matchStatsProvider.overrideWith(
           (ref) => refused
               ? Stream.error(StateError('permission-denied'))
-              : Stream.value([
-                  for (final p in reports)
-                    SentReport(
-                      report: p.$2,
-                      status: ReportStatus.approved,
-                      refereeName: 'E. Baidoo',
-                      signedAt: _now,
-                    ),
-                ]),
+              : Stream.value([for (final p in reports) _copy(p.$2)]),
+        ),
+        appUserProvider.overrideWith(
+          (ref) => Stream.value(
+            AppUser(
+              uid: 'me',
+              role: role,
+              teamId: role == UserRole.teamAdmin ? _club.id : null,
+            ),
+          ),
+        ),
+        myTeamProvider.overrideWith(
+          (ref) => Stream.value(role == UserRole.teamAdmin ? _club : null),
+        ),
+        teamPlayersProvider.overrideWith(
+          (ref) => Stream.value([
+            for (final p in players)
+              if (p.teamId == _club.id) p,
+          ]),
+        ),
+        checkPhotosProvider.overrideWith(
+          (ref) async => {for (final p in players) p.id: p.photoUrl},
         ),
         seasonCupsProvider.overrideWith((ref) => Stream.value([_gala])),
         allPlayersProvider.overrideWith((ref) => Stream.value(players)),
@@ -596,7 +684,7 @@ void main() {
         (1, 'RUF5', 1),
       ]);
       expect(s.total(StatCategory.yellow), 2);
-      expect(s.reasons, contains((SeasonStats.otherReason, 1)));
+      expect(s.reasons, contains((ReportReasons.other, 1)));
       expect(s.reasons, contains(('Second yellow card', 1)));
     });
 
@@ -1105,6 +1193,168 @@ void main() {
     });
   });
 
+  group('the short copy and My team (Season Stats 2, D)', () {
+    test('every number is the same from the copy', () {
+      final from = _stats(_season.played, others: _season.others);
+      final to = _stats([
+        for (final (f, r) in _season.played) (f, _copy(r)),
+      ], others: _season.others);
+      List<String> rows(SeasonStats s, StatCategory c, bool teams) => [
+        for (final r in s.ranking(c, teams: teams))
+          '${r.place} ${r.playerId} ${r.name} ${r.team.id} ${r.count} '
+              '${r.yellow} ${r.red} ${r.missed}',
+      ];
+      for (final c in StatCategory.values) {
+        for (final teams in [false, true]) {
+          expect(rows(to, c, teams), rows(from, c, teams), reason: '$c');
+        }
+      }
+      expect(to.reasons, from.reasons);
+      for (final n in <int Function(SeasonStats)>[
+        (s) => s.played,
+        (s) => s.settled,
+        (s) => s.goals,
+        (s) => s.homeGoals,
+        (s) => s.goalsInHalf(1),
+        (s) => s.goalsInHalf(2),
+        (s) => s.homeWins,
+        (s) => s.draws,
+        (s) => s.secondYellows,
+        (s) => s.straightReds,
+        (s) => s.missedPenalties,
+      ]) {
+        expect(n(to), n(from));
+      }
+      expect(to.biggestWin?.$1.id, from.biggestWin?.$1.id);
+      for (final k in GoalKind.values) {
+        expect(to.goalsOf(k), from.goalsOf(k));
+      }
+    });
+
+    test('nothing private is in the copy', () {
+      final report = MatchReport(
+        fixtureId: 'f1',
+        homeId: 'OJO',
+        awayId: 'RUF',
+        squads: {'OJO': _squad('OJO'), 'RUF': _squad('RUF')},
+        addedTime: const {0: 2},
+        events: const [
+          MatchEvent(
+            id: 1,
+            type: MatchEventType.sub,
+            teamId: 'OJO',
+            playerId: 'OJO3',
+            onId: 'OJO12',
+            minute: 30,
+            reason: ReportReasons.headInjury,
+            serious: true,
+          ),
+          MatchEvent(
+            id: 2,
+            type: MatchEventType.card,
+            teamId: 'OJO',
+            playerId: 'OJO4',
+            minute: 40,
+            reason: 'Shouted SECRET at me',
+          ),
+          MatchEvent(
+            id: 3,
+            type: MatchEventType.card,
+            teamId: 'OJO',
+            playerId: 'official-1',
+            minute: 41,
+            reason: 'Dissent',
+          ),
+        ],
+        end: const ReportEnd(
+          ending: MatchEnding.abandoned,
+          minute: 70,
+          reason: 'SECRET crowd',
+          incidents: ['SECRET'],
+          ownIncident: 'SECRET',
+          notes: 'SECRET',
+          sheetPhotoUrl: 'SECRET',
+        ),
+        signedBy: 'SECRET referee',
+      );
+      final map = matchStatsMap(report);
+      for (final word in ['SECRET', 'injury', 'serious', 'Ato Coach']) {
+        expect('$map', isNot(contains(word)), reason: word);
+      }
+      // The rules allow only these
+      expect(map.keys, {
+        'fixtureId',
+        'teamIds',
+        'events',
+        'addedTime',
+        'squads',
+        'end',
+      });
+      expect(map['end'], {'ending': 'abandoned', 'minute': 70});
+      final read = matchStatsFrom(map)!;
+      expect(
+        [for (final e in read.events) e.reason],
+        [null, ReportReasons.other, 'Dissent'],
+      );
+      expect(read.squad('OJO').official('official-1'), isNotNull);
+      expect(read.stateOf('OJO', 'OJO12').onPitch, isTrue);
+    });
+
+    test('one team: the numbers of the rankings, wins from its own side', () {
+      final s = _stats(_season.played);
+      final team = s.teamSeason('RUF')!;
+      final mine = [
+        for (final (f, r) in _season.played)
+          if (f.home.id == 'RUF' || f.away.id == 'RUF') (f, r),
+      ];
+      expect(team.played, mine.length);
+      expect(team.won + team.drawn + team.lost, mine.length);
+      var won = 0, conceded = 0;
+      for (final (f, r) in mine) {
+        final (h, a) = r.score();
+        final (us, them) = f.home.id == 'RUF' ? (h, a) : (a, h);
+        if (us > them) won++;
+        conceded += them;
+      }
+      expect((team.won, team.conceded), (won, conceded));
+      expect(
+        team.total(StatCategory.goals),
+        s
+            .ranking(StatCategory.goals, teams: true)
+            .firstWhere((r) => r.team.id == 'RUF')
+            .count,
+      );
+      for (final c in TeamPlayer.columns) {
+        final list = team.players(c);
+        expect(list, isNotEmpty);
+        for (var i = 1; i < list.length; i++) {
+          expect(list[i].count(c), lessThanOrEqualTo(list[i - 1].count(c)));
+        }
+        // Nobody of another club
+        expect(list.every((p) => p.id.startsWith('RUF')), isTrue);
+      }
+      expect(s.teamSeason('nobody'), isNull);
+    });
+
+    test('a walkover the FA decided is a win, with no goals', () {
+      final s = _stats([
+        _played(
+          'w',
+          [],
+          home: 'RUF',
+          away: 'OJO',
+          end: const ReportEnd(ending: MatchEnding.noShow, teamId: 'OJO'),
+          awarded: (home: 3, away: 0),
+        ),
+      ]);
+      final team = s.teamSeason('RUF')!;
+      expect(team.record, '1 played · 1 won · 0 drawn · 0 lost');
+      expect((team.total(StatCategory.goals), team.conceded), (0, 0));
+      expect(s.teamSeason('OJO')!.lost, 1);
+      expect(team.players(), isEmpty);
+    });
+  });
+
   // Each picture is drawn for real: anything too big for it is an error
   for (final size in PictureSize.values) {
     testWidgets('every picture fits, ${size.label}', (tester) async {
@@ -1151,6 +1401,22 @@ void main() {
           season: season,
           size: size,
         ),
+        // A club's own
+        'our-season': StatsPicture.ourSeason(
+          s.teamSeason('RUF')!,
+          side: side,
+          comp: comp,
+          season: season,
+          size: size,
+        ),
+        for (final p in StatsPicture.ourPlayers(
+          s.teamSeason('RUF')!,
+          side: side,
+          comp: comp,
+          season: season,
+          size: size,
+        ))
+          'our-players-${p.page}': p,
         // The longest badge beside the longest words
         'juvenile': StatsPicture.list(
           s,
@@ -1199,6 +1465,8 @@ void main() {
           'cleanSheets-players',
           'penalties-players',
           'general',
+          'our-season',
+          'our-players-1',
           'juvenile',
           'facts',
           'fixtures-1',
@@ -1325,30 +1593,7 @@ void main() {
   testWidgets("Overview, Players: each one's own photo, not the crest", (
     tester,
   ) async {
-    await _pump(
-      tester,
-      size: const Size(390, 2700),
-      players: [
-        for (final code in {
-          for (final (f, _) in _season.played) ...{f.home.id, f.away.id},
-        })
-          for (var i = 1; i <= 14; i++)
-            Player(
-              id: '$code$i',
-              teamId: code,
-              teamName: code,
-              // A juvenile's photo shows in the app too
-              category: i.isEven ? Competition.juvenile : Competition.division,
-              ageGroup: i.isEven ? AgeGroup.u17 : null,
-              fullName: '$code $i',
-              dob: DateTime(2000),
-              position: Position.gk,
-              jerseyNo: i,
-              photoUrl: 'https://photo/$code$i',
-              status: ApprovalStatus.approved,
-            ),
-      ],
-    );
+    await _pump(tester, size: const Size(390, 2700), players: _everyone());
     final stats = _stats(_season.played);
     expect(
       [
@@ -1538,6 +1783,147 @@ void main() {
     );
     await _picture(tester, 'laptop-search');
   });
+
+  testWidgets('a team: own photos, own rows lit, no Share, ← to its Home', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      role: UserRole.teamAdmin,
+      at: Routes.teamHome,
+      players: _everyone(),
+      size: const Size(390, 1600),
+    );
+    await _picture(tester, 'entry-team');
+    await _press(tester, find.text('Whole league'));
+    expect(find.text('Season stats'), findsOneWidget);
+    expect(find.byTooltip('Share a picture'), findsNothing);
+    await _pick(tester, StatCategory.goals);
+    for (final row in tester.widgetList<StatPhoto>(find.byType(StatPhoto))) {
+      expect(row.url, anyOf(isNull, startsWith('https://photo/RUF')));
+    }
+    expect(
+      tester
+          .widgetList<StatPhoto>(find.byType(StatPhoto))
+          .where((p) => p.url != null),
+      isNotEmpty,
+    );
+    await _picture(tester, 'team-goals');
+    await _press(tester, find.byTooltip('Back'));
+    expect(find.text('Whole league'), findsOneWidget);
+  });
+
+  testWidgets('My team: numbers, sort, own sides, and only its own pictures', (
+    tester,
+  ) async {
+    final out = _FakeOut();
+    await _pump(
+      tester,
+      role: UserRole.teamAdmin,
+      at: Routes.teamHome,
+      players: _everyone(),
+      out: out,
+      size: const Size(390, 1400),
+    );
+    await _press(tester, find.text('My team'));
+    final team = _stats(_season.played).teamSeason('RUF')!;
+    expect(find.text('Royal Unique FC'), findsOneWidget);
+    expect(find.text(team.record), findsOneWidget);
+    await _picture(tester, 'my-team');
+
+    List<String> order() => [
+      for (final p in tester.widgetList<StatPhoto>(find.byType(StatPhoto)))
+        p.name,
+    ];
+    expect(order(), [for (final p in team.players()) p.name]);
+    await _tapKey(tester, 'sort-yellow');
+    expect(order(), [
+      for (final p in team.players(StatCategory.yellow)) p.name,
+    ]);
+
+    // Only the sides it has
+    await _tapKey(tester, 'sideDropdown');
+    expect(find.byKey(const ValueKey('side-u15')), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-u13')), findsNothing);
+    await _tapKey(tester, 'side-u15');
+    expect(find.text('No matches yet'), findsOneWidget);
+    await _picture(tester, 'my-team-none');
+    await _tapKey(tester, 'sideDropdown');
+    await _tapKey(tester, 'side-division');
+
+    await _openShare(tester);
+    await _picture(tester, 'my-team-share');
+    await _tapKey(tester, 'pictureKind');
+    for (final k in PictureKind.values) {
+      expect(
+        find.byKey(ValueKey('picture-${k.name}')),
+        k == PictureKind.ourSeason || k == PictureKind.ourPlayers
+            ? findsOneWidget
+            : findsNothing,
+      );
+    }
+    await _tapKey(tester, 'picture-ourPlayers');
+    await _made(tester);
+    await _press(tester, find.text('Download'));
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(out.sent.first.$2, startsWith('gedfa-royal-unique-fc-players'));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await _tapKey(tester, 'myTeamOrLeague');
+    expect(find.byKey(const ValueKey('statDropdown')), findsOneWidget);
+    await _press(tester, find.byTooltip('Back'));
+    expect(find.text('Whole league'), findsOneWidget);
+  });
+
+  testWidgets('a referee: the photos of the face check, nothing to share', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      role: UserRole.referee,
+      at: Routes.referee,
+      players: _everyone(),
+      size: const Size(390, 2700),
+    );
+    await _picture(tester, 'entry-referee');
+    await _press(tester, find.text('Season stats'));
+    expect(find.byTooltip('Share a picture'), findsNothing);
+    expect(find.byKey(const ValueKey('myTeamOrLeague')), findsNothing);
+    expect(
+      tester
+          .widgetList<StatPhoto>(find.byType(StatPhoto))
+          .every((p) => p.url != null),
+      isTrue,
+    );
+    await _picture(tester, 'referee-overview');
+    await _press(tester, find.byTooltip('Back'));
+    expect(find.text('Whole league'), findsNothing);
+    expect(find.byType(SeasonStatsEntry), findsOneWidget);
+  });
+
+  for (final (name, size, text) in [
+    ('320', const Size(320, 640), 1.0),
+    ('375-large-text', const Size(375, 700), 1.6),
+    ('laptop', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('My team and its entry fit, dark: $name', (tester) async {
+      await _pump(
+        tester,
+        role: UserRole.teamAdmin,
+        at: Routes.teamHome,
+        size: size,
+        text: text,
+        look: Brightness.dark,
+      );
+      await _picture(tester, '$name-dark-entry');
+      await _press(tester, find.text('My team'));
+      await _picture(tester, '$name-dark-my-team');
+      await _tapKey(tester, 'myTeamOrLeague');
+      await _pick(tester, StatCategory.goals);
+      await _picture(tester, '$name-dark-team-goals');
+    });
+  }
 
   for (final (name, size, text) in [
     ('320', const Size(320, 640), 1.0),

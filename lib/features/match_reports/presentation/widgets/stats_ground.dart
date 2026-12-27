@@ -415,16 +415,34 @@ class StatsSearchButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) =>
+      StatsGlassButton(tip: 'Search', icon: Icons.search_rounded, onTap: onTap);
+}
+
+/// A square button on the blue.
+class StatsGlassButton extends StatelessWidget {
+  const StatsGlassButton({
+    super.key,
+    required this.tip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'Search',
+    message: tip,
     child: Semantics(
       button: true,
       child: SizedBox.square(
-        dimension: size,
+        dimension: StatsSearchButton.size,
         child: _GlassBox(
           radius: 15,
           onTap: onTap,
-          child: const Icon(Icons.search_rounded, color: Colors.white),
+          child: Icon(icon, color: Colors.white),
         ),
       ),
     ),

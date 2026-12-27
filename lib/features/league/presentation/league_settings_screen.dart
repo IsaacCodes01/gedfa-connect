@@ -21,6 +21,7 @@ import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/league/presentation/widgets/bank_widgets.dart';
 import 'package:gedfa_connect/features/league/presentation/widgets/pay_account_sheet.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/more_widgets.dart';
@@ -499,7 +500,9 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                         // HT3: needed once on dev, like the squad lists
                         if (kDebugMode) ...[
                           const SizedBox(height: 18),
-                          const SectionTitle('Juvenile age groups (debug only)'),
+                          const SectionTitle(
+                            'Juvenile age groups (debug only)',
+                          ),
                           const SoftCard(children: [_AgeGroupsTile()]),
                           const HintLine(
                             icon: Icons.bug_report_outlined,
@@ -557,13 +560,18 @@ class _SquadListsTileState extends ConsumerState<_SquadListsTile> {
       final players = ref.read(playerRepositoryProvider);
       final fixed =
           await players.repairSquadLists() + await players.repairPlayerPhotos();
+      // Season stats: reports approved before the short copies (SS-D)
+      final copied = await ref
+          .read(matchReportRepositoryProvider)
+          .repairStats();
       if (!mounted) return;
       AppToast.success(
         context,
-        fixed == 0
-            ? 'Squad lists and player photos are up to date.'
-            : 'Squad lists and photos repaired: $fixed '
-                  '${fixed == 1 ? 'player' : 'players'} fixed.',
+        fixed == 0 && copied == 0
+            ? 'Squad lists, photos and Season stats are up to date.'
+            : 'Repaired: $fixed ${fixed == 1 ? 'player' : 'players'}, '
+                  '$copied ${copied == 1 ? 'match' : 'matches'} for '
+                  'Season stats.',
       );
     } catch (error) {
       if (mounted) AppToast.error(context, appErrorMessage(error));
@@ -577,8 +585,10 @@ class _SquadListsTileState extends ConsumerState<_SquadListsTile> {
     return ValueRow(
       icon: Icons.build_rounded,
       color: AppColors.tileSlate,
-      title: 'Squad lists',
-      subtitle: 'Approved players, for team sheets and the face check',
+      title: 'Squad lists and stats',
+      subtitle:
+          'Approved players for team sheets and the face check; approved '
+          'reports for Season stats',
       trailing: PillButton(label: 'Repair', busy: _busy, onPressed: _repair),
     );
   }
@@ -884,7 +894,10 @@ class _PayAccountRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           if (canEdit)
-            PillButton(label: account == null ? 'Add' : 'Edit', onPressed: onEdit)
+            PillButton(
+              label: account == null ? 'Add' : 'Edit',
+              onPressed: onEdit,
+            )
           else
             Icon(Icons.lock_outline_rounded, size: 18, color: muted),
         ],

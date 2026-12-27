@@ -31,6 +31,12 @@ class Routes {
   /// FA: Season stats (HT7), a page on the Home tab.
   static const adminStats = '/admin/home/stats';
 
+  /// The same page in the team's and the referee's area (Season Stats 2,
+  /// D). [mine]: a team opens on My team.
+  static String teamStats({bool mine = false}) =>
+      '$teamHome/stats${mine ? '?view=mine' : ''}';
+  static const refereeStats = '$referee/stats';
+
   /// A screen opened from a "Needs you" row on Home gets `from=home`, so it
   /// shows a back arrow to Home. Opened from the tabs, it has none.
   static String fromHome(String route) =>

@@ -143,14 +143,14 @@ final reportCountsProvider = Provider<ReportCounts>((ref) {
 final seasonLeadersProvider = Provider<AsyncValue<SeasonLeaders>>((ref) {
   final fixtures = ref.watch(seasonFixturesProvider);
   return ref
-      .watch(approvedReportsProvider)
+      .watch(matchStatsProvider)
       .whenData(
         (reports) => SeasonLeaders.of(
           [
             for (final f in fixtures.value ?? const <Fixture>[])
               if (f.category == Competition.division) f,
           ],
-          [for (final r in reports) r.report],
+          reports,
         ),
       );
 });

@@ -28,9 +28,9 @@ Future<void> showStatsPictures(
   required StatCategory category,
   required bool teams,
   required List<Player> players,
-}) => showSlideUpSheet<void>(
+}) => _show(
   context,
-  builder: (_) => _SharePicture(
+  _SharePicture(
     stats: stats,
     side: side,
     comp: comp,
@@ -40,6 +40,31 @@ Future<void> showStatsPictures(
   ),
 );
 
+/// A club's own pictures, from My team: only its own numbers (Isaac, 27
+/// Dec 2026). [by] is how its players are sorted on the page.
+Future<void> showTeamPictures(
+  BuildContext context, {
+  required SeasonStats stats,
+  required TeamSeason team,
+  required StatSide side,
+  required StatComp comp,
+  required StatCategory by,
+}) => _show(
+  context,
+  _SharePicture(
+    stats: stats,
+    side: side,
+    comp: comp,
+    category: by,
+    teams: false,
+    players: const [],
+    team: team,
+  ),
+);
+
+Future<void> _show(BuildContext context, _SharePicture sheet) =>
+    showSlideUpSheet<void>(context, builder: (_) => sheet);
+
 class _SharePicture extends ConsumerStatefulWidget {
   const _SharePicture({
     required this.stats,
@@ -48,6 +73,7 @@ class _SharePicture extends ConsumerStatefulWidget {
     required this.category,
     required this.teams,
     required this.players,
+    this.team,
   });
 
   final SeasonStats stats;
@@ -57,6 +83,9 @@ class _SharePicture extends ConsumerStatefulWidget {
   final bool teams;
   final List<Player> players;
 
+  /// Only this club's own pictures.
+  final TeamSeason? team;
+
   @override
   ConsumerState<_SharePicture> createState() => _SharePictureState();
 }
@@ -65,12 +94,18 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   final _drawing = GlobalKey();
   final _shareButton = GlobalKey();
 
-  late final _kinds = StatsPicture.kindsFor(
-    widget.stats,
-    category: widget.category,
-    comp: widget.comp,
-    teams: widget.teams,
-  );
+  late final _kinds = switch (widget.team) {
+    final team? => [
+      PictureKind.ourSeason,
+      if (team.players().isNotEmpty) PictureKind.ourPlayers,
+    ],
+    null => StatsPicture.kindsFor(
+      widget.stats,
+      category: widget.category,
+      comp: widget.comp,
+      teams: widget.teams,
+    ),
+  };
   late PictureKind _kind = _kinds.first;
   late final _part = StatsPicture.matchdayPart(widget.stats, widget.comp).$1;
 
@@ -136,6 +171,23 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
           size: _size,
         ),
       ],
+      PictureKind.ourSeason => [
+        StatsPicture.ourSeason(
+          widget.team!,
+          side: side,
+          comp: comp,
+          season: season,
+          size: _size,
+        ),
+      ],
+      PictureKind.ourPlayers => StatsPicture.ourPlayers(
+        widget.team!,
+        side: side,
+        comp: comp,
+        season: season,
+        by: widget.category,
+        size: _size,
+      ),
       PictureKind.fixtures => StatsPicture.fixtures(
         stats,
         round: _comingRound!,
@@ -281,6 +333,8 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     PictureKind.general => 'General stats',
     PictureKind.facts => 'Matchday facts',
     PictureKind.fixtures => 'Coming fixtures',
+    PictureKind.ourSeason => 'Our season',
+    PictureKind.ourPlayers => 'Our players',
   };
 
   @override

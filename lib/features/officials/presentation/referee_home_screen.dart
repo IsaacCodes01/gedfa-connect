@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/live_note.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_entry.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_home_widgets.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
@@ -185,6 +186,8 @@ class _RefereeHomeScreenState extends ConsumerState<RefereeHomeScreen>
           top: later.isEmpty ? rightTop : 20,
         ),
         MySeasonCard(season: RefereeSeason.of(list.played)),
+        const SizedBox(height: 12),
+        const SeasonStatsEntry(),
         if (ref.watch(pinnedAnnouncementProvider) case final pinned?) ...[
           const DashboardSectionTitle(title: 'From GEDFA'),
           TeamNeedsCard(
@@ -200,6 +203,10 @@ class _RefereeHomeScreenState extends ConsumerState<RefereeHomeScreen>
             ],
           ),
         ],
+      ] else ...[
+        // The last thing on a match day
+        const DashboardSectionTitle(title: 'Season'),
+        const SeasonStatsEntry(),
       ],
     ];
 
