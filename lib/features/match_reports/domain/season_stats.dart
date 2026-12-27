@@ -5,7 +5,6 @@ import 'package:gedfa_connect/features/fixtures/domain/match_calendar.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
-import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 
@@ -187,11 +186,7 @@ class SeasonStats {
   // ---------- Matches ----------
 
   /// It kicked off: not a team that didn't turn up or refused to start.
-  static bool _kickedOff(MatchReport r) => switch (r.end.ending) {
-    MatchEnding.noShow => false,
-    MatchEnding.walkover => (r.end.minute ?? 0) > 0,
-    _ => true,
-  };
+  static bool _kickedOff(MatchReport r) => r.end.kickedOff;
 
   late final List<(Fixture, MatchReport)> _played = [
     for (final m in _reports)

@@ -3,6 +3,7 @@ import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/match_reports/domain/player_season.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 
 /// Season stats (HT7) of one side and kind of match, live: approve a
@@ -29,3 +30,11 @@ final seasonStatsProvider = Provider.autoDispose
         ),
       );
     });
+
+/// One player's numbers for their profile, live like [seasonStatsProvider].
+final playerSeasonProvider = Provider.autoDispose
+    .family<AsyncValue<PlayerSeason>, String>(
+      (ref, playerId) => ref
+          .watch(matchStatsProvider)
+          .whenData((reports) => PlayerSeason.of(playerId, reports)),
+    );

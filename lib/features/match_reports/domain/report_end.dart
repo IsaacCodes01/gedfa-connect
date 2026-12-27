@@ -98,6 +98,14 @@ class ReportEnd {
 
   bool get finished => ending == MatchEnding.fullTime;
 
+  /// False for a match nobody started: a team didn't come, or refused to
+  /// start. Nothing of it counts for the players.
+  bool get kickedOff => switch (ending) {
+    MatchEnding.noShow => false,
+    MatchEnding.walkover => (minute ?? 0) > 0,
+    _ => true,
+  };
+
   /// Another ending starts clean: the team and the reason belong to the
   /// one before.
   ReportEnd withEnding(MatchEnding e) => ReportEnd(

@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
+import 'package:gedfa_connect/features/players/presentation/widgets/player_season_card.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -299,54 +300,7 @@ class _Body extends ConsumerWidget {
 
               const SizedBox(height: 22),
               const SectionTitle('This season'),
-              TileGroup(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            for (final label in const [
-                              'Apps',
-                              'Goals',
-                              'Assists',
-                              'Yellow',
-                              'Red',
-                            ])
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      '–',
-                                      style: textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      label,
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Filled in automatically from approved match '
-                          'reports (Phases 4–5).',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              PlayerSeasonCard(playerId: player.id),
 
               const SizedBox(height: 22),
               const SectionTitle('Private · team and FA only'),

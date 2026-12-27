@@ -634,6 +634,12 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**"This season" on the player profile** (no rules to deploy)
+- [ ] Team › Profiles, a player who scored: Goals, Assists and cards agree with My team
+- [ ] A substitute who came on has 1 app more; one who stayed on the bench has not
+- [ ] A player with no match yet: zeros and "Nothing yet…"
+- [ ] The FA approves a report: the numbers move by themselves
+
 **SS-E Results card and the ladder** (no rules to deploy)
 - [ ] Team › Fixtures › Results: the blue card shows played, won, drawn, lost; they agree with the W / D / L of the matches under it
 - [ ] A played match without a report: a gold "to come" box; it goes when the referee sends the report
