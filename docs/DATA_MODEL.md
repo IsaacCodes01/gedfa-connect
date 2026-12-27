@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.120 (SS-E, "This season" and My team 2 C and A changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.121 (SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1149,6 +1149,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 27 Dec 2026 | v2.121 (My team 2, B): no data or rules change. A club's own lists come from `matchStats`; the photo of the first place from its own `players`, through `photoForPicture` |
 | 27 Dec 2026 | v2.120 (My team 2, A): no data or rules change. The clean sheets column comes from `matchStats`, like the ranking |
 | 27 Dec 2026 | v2.119 (My team 2, C): no data or rules change. Photos and logos show their placeholder while they load |
 | 27 Dec 2026 | v2.118: no data or rules change. "This season" on the player profile is worked out from `matchStats` (`PlayerSeason`), never saved |

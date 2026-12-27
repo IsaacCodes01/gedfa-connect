@@ -328,6 +328,7 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
         side: _side,
         comp: _comp,
         by: _sort,
+        players: ref.read(teamPlayersProvider).value ?? const [],
       ),
       wide: laptop,
     );

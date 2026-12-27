@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdowns.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -41,7 +42,8 @@ Future<void> showStatsPictures(
 );
 
 /// A club's own pictures, from My team: only its own numbers (Isaac, 27
-/// Dec 2026). [by] is how its players are sorted on the page.
+/// Dec 2026). [by] is how its players are sorted on the page: it opens on
+/// that list. [players] are the club's own, for the photo of the first.
 Future<void> showTeamPictures(
   BuildContext context, {
   required SeasonStats stats,
@@ -49,6 +51,7 @@ Future<void> showTeamPictures(
   required StatSide side,
   required StatComp comp,
   required StatCategory by,
+  required List<Player> players,
 }) => _show(
   context,
   _SharePicture(
@@ -57,10 +60,13 @@ Future<void> showTeamPictures(
     comp: comp,
     category: by,
     teams: false,
-    players: const [],
+    players: players,
     team: team,
   ),
 );
+
+/// A line of the "Picture" list; the stat only for a club's own lists.
+typedef _Choice = (PictureKind, StatCategory?);
 
 Future<void> _show(BuildContext context, _SharePicture sheet) =>
     showSlideUpSheet<void>(context, builder: (_) => sheet);
@@ -94,19 +100,37 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   final _drawing = GlobalKey();
   final _shareButton = GlobalKey();
 
-  late final _kinds = switch (widget.team) {
-    final team? => [
-      PictureKind.ourSeason,
-      if (team.players().isNotEmpty) PictureKind.ourPlayers,
-    ],
-    null => StatsPicture.kindsFor(
-      widget.stats,
-      category: widget.category,
-      comp: widget.comp,
-      teams: widget.teams,
-    ),
+  /// How many names each of the club's own lists has.
+  late final _ownLists = switch (widget.team) {
+    final team? => Map.fromEntries([
+      for (final (c, n) in StatsPicture.ownLists(widget.stats, team.side.id))
+        MapEntry(c, n),
+    ]),
+    null => const <StatCategory, int>{},
   };
-  late PictureKind _kind = _kinds.first;
+  late final List<_Choice> _choices = switch (widget.team) {
+    final team? => [
+      (PictureKind.ourSeason, null),
+      if (team.players().isNotEmpty) (PictureKind.ourPlayers, null),
+      for (final c in _ownLists.keys) (PictureKind.ourList, c),
+    ],
+    null => [
+      for (final k in StatsPicture.kindsFor(
+        widget.stats,
+        category: widget.category,
+        comp: widget.comp,
+        teams: widget.teams,
+      ))
+        (k, null),
+    ],
+  };
+
+  /// A club: the stat its page is sorted by, when it has a list.
+  late _Choice _choice = _ownLists.containsKey(widget.category)
+      ? (PictureKind.ourList, widget.category)
+      : _choices.first;
+  PictureKind get _kind => _choice.$1;
+  StatCategory get _category => _choice.$2 ?? widget.category;
   late final _part = StatsPicture.matchdayPart(widget.stats, widget.comp).$1;
 
   /// Played matchdays, the newest first; coming ones, the next first.
@@ -147,15 +171,20 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   var _failed = false;
 
   bool get _isList =>
-      _kind == PictureKind.players || _kind == PictureKind.teams;
+      _kind == PictureKind.players ||
+      _kind == PictureKind.teams ||
+      _kind == PictureKind.ourList;
 
   List<StatsPicture> _compose() {
     final season = Season.label(Season.current);
     final (stats, side, comp) = (widget.stats, widget.side, widget.comp);
     return switch (_kind) {
-      PictureKind.players || PictureKind.teams => StatsPicture.list(
+      PictureKind.players ||
+      PictureKind.teams ||
+      PictureKind.ourList => StatsPicture.list(
         stats,
-        category: widget.category,
+        category: _category,
+        own: widget.team?.side.id,
         teams: _kind == PictureKind.teams,
         side: side,
         comp: comp,
@@ -394,7 +423,35 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     };
   }
 
-  String _name(PictureKind k) => switch (k) {
+  Widget? _icon(_Choice choice) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (choice) {
+      (PictureKind.ourSeason, _) => Icon(
+        Icons.leaderboard_rounded,
+        size: 21,
+        color: scheme.primary,
+      ),
+      (PictureKind.ourPlayers, _) => Icon(
+        Icons.groups_rounded,
+        size: 21,
+        color: scheme.primary,
+      ),
+      (PictureKind.ourList, final c?) => SizedBox(
+        width: 21,
+        child: Center(
+          child: StatIcon(
+            c,
+            color: c == StatCategory.cleanSheets
+                ? scheme.primary
+                : scheme.onSurface,
+          ),
+        ),
+      ),
+      _ => null,
+    };
+  }
+
+  String _name(_Choice choice) => switch (choice.$1) {
     PictureKind.players =>
       '${widget.category.label}, '
           '${widget.category == StatCategory.cleanSheets ? 'goalkeepers' : 'players'}',
@@ -404,6 +461,7 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     PictureKind.fixtures => 'Coming fixtures',
     PictureKind.ourSeason => 'Our season',
     PictureKind.ourPlayers => 'Our players',
+    PictureKind.ourList => choice.$2!.label,
   };
 
   @override
@@ -455,13 +513,21 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
           style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 11),
-        _Field<PictureKind>(
+        _Field<_Choice>(
           key: const ValueKey('pictureKind'),
           name: 'Picture',
-          value: _kind,
-          choices: [for (final k in _kinds) (k, _name(k), null)],
-          keyOf: (k) => 'picture-${k.name}',
-          onChanged: (k) => _change(() => _kind = k),
+          value: _choice,
+          choices: [for (final c in _choices) (c, _name(c), null)],
+          keyOf: (c) => switch (c.$2) {
+            final stat? => 'picture-our-${stat.name}',
+            null => 'picture-${c.$1.name}',
+          },
+          iconOf: widget.team == null ? null : _icon,
+          asideOf: (c) => switch (_ownLists[c.$2]) {
+            final n? => n == 1 ? '1 player' : '$n players',
+            null => null,
+          },
+          onChanged: (c) => _change(() => _choice = c),
         ),
         if (_kind == PictureKind.facts || _kind == PictureKind.fixtures) ...[
           const SizedBox(height: 9),
@@ -697,9 +763,10 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     final n = _isList
         ? StatsPicture.listLength(
             widget.stats,
-            category: widget.category,
+            category: _category,
             teams: _kind == PictureKind.teams,
             size: _size,
+            own: widget.team?.side.id,
           )
         : null;
     return Column(
@@ -918,6 +985,8 @@ class _Field<T> extends StatelessWidget {
     required this.choices,
     required this.keyOf,
     required this.onChanged,
+    this.iconOf,
+    this.asideOf,
   });
 
   final String name;
@@ -926,6 +995,10 @@ class _Field<T> extends StatelessWidget {
   /// The value, its words, and a small line under them.
   final List<(T, String, String?)> choices;
   final String Function(T) keyOf;
+  final Widget? Function(T)? iconOf;
+
+  /// Small words at the right of a line: "12 players"
+  final String? Function(T)? asideOf;
   final ValueChanged<T> onChanged;
 
   @override
@@ -944,6 +1017,8 @@ class _Field<T> extends StatelessWidget {
             on: v == value,
             title: title,
             line: line,
+            leading: iconOf?.call(v),
+            aside: asideOf?.call(v),
             onPressed: () => onChanged(v),
           ),
       ],

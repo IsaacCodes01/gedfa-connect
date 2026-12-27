@@ -46,7 +46,8 @@ enum PictureSize {
 }
 
 /// The pictures of the "Picture" list.
-/// The last two are a club's own (My team).
+/// The last three are a club's own (My team); [ourList] is one stat of its
+/// players.
 enum PictureKind {
   players,
   teams,
@@ -55,6 +56,7 @@ enum PictureKind {
   fixtures,
   ourSeason,
   ourPlayers,
+  ourList,
 }
 
 /// The middle of a picture; the header and the foot are always the same.
@@ -80,6 +82,8 @@ class ListContent extends PictureContent {
     required this.category,
     required this.rows,
     this.leader = false,
+    this.solo = false,
+    this.own,
     this.rest,
   });
 
@@ -88,6 +92,12 @@ class ListContent extends PictureContent {
 
   /// The first line is alone in first place: it gets the big place.
   final bool leader;
+
+  /// The only name of a club's own list: a big card (Isaac, 27 Dec 2026).
+  final bool solo;
+
+  /// A club's own list: its crest and name stand once, under the title.
+  final FixtureSide? own;
 
   /// "and 2 more with 4", when the list goes on.
   final String? rest;
@@ -193,10 +203,59 @@ class StatsPicture {
   }
 
   /// Only a missed penalty isn't a place in "Penalties scored".
-  static List<StatRow> _counted(SeasonStats s, StatCategory c, bool teams) => [
-    for (final r in s.ranking(c, teams: teams))
+  /// [own]: only the players of this team.
+  static List<StatRow> _counted(
+    SeasonStats s,
+    StatCategory c,
+    bool teams, [
+    String? own,
+  ]) => [
+    for (final r
+        in own == null ? s.ranking(c, teams: teams) : s.rankingInside(own, c))
       if (r.count > 0) r,
   ];
+
+  /// The lists a club can share of its own players, and how many names each
+  /// has: only the ones with at least one.
+  static List<(StatCategory, int)> ownLists(SeasonStats stats, String teamId) =>
+      [
+        for (final c in const [
+          StatCategory.goals,
+          StatCategory.assists,
+          StatCategory.cleanSheets,
+          StatCategory.cards,
+          StatCategory.yellow,
+          StatCategory.red,
+          StatCategory.penalties,
+          StatCategory.headers,
+          StatCategory.freeKicks,
+          StatCategory.ownGoals,
+        ])
+          if (_counted(stats, c, false, teamId).length case final n when n > 0)
+            (c, n),
+      ];
+
+  static List<String> _ownTitle(StatCategory c) => switch (c) {
+    StatCategory.overview => const ['Our', 'season'],
+    StatCategory.goals => const ['Our top', 'scorers'],
+    StatCategory.assists => const ['Our', 'assists'],
+    StatCategory.cards => const ['Our', 'cards'],
+    StatCategory.yellow => const ['Our yellow', 'cards'],
+    StatCategory.red => const ['Our red', 'cards'],
+    StatCategory.cleanSheets => const ['Our clean', 'sheets'],
+    StatCategory.penalties => const ['Our', 'penalties'],
+    StatCategory.ownGoals => const ['Our own', 'goals'],
+    StatCategory.headers => const ['Our', 'headers'],
+    StatCategory.freeKicks => const ['Our', 'free kicks'],
+  };
+
+  /// A big card is for good news only.
+  static bool _isGood(StatCategory c) => !const {
+    StatCategory.cards,
+    StatCategory.yellow,
+    StatCategory.red,
+    StatCategory.ownGoals,
+  }.contains(c);
 
   static List<String> _titleOf(StatCategory c, bool teams) => switch (c) {
     StatCategory.overview => const ['General', 'stats'],
@@ -218,18 +277,25 @@ class StatsPicture {
     required StatCategory category,
     required bool teams,
     required PictureSize size,
+    String? own,
   }) {
-    final all = _counted(stats, category, teams).length;
-    final first = size.rows - 1;
+    final all = _counted(stats, category, teams, own).length;
+    final each = _linesOn(size, own);
+    final first = each - 1;
     return (
       all: all,
       first: all < first ? all : first,
-      pages: all <= first ? 1 : 1 + ((all - first) / size.rows).ceil(),
+      pages: all <= first ? 1 : 1 + ((all - first) / each).ceil(),
     );
   }
 
+  /// The club's name under the title takes the room of one line.
+  static int _linesOn(PictureSize size, String? own) =>
+      size.rows - (own == null ? 0 : 1);
+
   /// The ranking of the page: the first names on one picture, or with [all]
-  /// everybody on numbered pictures. The words never get smaller.
+  /// everybody on numbered pictures. The words never get smaller. [own] is a
+  /// team: only its own players, from My team.
   static List<StatsPicture> list(
     SeasonStats stats, {
     required StatCategory category,
@@ -239,37 +305,50 @@ class StatsPicture {
     required String season,
     PictureSize size = PictureSize.post,
     bool all = false,
+    String? own,
   }) {
-    final rows = _counted(stats, category, teams);
-    final n = listLength(stats, category: category, teams: teams, size: size);
+    final rows = _counted(stats, category, teams, own);
+    final each = _linesOn(size, own);
+    final n = listLength(
+      stats,
+      category: category,
+      teams: teams,
+      size: size,
+      own: own,
+    );
     final pages = all ? n.pages : 1;
     final alone = rows.length == 1 || rows.length > 1 && rows[1].place > 1;
     return [
       for (var page = 1; page <= pages; page++)
         () {
-          final from = page == 1 ? 0 : n.first + (page - 2) * size.rows;
+          final from = page == 1 ? 0 : n.first + (page - 2) * each;
           final here = rows
               .skip(from)
-              .take(page == 1 ? n.first : size.rows)
+              .take(page == 1 ? n.first : each)
               .toList();
           return StatsPicture(
-            titleLines: _titleOf(category, teams),
+            titleLines: own == null
+                ? _titleOf(category, teams)
+                : _ownTitle(category),
             category: side.publicLabel,
             competition: comp.fullLabel,
             side: 'Season $season',
-            sideSmall: _until(stats, comp),
+            sideSmall: own == null ? _until(stats, comp) : 'So far',
             content: ListContent(
               category: category,
               rows: here,
               leader: page == 1 && alone,
+              solo: own != null && rows.length == 1 && _isGood(category),
+              own: own == null ? null : rows.first.team,
               rest: all ? null : _rest(rows, here.length, category),
             ),
             size: size,
             page: page,
             pages: pages,
             fileName: _file([
+              if (own != null) rows.first.team.name,
               category.label,
-              teams ? 'teams' : 'players',
+              if (own == null) teams ? 'teams' : 'players',
               side.label,
               comp == StatComp.all ? '' : comp.label,
               season,

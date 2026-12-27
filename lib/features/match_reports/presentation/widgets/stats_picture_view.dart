@@ -124,7 +124,7 @@ class StatsPictureView extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: EdgeInsets.fromLTRB(46, _above(p), 50, 34),
+        padding: EdgeInsets.only(top: _above(p)),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
@@ -136,7 +136,19 @@ class StatsPictureView extends StatelessWidget {
             bottom: BorderSide(color: AppColors.ghanaGold, width: 8),
           ),
         ),
-        child: _top(p),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(46, 0, 50, 0),
+              child: _top(p),
+            ),
+            switch (p.content) {
+              ListContent(:final own?) => _band(own),
+              _ => const SizedBox(height: 34),
+            },
+          ],
+        ),
       ),
       Expanded(
         child: Padding(
@@ -150,6 +162,27 @@ class StatsPictureView extends StatelessWidget {
         child: _foot(p),
       ),
     ],
+  );
+
+  /// Whose list it is, once, under the title.
+  static Widget _band(FixtureSide team) => Container(
+    margin: const EdgeInsets.only(top: 26),
+    padding: const EdgeInsets.fromLTRB(46, 12, 50, 12),
+    color: AppColors.pictureBand,
+    child: Row(
+      children: [
+        _Crest(team, size: 62),
+        const SizedBox(width: 20),
+        Expanded(
+          child: Text(
+            team.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _text(38, FontWeight.w600).copyWith(letterSpacing: -0.5),
+          ),
+        ),
+      ],
+    ),
   );
 
   Widget _content(StatsPicture p) => switch (p.content) {
@@ -207,7 +240,12 @@ class StatsPictureView extends StatelessWidget {
     children: [
       for (final (i, r) in c.rows.indexed) ...[
         if (i > 0) SizedBox(height: gap),
-        i == 0 && c.leader ? _first(r, c.category) : _line(r, c.category),
+        if (c.solo)
+          _solo(r, c.category)
+        else if (i == 0 && c.leader)
+          _first(r, c.category, own: c.own != null)
+        else
+          _line(r, c.category, own: c.own != null),
       ],
       if (c.rest case final words?)
         Padding(
@@ -222,7 +260,96 @@ class StatsPictureView extends StatelessWidget {
     ],
   );
 
-  Widget _first(StatRow r, StatCategory c) => Container(
+  /// "penalties · 1 missed"
+  static String _unit(StatRow r, StatCategory c) =>
+      [c.unitFor(r.count), if (r.missed > 0) '${r.missed} missed'].join(' · ');
+
+  /// The only name of a club's own list: the photo (or the crest) big above
+  /// it, so the picture isn't empty.
+  Widget _solo(StatRow r, StatCategory c) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(32),
+      gradient: const LinearGradient(
+        colors: [AppColors.ghanaGold, AppColors.pictureGold],
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 470,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.heroDark,
+            gradient: photo == null
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.pictureSkyLight,
+                      AppColors.pictureSkyDeep,
+                    ],
+                  ),
+          ),
+          child: switch (photo) {
+            // The whole passport photo: a wide cut would lose the face
+            final url? => Image.network(
+              url,
+              height: 470,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => _Crest(r.team, size: 250),
+            ),
+            null => _Crest(r.team, size: 250),
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(40, 22, 40, 26),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '1st',
+                      style: _text(27, FontWeight.w600, AppColors.onGold),
+                    ),
+                    Text(
+                      r.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _text(
+                        54,
+                        FontWeight.w600,
+                        AppColors.onGold,
+                      ).copyWith(height: 1.08, letterSpacing: -1),
+                    ),
+                    Text(
+                      _unit(r, c),
+                      style: _text(29, FontWeight.w500, AppColors.onGold),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 26),
+              Text(
+                '${r.count}',
+                style: _text(
+                  160,
+                  FontWeight.w600,
+                  AppColors.onGold,
+                ).copyWith(height: 1, letterSpacing: -5),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _first(StatRow r, StatCategory c, {bool own = false}) => Container(
     height: 190,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
@@ -270,13 +397,15 @@ class StatsPictureView extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  if (photo != null) ...[
+                  if (photo != null && !own) ...[
                     _Crest(r.team, size: 44),
                     const SizedBox(width: 13),
                   ],
                   Expanded(
                     child: Text(
-                      r.playerName == null
+                      own
+                          ? _unit(r, c)
+                          : r.playerName == null
                           ? [
                               c.unit,
                               if (r.missed > 0) '${r.missed} missed',
@@ -433,9 +562,10 @@ class StatsPictureView extends StatelessWidget {
     );
   }
 
-  static Widget _line(StatRow r, StatCategory c) {
+  /// [own]: the club is named once above, so only its colour stays.
+  static Widget _line(StatRow r, StatCategory c, {bool own = false}) {
     final small = [
-      if (r.playerName != null) r.team.name,
+      if (r.playerName != null && !own) r.team.name,
       if (r.missed > 0) '${r.missed} missed',
     ].join(' · ');
     return Container(
@@ -455,8 +585,9 @@ class StatsPictureView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (own) Container(width: 14, color: r.team.colour),
           SizedBox(
-            width: 76,
+            width: own ? 88 : 76,
             child: Center(
               child: Text(
                 '${r.place}',
@@ -464,13 +595,14 @@ class StatsPictureView extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            width: 92,
-            color: r.team.colour,
-            alignment: Alignment.center,
-            child: _Crest(r.team, size: 60),
-          ),
-          const SizedBox(width: 22),
+          if (!own)
+            Container(
+              width: 92,
+              color: r.team.colour,
+              alignment: Alignment.center,
+              child: _Crest(r.team, size: 60),
+            ),
+          SizedBox(width: own ? 6 : 22),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

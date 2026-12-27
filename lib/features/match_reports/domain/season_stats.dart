@@ -63,6 +63,13 @@ enum StatCategory {
 
   /// "105 goals"
   final String unit;
+
+  /// "goal" for 1, "goals" for more.
+  String unitFor(int n) => n != 1
+      ? unit
+      : this == penalties
+      ? 'penalty'
+      : unit.replaceFirst(RegExp(r's$'), '');
 }
 
 /// One line of a ranking: a player, or a team ([playerId] null).
@@ -492,6 +499,11 @@ class SeasonStats {
       if (a.red != b.red) return b.red.compareTo(a.red);
       return _byName(a.name, a.id, b.name, b.id);
     });
+    return _placed(list);
+  }
+
+  /// 1, 2, 2, 4
+  static List<StatRow> _placed(List<StatRow> list) {
     for (final (i, r) in list.indexed) {
       r.place = i > 0 && list[i - 1].count == r.count
           ? list[i - 1].place
@@ -499,6 +511,18 @@ class SeasonStats {
     }
     return list;
   }
+
+  /// Only the players of one team, with the places inside the team. The
+  /// lines are copies: the league's own places stay as they are.
+  List<StatRow> rankingInside(String teamId, StatCategory category) => _placed([
+    for (final r in ranking(category))
+      if (r.team.id == teamId)
+        StatRow._(r.team, playerId: r.playerId, playerName: r.playerName)
+          ..count = r.count
+          ..yellow = r.yellow
+          ..red = r.red
+          ..missed = r.missed,
+  ]);
 
   /// The goalkeeper on the team sheet, if nobody replaced them (Isaac, 26
   /// Dec 2026); otherwise the clean sheet is only the team's.

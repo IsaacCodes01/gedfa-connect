@@ -203,6 +203,11 @@ class AppColors {
   static const pictureInkSoft = Color(0xFF33425A);
   static const pictureGold = Color(0xFFFFE26A);
 
+  /// The strip with the club's name, and the sky behind one big photo.
+  static const pictureBand = Color(0x6B050E1B);
+  static const pictureSkyLight = Color(0xFF8FB4DC);
+  static const pictureSkyDeep = Color(0xFF3E6EA5);
+
   /// The blue behind GEDFA's own logo.
   static const gedfaBlue = Color(0xFF0086FC);
   static const darkHeroGradient = [

@@ -634,6 +634,16 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**My team 2, B: a picture per stat** (no rules to deploy)
+- [ ] As a team: My team, tap the boot, then Share a picture: it opens on **Assists**.
+- [ ] Tap Picture: Our season, Our players, then only the stats somebody has, each with its sign and "N players".
+- [ ] Goals: "Our top scorers", the club's crest and name once under the title, only your own players, places 1, 2, 2, 4.
+- [ ] An adult in first place in the Division has their photo. A juvenile in the Division, and U13, U15, U17: the crest, never a photo.
+- [ ] A list with one name has a big card. One name on a cards list keeps a small place.
+- [ ] More than 7 names: Top 7, or All on numbered pictures. Story fits 9.
+- [ ] Choose League or U15 on the page first: the picture follows.
+- [ ] As the FA: the pictures look as before.
+
 **My team 2, A: clean sheets** (no rules to deploy)
 - [ ] As a team: Season stats › My team. The list has five signs: ball, boot, hand, yellow card, red card.
 - [ ] Tap the **hand**: the goalkeepers with the most clean sheets come first, their numbers in gold. Tap the ball: goals first again.

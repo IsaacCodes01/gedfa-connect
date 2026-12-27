@@ -356,6 +356,7 @@ class DropdownMenuLine extends StatelessWidget {
     this.leading,
     this.line,
     this.count,
+    this.aside,
   });
 
   final bool on;
@@ -363,6 +364,9 @@ class DropdownMenuLine extends StatelessWidget {
   final String title;
   final String? line;
   final int? count;
+
+  /// Small words at the right, instead of a number: "12 players"
+  final String? aside;
   final VoidCallback onPressed;
 
   @override
@@ -385,7 +389,12 @@ class DropdownMenuLine extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       leadingIcon: leading,
-      trailingIcon: count == null
+      trailingIcon: aside != null
+          ? Text(
+              aside!,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            )
+          : count == null
           ? (on
                 ? Icon(Icons.check_rounded, size: 18, color: scheme.primary)
                 : null)

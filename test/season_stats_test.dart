@@ -970,6 +970,206 @@ void main() {
     expect(out.sent.first.$3, isNot(out.sent.last.$3));
   });
 
+  group("a club's own lists (My team 2, B)", () {
+    // RUF: 9 has three, 8 and 7 two each, 6 one; OJO has more than all
+    final s = _stats([
+      _played('a', [
+        for (final p in ['9', '9', '9', '8', '8', '7', '7', '6'])
+          _goal('RUF$p', assist: p == '6' ? 'RUF5' : null),
+        for (var i = 0; i < 5; i++) _goal('OJO7', kind: GoalKind.freeKick),
+        _card('RUF', 'RUF4'),
+        _card('OJO', 'OJO4', red: true),
+      ]),
+    ]);
+    List<StatsPicture> own(
+      SeasonStats s,
+      StatCategory c, {
+      PictureSize size = PictureSize.post,
+      bool all = false,
+    }) => StatsPicture.list(
+      s,
+      category: c,
+      teams: false,
+      side: StatSide.division,
+      comp: StatComp.all,
+      season: '2026/27',
+      size: size,
+      all: all,
+      own: 'RUF',
+    );
+    ListContent content(StatsPicture p) => p.content as ListContent;
+
+    test('only its own players, the places inside the team', () {
+      final p = own(s, StatCategory.goals).single;
+      final c = content(p);
+      expect(_short(c.rows), [
+        (1, 'RUF9', 3),
+        (2, 'RUF8', 2),
+        (2, 'RUF7', 2),
+        (4, 'RUF6', 1),
+      ], reason: 'by place, then by name');
+      expect((c.leader, c.solo, c.own?.id), (true, false, 'RUF'));
+      expect(p.titleLines, ['Our top', 'scorers']);
+      expect(p.category, 'Division 3');
+      expect(p.fileName, 'gedfa-royal-unique-fc-goals-division-2026-27.png');
+      // The league's own places are as they were
+      expect(s.ranking(StatCategory.goals).first.id, 'OJO7');
+      expect(
+        s.ranking(StatCategory.goals).firstWhere((r) => r.id == 'RUF9').place,
+        2,
+      );
+      // Everything of the whole season too
+      final season = _stats(_season.played);
+      for (final (c, n) in StatsPicture.ownLists(season, 'RUF')) {
+        final rows = [
+          for (final p in own(season, c, all: true)) ...content(p).rows,
+        ];
+        expect(rows, hasLength(n));
+        expect(rows.every((r) => r.playerId!.startsWith('RUF')), isTrue);
+      }
+    });
+
+    test('a stat nobody has is not offered', () {
+      expect(StatsPicture.ownLists(s, 'RUF'), [
+        (StatCategory.goals, 4),
+        (StatCategory.assists, 1),
+        (StatCategory.cards, 1),
+        (StatCategory.yellow, 1),
+      ]);
+      expect(
+        StatsPicture.ownLists(s, 'OJO').map((l) => l.$1),
+        containsAll([StatCategory.freeKicks, StatCategory.red]),
+      );
+      // Only a missed penalty isn't a place
+      final missed = _stats([
+        _played('a', [
+          MatchEvent(
+            id: 0,
+            type: MatchEventType.miss,
+            teamId: 'RUF',
+            playerId: 'RUF9',
+            minute: 5,
+          ),
+        ]),
+      ]);
+      expect(
+        StatsPicture.ownLists(missed, 'RUF').map((l) => l.$1),
+        isNot(contains(StatCategory.penalties)),
+      );
+    });
+
+    test('one name: a big card, never for a card or an own goal', () {
+      expect(content(own(s, StatCategory.assists).single).solo, isTrue);
+      expect(content(own(s, StatCategory.yellow).single).solo, isFalse);
+      expect(content(own(s, StatCategory.cards).single).solo, isFalse);
+      final og = _stats([
+        _played('a', [_goal('RUF9', kind: GoalKind.own)]),
+      ]);
+      expect(content(own(og, StatCategory.ownGoals).single).solo, isFalse);
+      // The FA's list of one name stays as it was
+      final fa = StatsPicture.list(
+        s,
+        category: StatCategory.assists,
+        teams: false,
+        side: StatSide.division,
+        comp: StatComp.all,
+        season: '2026/27',
+      ).single;
+      expect((content(fa).solo, content(fa).own), (false, null));
+      expect(fa.titleLines, ['Most', 'assists']);
+    });
+
+    test('many names: 7 then 8 on a post, 9 then 10 on a story', () {
+      final many = _stats([
+        _played('a', [
+          for (var i = 1; i <= 14; i++)
+            for (var n = 0; n < (i == 9 ? 2 : 1); n++) _goal('RUF$i'),
+        ]),
+      ]);
+      expect(
+        [
+          for (final p in own(many, StatCategory.goals, all: true))
+            content(p).rows.length,
+        ],
+        [7, 7],
+      );
+      expect(
+        [
+          for (final p in own(
+            many,
+            StatCategory.goals,
+            all: true,
+            size: PictureSize.story,
+          ))
+            content(p).rows.length,
+        ],
+        [9, 5],
+      );
+      final top = content(own(many, StatCategory.goals).single);
+      expect(top.rows, hasLength(7));
+      expect(top.rest, 'and 7 more with 1');
+    });
+
+    test('1 goal, 2 goals, 1 penalty', () {
+      expect(StatCategory.goals.unitFor(1), 'goal');
+      expect(StatCategory.goals.unitFor(2), 'goals');
+      expect(StatCategory.penalties.unitFor(1), 'penalty');
+      expect(StatCategory.cleanSheets.unitFor(1), 'clean sheet');
+    });
+
+    for (final (who, juvenile) in [
+      ('an adult: the photo', false),
+      ('a juvenile in the Division: never the photo', true),
+    ]) {
+      testWidgets('the sheet opens on the sorted stat; $who', (tester) async {
+        final net = FakePictures.start();
+        final png = await onePng(tester, const Color(0xFFFF00FF));
+        final out = _FakeOut();
+        Player player(String id, String team) => Player(
+          id: id,
+          teamId: team,
+          teamName: team,
+          category: juvenile ? Competition.juvenile : Competition.division,
+          ageGroup: juvenile ? AgeGroup.u17 : null,
+          fullName: id,
+          dob: DateTime(2000),
+          position: Position.gk,
+          jerseyNo: 9,
+          photoUrl: 'https://pictures/$id',
+          status: ApprovalStatus.approved,
+        );
+        await _pump(
+          tester,
+          role: UserRole.teamAdmin,
+          at: '${Routes.teamHome}/stats?view=mine',
+          out: out,
+          saver: true,
+          players: [player('RUF5', 'RUF'), player('OJO7', 'OJO')],
+          played: [
+            _played('a', [
+              _goal('RUF9', assist: 'RUF5'),
+              for (var i = 0; i < 5; i++) _goal('OJO7', assist: 'OJO6'),
+            ]),
+          ],
+          others: [],
+        );
+        await _tapKey(tester, 'sort-assists');
+        await tester.tap(find.byTooltip('Share a picture'));
+        await tester.pumpAndSettle();
+        await settleImages(tester);
+        if (!juvenile) net.send('https://pictures/RUF5', png);
+        await _made(tester);
+        expect(net.asked, juvenile ? isEmpty : ['https://pictures/RUF5']);
+        await _press(tester, find.text('Download'));
+        final (_, name, picture) = out.sent.single;
+        expect(name, startsWith('gedfa-royal-unique-fc-assists'));
+        expect(await _pink(tester, picture), !juvenile);
+        _keep('own-solo-${juvenile ? 'crest' : 'photo'}.png', picture);
+        net.stop();
+      });
+    }
+  });
+
   group('a picture waits for the real photo (My team 2, C)', () {
     bool canDownload(WidgetTester tester) =>
         tester
@@ -1594,6 +1794,38 @@ void main() {
           size: size,
         ))
           'our-players-${p.page}': p,
+        for (final (c, _) in StatsPicture.ownLists(s, 'RUF'))
+          for (final p in StatsPicture.list(
+            s,
+            category: c,
+            teams: false,
+            side: side,
+            comp: comp,
+            season: season,
+            size: size,
+            all: c == StatCategory.goals,
+            own: 'RUF',
+          ))
+            'own-${c.name}-${p.page}': p,
+        for (final id in ['RUF', _long])
+          for (final all in [false, true])
+            for (final p in StatsPicture.list(
+              _stats([
+                _played('a', home: 'OJO', away: id, [
+                  for (var i = 1; i <= 14; i++)
+                    for (var n = 0; n < (i == 9 ? 12 : 1); n++) _goal('$id$i'),
+                ]),
+              ]),
+              category: StatCategory.goals,
+              teams: false,
+              side: StatSide.u15,
+              comp: StatComp.all,
+              season: season,
+              size: size,
+              all: all,
+              own: id,
+            ))
+              'own-many-$id-$all-${p.page}': p,
         // The longest badge beside the longest words
         'juvenile': StatsPicture.list(
           s,
@@ -1644,6 +1876,10 @@ void main() {
           'general',
           'our-season',
           'our-players-1',
+          'own-cards-1',
+          'own-goals-1',
+          'own-many-RSA-false-1',
+          'own-many-RUF-true-2',
           'juvenile',
           'facts',
           'fixtures-1',
@@ -2045,6 +2281,17 @@ void main() {
             : findsNothing,
       );
     }
+    final lists = {
+      for (final (c, _) in StatsPicture.ownLists(_stats(_season.played), 'RUF'))
+        c,
+    };
+    for (final c in StatCategory.values) {
+      expect(
+        find.byKey(ValueKey('picture-our-${c.name}')),
+        lists.contains(c) ? findsOneWidget : findsNothing,
+      );
+    }
+    await _picture(tester, 'my-team-share-menu');
     await _tapKey(tester, 'picture-ourPlayers');
     await _made(tester);
     await _press(tester, find.text('Download'));
