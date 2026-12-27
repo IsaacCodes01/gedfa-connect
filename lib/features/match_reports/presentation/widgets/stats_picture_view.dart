@@ -13,12 +13,20 @@ import 'package:google_fonts/google_fonts.dart';
 /// picture's [PictureContent]. It looks the same in light and dark mode and
 /// doesn't follow the phone's text size: everybody's picture is the same.
 class StatsPictureView extends StatelessWidget {
-  const StatsPictureView(this.picture, {super.key, this.photo});
+  const StatsPictureView(
+    this.picture, {
+    super.key,
+    this.photo,
+    this.without = const {},
+  });
 
   final StatsPicture picture;
 
   /// The first place's photo ([photoForPicture]); null: the team's crest.
   final String? photo;
+
+  /// Logos that couldn't load, when the person chose the letters instead.
+  final Set<String> without;
 
   static const logo = AssetImage('assets/images/gedfa_logo.png');
   static const signature = AssetImage(
@@ -60,34 +68,37 @@ class StatsPictureView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = picture;
     return MediaQuery.withNoTextScaling(
-      child: SizedBox(
-        width: p.size.width,
-        height: p.size.height,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.light ? AppColors.pictureMist : null,
-            gradient: p.light
-                ? null
-                : const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.pictureNight,
-                      AppColors.heroDark,
-                      AppColors.deepBlue,
-                    ],
-                    stops: [0, 0.35, 1],
-                  ),
-          ),
-          child: CustomPaint(
-            painter: _Rings(light: p.light),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _side(p),
-                const _Stripe(),
-                Expanded(child: p.light ? _light(p) : _navy(p)),
-              ],
+      child: _Without(
+        links: without,
+        child: SizedBox(
+          width: p.size.width,
+          height: p.size.height,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.light ? AppColors.pictureMist : null,
+              gradient: p.light
+                  ? null
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColors.pictureNight,
+                        AppColors.heroDark,
+                        AppColors.deepBlue,
+                      ],
+                      stops: [0, 0.35, 1],
+                    ),
+            ),
+            child: CustomPaint(
+              painter: _Rings(light: p.light),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _side(p),
+                  const _Stripe(),
+                  Expanded(child: p.light ? _light(p) : _navy(p)),
+                ],
+              ),
             ),
           ),
         ),
@@ -784,6 +795,19 @@ class StatsPictureView extends StatelessWidget {
   }
 }
 
+/// Tells every crest which logos are left out.
+class _Without extends InheritedWidget {
+  const _Without({required this.links, required super.child});
+
+  final Set<String> links;
+
+  static Set<String> of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Without>()!.links;
+
+  @override
+  bool updateShouldNotify(_Without old) => old.links != links;
+}
+
 /// A team's logo in a white ring (a gold one for a "B" side), or its
 /// letters on its colour.
 class _Crest extends StatelessWidget {
@@ -810,7 +834,8 @@ class _Crest extends StatelessWidget {
         ),
       ),
     );
-    final url = side.logoUrl;
+    final link = side.logoUrl;
+    final url = _Without.of(context).contains(link) ? null : link;
     return Container(
       width: size,
       height: size,

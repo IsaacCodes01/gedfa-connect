@@ -129,8 +129,19 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   var _making = 0;
   var _makingFailed = false;
 
-  /// Logos or a photo that didn't load: the letters show instead.
-  var _lost = 0;
+  /// The photos and logos of the pictures. No picture is made before the
+  /// real ones are here, unless the person chooses the crest instead.
+  final _held = <_HeldImage>[];
+  Timer? _slowTimer;
+
+  /// It takes long: how many are still on their way is told.
+  var _slow = false;
+
+  /// The links that couldn't load.
+  var _lost = <String>{};
+
+  /// The links the person chose to leave out.
+  final _without = <String>{};
   var _busy = false;
   String? _said;
   var _failed = false;
@@ -203,10 +214,11 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   String? _photoOf(StatsPicture p) {
     if (p.content case ListContent(leader: true, :final rows)) {
       final id = rows.first.playerId;
-      return photoForPicture(
+      final link = photoForPicture(
         widget.players.where((q) => q.id == id).firstOrNull,
         widget.side,
       );
+      return _without.contains(link) ? null : link;
     }
     return null;
   }
@@ -217,6 +229,34 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _make());
   }
 
+  @override
+  void dispose() {
+    _letGo();
+    super.dispose();
+  }
+
+  void _letGo() {
+    _slowTimer?.cancel();
+    for (final h in _held) {
+      h.dispose();
+    }
+    _held.clear();
+  }
+
+  /// Asks for the missing ones again.
+  void _again() {
+    for (final h in _held) {
+      if (!h.here) unawaited(NetworkImage(h.url).evict());
+    }
+    _make();
+  }
+
+  /// The team's crest instead of a photo, its letters instead of a logo.
+  void _leaveOut() {
+    _without.addAll(_lost);
+    _make();
+  }
+
   void _change(VoidCallback change) {
     setState(() {
       change();
@@ -225,7 +265,8 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
       _files = null;
       _said = null;
       _makingFailed = false;
-      _lost = 0;
+      _slow = false;
+      _lost = {};
       // Whatever was being made is of the old choice
       _making++;
     });
@@ -236,10 +277,12 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     if (!mounted) return;
     final mine = ++_making;
     bool old() => !mounted || mine != _making;
-    if (_makingFailed || _lost > 0) {
+    _letGo();
+    if (_makingFailed || _slow || _lost.isNotEmpty) {
       setState(() {
         _makingFailed = false;
-        _lost = 0;
+        _slow = false;
+        _lost = {};
         _files = null;
       });
     }
@@ -248,27 +291,38 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
       await GoogleFonts.pendingFonts();
       if (!mounted || old()) return;
       Object? missing;
-      final lost = <String>{};
+      for (final url in {
+        for (final p in _pictures)
+          ...StatsPictureView.linksOf(p, photo: _photoOf(p)),
+      }) {
+        if (!_without.contains(url)) _held.add(_HeldImage(url));
+      }
+      _slowTimer = Timer(_slowAfter, () {
+        if (!old()) setState(() => _slow = true);
+      });
       await Future.wait([
         for (final logo in [StatsPictureView.logo, StatsPictureView.signature])
           precacheImage(logo, context, onError: (e, _) => missing = e),
-        for (final url in {
-          for (final p in _pictures)
-            ...StatsPictureView.linksOf(p, photo: _photoOf(p)),
-        })
-          precacheImage(
-            NetworkImage(url),
-            context,
-            onError: (_, _) => lost.add(url),
-          ).timeout(
-            const Duration(seconds: 12),
-            onTimeout: () {
-              lost.add(url);
-            },
-          ),
+        for (final h in _held)
+          h.settled.then((_) {
+            // One less to wait for
+            if (!old() && _slow) setState(() {});
+          }),
       ]);
-      if (missing case final e?) throw StateError('$e');
       if (old()) return;
+      _slowTimer?.cancel();
+      if (missing case final e?) throw StateError('$e');
+      final lost = {
+        for (final h in _held)
+          if (!h.here) h.url,
+      };
+      if (_slow || lost.isNotEmpty) {
+        setState(() {
+          _slow = false;
+          _lost = lost;
+        });
+      }
+      if (lost.isNotEmpty) return;
 
       final files = <PictureFile>[];
       for (var i = 0; i < _pictures.length; i++) {
@@ -290,12 +344,14 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
       setState(() {
         _page = 0;
         _files = files;
-        _lost = lost.length;
       });
+      _letGo();
     } catch (_) {
       if (!old()) {
+        _slowTimer?.cancel();
         setState(() {
           _page = 0;
+          _slow = false;
           _makingFailed = true;
         });
       }
@@ -323,6 +379,19 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Set<String> get _photos => {for (final p in _pictures) ?_photoOf(p)};
+
+  /// "1 photo", "2 logos", "3 photos and logos"
+  String _count(Set<String> links) {
+    final n = links.length;
+    final photos = links.where(_photos.contains).length;
+    return switch (photos) {
+      0 => n == 1 ? '1 logo' : '$n logos',
+      _ when photos == n => n == 1 ? '1 photo' : '$n photos',
+      _ => '$n photos and logos',
+    };
   }
 
   String _name(PictureKind k) => switch (k) {
@@ -369,6 +438,10 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     }
 
     final missing = _pictures[_page].missing;
+    final waiting = {
+      for (final h in _held)
+        if (!h.isSettled) h.url,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -426,14 +499,32 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
                 'again.',
             onAgain: _make,
           ),
-        if (_lost > 0)
+        if (_slow && waiting.isNotEmpty)
           _Box(
             tone: AccentTone.gold,
-            icon: Icons.info_rounded,
+            icon: Icons.hourglass_top_rounded,
             words:
-                '${_lost == 1 ? 'A logo or photo' : '$_lost logos or photos'} '
-                "couldn't load, so the team's letters show instead.",
-            onAgain: _make,
+                '${_count(waiting)} ${waiting.length == 1 ? 'is' : 'are'} '
+                'still loading. The picture is made when '
+                '${waiting.length == 1 ? 'it is' : 'they are'} here.',
+            choices: [('Try again', _again)],
+          ),
+        if (_lost.isNotEmpty)
+          _Box(
+            tone: AccentTone.gold,
+            icon: Icons.image_rounded,
+            words: "${_count(_lost)} couldn't load.",
+            choices: [
+              ('Try again', _again),
+              (
+                _lost.every(_photos.contains)
+                    ? 'Use the crest instead'
+                    : _lost.any(_photos.contains)
+                    ? 'Use the crest or letters instead'
+                    : "Use the team's letters instead",
+                _leaveOut,
+              ),
+            ],
           ),
         if (missing > 0)
           _Box(
@@ -536,6 +627,7 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
                       key: ValueKey('attempt-$_making'),
                       p,
                       photo: _photoOf(p),
+                      without: {..._without},
                     ),
                   ),
                 ),
@@ -546,7 +638,17 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
                   padding: const EdgeInsets.all(10),
                   alignment: Alignment.center,
                   child: Text(
-                    _makingFailed ? 'No preview' : 'Making your picture…',
+                    _makingFailed
+                        ? 'No preview'
+                        : _lost.isNotEmpty
+                        ? 'No picture yet'
+                        : _slow
+                        ? (_held.any(
+                                (h) => !h.isSettled && _photos.contains(h.url),
+                              )
+                              ? 'Waiting for the photo…'
+                              : 'Waiting for the logo…')
+                        : 'Making your picture…',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -733,12 +835,16 @@ class _Box extends StatelessWidget {
     required this.icon,
     required this.words,
     this.onAgain,
+    this.choices = const [],
   });
 
   final AccentTone tone;
   final IconData icon;
   final String words;
   final VoidCallback? onAgain;
+
+  /// What the person can choose, under the words.
+  final List<(String, VoidCallback)> choices;
 
   @override
   Widget build(BuildContext context) {
@@ -756,9 +862,39 @@ class _Box extends StatelessWidget {
           Icon(icon, size: 20, color: ink),
           const SizedBox(width: 10),
           Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(words, style: TextStyle(fontSize: 12.5, color: ink)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    words,
+                    style: TextStyle(fontSize: 12.5, color: ink),
+                  ),
+                ),
+                if (choices.isNotEmpty)
+                  Wrap(
+                    spacing: 14,
+                    children: [
+                      for (final (label, onPressed) in choices)
+                        TextButton(
+                          onPressed: onPressed,
+                          style: TextButton.styleFrom(
+                            foregroundColor: ink,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 40),
+                          ),
+                          child: Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
           if (onAgain case final again?)
@@ -862,4 +998,38 @@ class _Field<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How long a photo may take before the sheet says it is still loading.
+const _slowAfter = Duration(seconds: 12);
+
+/// One photo or logo, loading. It is held until the pictures are made, so
+/// it can't leave the phone's memory just before it is drawn.
+class _HeldImage {
+  _HeldImage(this.url) {
+    _listener = ImageStreamListener((info, _) {
+      info.dispose();
+      here = true;
+      _settle();
+    }, onError: (_, _) => _settle());
+    _stream.addListener(_listener);
+  }
+
+  final String url;
+  late final _stream = NetworkImage(url).resolve(ImageConfiguration.empty);
+  late final ImageStreamListener _listener;
+  final _done = Completer<void>();
+
+  /// It loaded.
+  var here = false;
+
+  /// It loaded, or it can't.
+  bool get isSettled => _done.isCompleted;
+  Future<void> get settled => _done.future;
+
+  void _settle() {
+    if (!_done.isCompleted) _done.complete();
+  }
+
+  void dispose() => _stream.removeListener(_listener);
 }

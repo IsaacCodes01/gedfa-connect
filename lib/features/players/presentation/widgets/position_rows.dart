@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
+import 'package:gedfa_connect/core/widgets/soft_image.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/player_profile.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
@@ -546,14 +547,13 @@ class PlayerGridCard extends ConsumerWidget {
                       children: [
                         photo == null || photo.isEmpty
                             ? silhouette
-                            : Image.network(
+                            : SoftImage(
                                 photo,
-                                fit: BoxFit.cover,
+                                placeholder: silhouette,
                                 // The face, not the shirt
                                 alignment: const Alignment(0, -0.5),
                                 // Sharper shrinking than the default
                                 filterQuality: FilterQuality.high,
-                                errorBuilder: (_, _, _) => silhouette,
                               ),
                         Positioned(
                           left: 6,

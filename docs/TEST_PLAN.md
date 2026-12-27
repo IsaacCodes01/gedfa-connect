@@ -634,6 +634,15 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**My team 2, C: photos and logos while they load** (no rules to deploy)
+- [ ] In Chrome press F12 › Network, choose **Slow 3G** and tick Disable cache. Open Squad: each photo box shows the human icon, never white, then the photo comes softly.
+- [ ] The small round pictures show the initials first, the teams' logos their letters.
+- [ ] Set the network back. Leave the page and come back: the photos are there at once.
+- [ ] Choose **Offline** and open another list: the placeholders stay.
+- [ ] Turn Data saver on (Settings): the lists look as before, no photo is downloaded.
+- [ ] As the FA, Season stats › Goals › Share a picture on Slow 3G: Download stays grey until the photo is here; after 12 seconds it says "still loading".
+- [ ] The same with Offline, for a photo that didn't load yet: "1 photo couldn't load" with Try again and Use the crest instead.
+
 **"This season" on the player profile** (no rules to deploy)
 - [ ] Team › Profiles, a player who scored: Goals, Assists and cards agree with My team
 - [ ] A substitute who came on has 1 app more; one who stayed on the bench has not

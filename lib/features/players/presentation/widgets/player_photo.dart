@@ -7,18 +7,14 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/utils/passport_photo.dart';
 import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/core/widgets/soft_image.dart';
 import 'package:gedfa_connect/features/settings/data/data_saver_provider.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// Small round picture for lists: the thumbnail, or the initials.
 /// With data saver on, it always shows the initials and downloads nothing.
 class PlayerAvatar extends ConsumerWidget {
-  const PlayerAvatar({
-    super.key,
-    required this.name,
-    this.url,
-    this.size = 44,
-  });
+  const PlayerAvatar({super.key, required this.name, this.url, this.size = 44});
 
   final String name;
   final String? url;
@@ -47,11 +43,7 @@ class PlayerAvatar extends ConsumerWidget {
       child: ClipOval(
         child: link == null || link.isEmpty
             ? initials
-            : Image.network(
-                link,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-              ),
+            : SoftImage(link, placeholder: initials),
       ),
     );
   }
@@ -94,11 +86,7 @@ class PassportPhoto extends StatelessWidget {
     if (newBytes != null) {
       picture = Image.memory(newBytes, fit: BoxFit.cover);
     } else if (link != null && link.isNotEmpty) {
-      picture = Image.network(
-        link,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => silhouette,
-      );
+      picture = SoftImage(link, placeholder: silhouette);
     } else {
       picture = silhouette;
     }
@@ -269,14 +257,18 @@ class _PassportPhotoPickerState extends State<PassportPhotoPicker> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Passport photo',
-                    style: textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  'Passport photo',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(
                   'Required. Face in the middle, plain background, '
                   'good light.',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -291,8 +283,7 @@ class _PassportPhotoPickerState extends State<PassportPhotoPicker> {
                   const SizedBox(height: 6),
                   Text(
                     error,
-                    style:
-                        textTheme.bodySmall?.copyWith(color: scheme.error),
+                    style: textTheme.bodySmall?.copyWith(color: scheme.error),
                   ),
                 ],
               ],

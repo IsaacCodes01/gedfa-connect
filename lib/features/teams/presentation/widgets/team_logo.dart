@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:gedfa_connect/core/widgets/soft_image.dart';
 
 class TeamLogo extends StatelessWidget {
   const TeamLogo({
@@ -42,15 +43,12 @@ class TeamLogo extends StatelessWidget {
       ),
     );
 
+    final url = this.url;
     final Widget image;
     if (bytes != null) {
       image = Image.memory(bytes!, fit: BoxFit.cover);
-    } else if (url != null) {
-      image = Image.network(
-        url!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      );
+    } else if (url != null && url.isNotEmpty) {
+      image = SoftImage(url, placeholder: fallback);
     } else {
       image = fallback;
     }

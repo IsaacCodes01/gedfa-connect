@@ -49,10 +49,13 @@ import 'package:gedfa_connect/features/players/domain/position.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
+import 'package:gedfa_connect/features/settings/data/data_saver_provider.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_pictures.dart';
 
 const _names = {
   'OJO': ('Ojobi Rangers', 0xFF1259A8),
@@ -363,6 +366,7 @@ Future<GoRouter> _pump(
   List<Player> players = const [],
   UserRole role = UserRole.faAdmin,
   String at = Routes.adminStats,
+  bool saver = false,
 }) async {
   tester.view
     ..physicalSize = size
@@ -452,6 +456,7 @@ Future<GoRouter> _pump(
         seasonCupsProvider.overrideWith((ref) => Stream.value([_gala])),
         allPlayersProvider.overrideWith((ref) => Stream.value(players)),
         pictureOutProvider.overrideWithValue(out ?? _FakeOut()),
+        if (saver) dataSaverProvider.overrideWith(_SaverOn.new),
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
@@ -497,6 +502,23 @@ class _FakeOut extends PictureOut {
   @override
   Future<bool> save(PictureFile picture) async => _take('save', picture);
 }
+
+class _SaverOn extends DataSaverNotifier {
+  @override
+  bool build() => true;
+}
+
+/// The test's pink photo is really on this PNG.
+Future<bool> _pink(WidgetTester tester, Uint8List png) async =>
+    (await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(png);
+      final image = (await codec.getNextFrame()).image;
+      final data = (await image.toByteData())!;
+      for (var i = 0; i < data.lengthInBytes; i += 4) {
+        if (data.getUint32(i) == 0xFF00FFFF) return true;
+      }
+      return false;
+    }))!;
 
 /// The picture is made for real: wait until Download can be pressed.
 Future<void> _made(WidgetTester tester) async {
@@ -946,6 +968,122 @@ void main() {
       expect((size.getUint32(16), size.getUint32(20)), (1080, 1350));
     }
     expect(out.sent.first.$3, isNot(out.sent.last.$3));
+  });
+
+  group('a picture waits for the real photo (My team 2, C)', () {
+    bool canDownload(WidgetTester tester) =>
+        tester
+            .widget<ButtonStyleButton>(
+              find.byKey(const ValueKey('downloadPicture')),
+            )
+            .onPressed !=
+        null;
+
+    /// The Goals list with the photo of the first place on its way.
+    Future<(FakePictures, String, _FakeOut)> open(WidgetTester tester) async {
+      final net = FakePictures.start();
+      addTearDown(net.stop);
+      final out = _FakeOut();
+      final player = Player(
+        id: 'RUF9',
+        teamId: 'RUF',
+        teamName: 'RUF',
+        category: Competition.division,
+        fullName: 'First Place',
+        dob: DateTime(2000),
+        position: Position.gk,
+        jerseyNo: 9,
+        photoUrl: 'https://pictures/first',
+        status: ApprovalStatus.approved,
+      );
+      // Data saver: only the picture itself asks for the photo
+      await _pump(
+        tester,
+        out: out,
+        players: [player],
+        saver: true,
+        played: [
+          _played('a', [_goal('RUF9'), _goal('RUF9'), _goal('OJO7')]),
+        ],
+        others: [],
+      );
+      await _pick(tester, StatCategory.goals);
+      await tester.tap(find.byTooltip('Share a picture'));
+      await tester.pumpAndSettle();
+      await settleImages(tester);
+      return (net, player.photoUrl!, out);
+    }
+
+    testWidgets('slow: it says so and waits, then the real photo', (
+      tester,
+    ) async {
+      final png = await onePng(tester, const Color(0xFFFF00FF));
+      final (net, url, out) = await open(tester);
+      expect(canDownload(tester), isFalse);
+      expect(find.text('Making your picture…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 13));
+      expect(
+        find.text(
+          '1 photo is still loading. The picture is made when it is here.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Waiting for the photo…'), findsOneWidget);
+      expect(canDownload(tester), isFalse);
+      _noError(tester);
+      await _picture(tester, 'share-photo-slow');
+
+      net.send(url, png);
+      await _made(tester);
+      expect(find.textContaining('still loading'), findsNothing);
+      await _press(tester, find.text('Download'));
+      expect(await _pink(tester, out.sent.single.$3), isTrue);
+      _keep('share-photo-came.png', out.sent.single.$3);
+      net.stop();
+    });
+
+    testWidgets('failed: nothing is made; Try again gets the photo', (
+      tester,
+    ) async {
+      final png = await onePng(tester, const Color(0xFFFF00FF));
+      final (net, url, out) = await open(tester);
+      net.fail(url);
+      await settleImages(tester);
+      expect(find.text("1 photo couldn't load."), findsOneWidget);
+      expect(find.text('No picture yet'), findsOneWidget);
+      expect(canDownload(tester), isFalse);
+      _noError(tester);
+      await _picture(tester, 'share-photo-failed');
+
+      final asked = net.asked.length;
+      await _press(tester, find.text('Try again'));
+      await settleImages(tester);
+      expect(net.asked.length, asked + 1);
+      expect(canDownload(tester), isFalse);
+      net.send(url, png);
+      await _made(tester);
+      await _press(tester, find.text('Download'));
+      expect(await _pink(tester, out.sent.single.$3), isTrue);
+      net.stop();
+    });
+
+    testWidgets('failed: the crest, only because the person chose it', (
+      tester,
+    ) async {
+      final (net, url, out) = await open(tester);
+      net.fail(url);
+      await settleImages(tester);
+      await _press(tester, find.text('Use the crest instead'));
+      await _made(tester);
+      expect(find.textContaining("couldn't load"), findsNothing);
+      await _press(tester, find.text('Download'));
+      expect(await _pink(tester, out.sent.single.$3), isFalse);
+      _keep('share-photo-crest.png', out.sent.single.$3);
+      // Another size doesn't ask again
+      await _press(tester, find.text('Story'));
+      await _made(tester);
+      net.stop();
+    });
   });
 
   testWidgets('another matchday makes another picture', (tester) async {
