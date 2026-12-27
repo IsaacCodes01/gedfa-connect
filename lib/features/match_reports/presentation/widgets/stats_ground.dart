@@ -9,7 +9,8 @@ import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 
 /// The frame of Season stats (HT7): the header, the Gold rings behind
-/// everything (Isaac's choice A), the dropdown and the two rows of pills.
+/// everything (Isaac's choice A), the three dropdowns and the search
+/// (Season Stats 2, mockup ss-season-stats-2.html).
 
 IconData compIcon(StatComp c) => switch (c) {
   StatComp.all || StatComp.league => Icons.leaderboard_rounded,
@@ -241,38 +242,64 @@ class _GoldRings extends CustomPainter {
   bool shouldRepaint(_GoldRings old) => false;
 }
 
-/// "Overview ▾": the category.
-class StatsDropdown extends StatelessWidget {
+/// One dropdown on the blue: the big one (Overview, Goals…) and the two
+/// slim ones under it (Division…, All competitions…). A label that is too
+/// long ends in "…".
+class StatsDropdown<T> extends StatelessWidget {
   const StatsDropdown({
     super.key,
-    required this.category,
+    required this.name,
+    required this.value,
+    required this.values,
+    required this.label,
+    required this.keyOf,
     required this.onChanged,
+    this.shown,
+    this.iconOf,
+    this.menuExtra = 0,
+    this.height = 42,
   });
 
-  final StatCategory category;
-  final ValueChanged<StatCategory> onChanged;
+  /// "Category", for a screen reader.
+  final String name;
+  final T value;
+  final List<T> values;
+  final String Function(T) label;
+
+  /// The words on the closed button, when they say more than in the list.
+  final String? shown;
+  final String Function(T) keyOf;
+  final ValueChanged<T> onChanged;
+
+  /// With pictures it is the big one.
+  final StatCategory Function(T)? iconOf;
+
+  /// How much wider the list is than the button.
+  final double menuExtra;
+  final double height;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final scheme = Theme.of(context).colorScheme;
       final dark = Theme.of(context).brightness == Brightness.dark;
-      final line = Size(box.maxWidth - 12, 42);
+      final big = iconOf != null;
+      final width = box.maxWidth + menuExtra;
+      final line = Size(width - 12, 44);
+      final words = shown ?? label(value);
       return MenuAnchor(
         alignmentOffset: const Offset(0, 6),
         style: dropdownMenuStyle(context).copyWith(
-          minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
-          maximumSize: WidgetStatePropertyAll(
-            Size(box.maxWidth, double.infinity),
-          ),
+          minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+          maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
         ),
         menuChildren: [
-          for (final c in StatCategory.values)
+          for (final v in values)
             MenuItemButton(
-              key: ValueKey('stat-${c.name}'),
-              onPressed: () => onChanged(c),
+              key: ValueKey(keyOf(v)),
+              onPressed: () => onChanged(v),
               style: MenuItemButton.styleFrom(
-                backgroundColor: c == category
+                backgroundColor: v == value
                     ? (dark ? AppColors.darkNavPill : AppColors.navPill)
                     : null,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -282,21 +309,25 @@ class StatsDropdown extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              leadingIcon: StatIcon(
-                c,
-                color: c == StatCategory.assists || c == StatCategory.penalties
-                    ? scheme.onSurface
-                    : scheme.primary,
-              ),
-              trailingIcon: c == category
+              leadingIcon: switch (iconOf?.call(v)) {
+                null => null,
+                final c => StatIcon(
+                  c,
+                  color:
+                      c == StatCategory.assists || c == StatCategory.penalties
+                      ? scheme.onSurface
+                      : scheme.primary,
+                ),
+              },
+              trailingIcon: v == value
                   ? Icon(Icons.check_rounded, size: 20, color: scheme.primary)
                   : null,
               child: Text(
-                c.label,
+                label(v),
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: c == category ? FontWeight.w600 : FontWeight.w500,
-                  color: scheme.onSurface,
+                  fontWeight: v == value ? FontWeight.w600 : FontWeight.w500,
+                  color: v == value ? scheme.primary : scheme.onSurface,
                 ),
               ),
             ),
@@ -304,47 +335,43 @@ class StatsDropdown extends StatelessWidget {
         builder: (context, menu, _) => Semantics(
           button: true,
           expanded: menu.isOpen,
-          label: 'Category: ${category.label}. Change',
+          label: '$name: $words. Change',
           excludeSemantics: true,
-          child: Material(
-            color: Colors.white.withValues(alpha: 0.12),
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-            ),
-            child: InkWell(
-              key: const ValueKey('statDropdown'),
-              onTap: () => menu.isOpen ? menu.close() : menu.open(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    StatIcon(category),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Text(
-                        category.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    AnimatedRotation(
-                      turns: menu.isOpen ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: const Icon(
-                        Icons.expand_more_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
+          onTap: menu.open,
+          child: _GlassBox(
+            radius: big ? 15 : 13,
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            child: Container(
+              constraints: BoxConstraints(minHeight: height),
+              padding: const EdgeInsets.fromLTRB(13, 4, 9, 4),
+              child: Row(
+                children: [
+                  if (iconOf case final icon?) ...[
+                    StatIcon(icon(value)),
+                    const SizedBox(width: 10),
                   ],
-                ),
+                  Expanded(
+                    child: Text(
+                      words,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: big ? 15.5 : 13.5,
+                        fontWeight: big ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: menu.isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.expand_more_rounded,
+                      size: 21,
+                      color: AppColors.onNavySoft,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -354,118 +381,146 @@ class StatsDropdown extends StatelessWidget {
   );
 }
 
-/// Division · U13 · U15 · U17, and All · League · Cup · Gala.
-class StatsPills extends StatelessWidget {
-  const StatsPills({
-    super.key,
-    required this.side,
-    required this.comp,
-    required this.onSide,
-    required this.onComp,
+/// Glass on the blue that can be tapped.
+class _GlassBox extends StatelessWidget {
+  const _GlassBox({
+    required this.radius,
+    required this.onTap,
+    required this.child,
   });
 
-  final StatSide side;
-  final StatComp comp;
-  final ValueChanged<StatSide> onSide;
-  final ValueChanged<StatComp> onComp;
+  final double radius;
+  final VoidCallback onTap;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final s in StatSide.values)
-            _Pill(
-              label: s.label,
-              on: s == side,
-              fill: AppColors.ghanaGold,
-              ink: AppColors.onGold,
-              onTap: () => onSide(s),
-            ),
-        ],
-      ),
-      const SizedBox(height: 11),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final c in StatComp.values)
-            _Pill(
-              label: c.label,
-              icon: c == StatComp.all ? null : compIcon(c),
-              small: true,
-              on: c == comp,
-              fill: Colors.white,
-              ink: AppColors.heroDark,
-              onTap: () => onComp(c),
-            ),
-        ],
-      ),
-    ],
+  Widget build(BuildContext context) => Material(
+    color: Colors.white.withValues(alpha: 0.12),
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+    ),
+    child: InkWell(onTap: onTap, child: child),
   );
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    required this.on,
-    required this.fill,
-    required this.ink,
-    required this.onTap,
-    this.icon,
-    this.small = false,
-  });
+/// The 🔍 beside the big dropdown.
+class StatsSearchButton extends StatelessWidget {
+  const StatsSearchButton({super.key, required this.onTap});
 
-  final String label;
-  final bool on;
-  final Color fill;
-  final Color ink;
-  final IconData? icon;
-  final bool small;
+  /// As high as the big dropdown.
+  static const size = 46.0;
+
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final color = on ? ink : Colors.white;
-    return Semantics(
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Search',
+    child: Semantics(
       button: true,
-      selected: on,
-      child: Material(
-        color: on ? fill : Colors.white.withValues(alpha: 0.12),
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+      child: SizedBox.square(
+        dimension: size,
+        child: _GlassBox(
+          radius: 15,
           onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: small ? 12 : 15,
-              vertical: small ? 6 : 7.5,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 15, color: color),
-                  const SizedBox(width: 5),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: small ? 12 : 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: const Icon(Icons.search_rounded, color: Colors.white),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// The open search: a white field with a gold edge that grows out of the
+/// 🔍. ✕ clears it and closes it.
+class StatsSearchField extends StatelessWidget {
+  const StatsSearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final VoidCallback onChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.14, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280),
+    curve: Curves.easeOut,
+    builder: (context, open, child) =>
+        ClipRect(clipper: _FromRight(open), child: child),
+    child: Container(
+      constraints: const BoxConstraints(minHeight: StatsSearchButton.size),
+      padding: const EdgeInsets.only(left: 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: AppColors.ghanaGold, width: 2.5),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search_rounded, size: 22, color: AppColors.heroDark),
+          const SizedBox(width: 9),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('statSearch'),
+              controller: controller,
+              autofocus: true,
+              onChanged: (_) => onChanged(),
+              textInputAction: TextInputAction.search,
+              cursorColor: AppColors.deepBlue,
+              style: const TextStyle(color: AppColors.heroDark, fontSize: 15),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                hintText: hint,
+                hintStyle: TextStyle(
+                  color: AppColors.heroDark.withValues(alpha: 0.65),
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Close search',
+            // The field stays as high as the dropdown it replaces
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: const BoxConstraints.tightFor(width: 41, height: 41),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.close_rounded, size: 21),
+            color: AppColors.heroDark,
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _FromRight extends CustomClipper<Rect> {
+  const _FromRight(this.open);
+
+  final double open;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(size.width * (1 - open), 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(_FromRight old) => old.open != open;
 }
 
 /// Nothing to count: the picture, a short title and why.

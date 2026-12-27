@@ -634,6 +634,14 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**SS-A Season stats, new layout** (no rules to deploy)
+- [ ] Goals on an iPhone 8: 6 names without scrolling; the two slim dropdowns are easy to tap
+- [ ] 🔍 opens the field; part of a name in small letters finds it, in gold; ✕ clears it and the dropdown is back
+- [ ] Overview, 🔍: a team's name shows the team first, then its players, with all their numbers
+- [ ] Choose U15 and Cup: nothing there says so; "All competitions" ends in "…" on a narrow phone
+- [ ] Laptop: all on one line, Players and Teams side by side
+- [ ] Team Home, Recent results: a match won 1–0 away is a green W with 0–1
+
 **HT8 Share pictures** (no rules to deploy; rebuild the Android app, it has a new package)
 - [ ] On Season stats tap the **share icon** at the top right. "Share a picture" slides up with a preview.
 - [ ] Choose another matchday: the picture changes. A matchday with a match missing shows a yellow note.

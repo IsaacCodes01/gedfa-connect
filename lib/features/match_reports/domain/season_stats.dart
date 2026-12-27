@@ -36,6 +36,9 @@ enum StatComp {
 
   final String label;
   final MatchKind? kind;
+
+  /// Alone, without the list around it: "All competitions", "Cup".
+  String get fullLabel => kind == null ? 'All competitions' : label;
 }
 
 /// What the dropdown offers.
@@ -303,6 +306,28 @@ class SeasonStats {
   List<StatRow> ranking(StatCategory category, {bool teams = false}) =>
       _rankings[(category, teams)] ??= _rank(category, teams);
 
+  /// Every team, then every player, with all their numbers together: what
+  /// the search on Overview finds.
+  late final List<StatSum> everybody = _everybody();
+
+  List<StatSum> _everybody() {
+    final sums = <String, StatSum>{};
+    for (final teams in const [true, false]) {
+      for (final c in StatSum.counted) {
+        for (final r in ranking(c, teams: teams)) {
+          final sum = sums[r.playerId ?? r.team.id] ??= StatSum._(r);
+          sum.numbers[c] = r.count;
+          if (c == StatCategory.penalties) sum.missed = r.missed;
+        }
+      }
+    }
+    return sums.values.toList()..sort((a, b) {
+      final team = a.row.playerId == null;
+      if (team != (b.row.playerId == null)) return team ? -1 : 1;
+      return a.row.name.toLowerCase().compareTo(b.row.name.toLowerCase());
+    });
+  }
+
   /// Of the whole filter: every one belongs to a team.
   int total(StatCategory category) =>
       ranking(category, teams: true).fold(0, (n, r) => n + r.count);
@@ -416,16 +441,40 @@ class SeasonStats {
   }
 }
 
-/// The lines whose player or team has [query] in the name; everyone keeps
-/// their place.
-List<StatRow> searchRows(List<StatRow> rows, String query) {
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return rows;
-  return [
-    for (final r in rows)
-      if ('${r.playerName ?? ''} ${r.team.name} ${r.team.shortName}'
-          .toLowerCase()
-          .contains(q))
-        r,
+/// One player or team with every number they have (Season Stats 2).
+class StatSum {
+  StatSum._(this.row);
+
+  /// Who: only the names of this line count, not its number.
+  final StatRow row;
+  final numbers = <StatCategory, int>{};
+  int missed = 0;
+
+  /// All cards, headers and free kicks are in the others already.
+  static const counted = [
+    StatCategory.goals,
+    StatCategory.assists,
+    StatCategory.cleanSheets,
+    StatCategory.yellow,
+    StatCategory.red,
+    StatCategory.ownGoals,
+    StatCategory.penalties,
   ];
 }
+
+/// The lines whose player or team has [query] in the name; everyone keeps
+/// their place.
+List<StatRow> searchRows(List<StatRow> rows, String query) => [
+  for (final r in rows)
+    if (_named(r, query)) r,
+];
+
+List<StatSum> searchSums(List<StatSum> sums, String query) => [
+  for (final s in sums)
+    if (_named(s.row, query)) s,
+];
+
+bool _named(StatRow r, String query) =>
+    '${r.playerName ?? ''} ${r.team.name} ${r.team.shortName}'
+        .toLowerCase()
+        .contains(query.trim().toLowerCase());

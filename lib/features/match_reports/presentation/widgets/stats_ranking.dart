@@ -10,65 +10,46 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart'
     show shortName;
 import 'package:gedfa_connect/features/players/presentation/widgets/player_photo.dart';
 
-/// One category of Season stats (HT7): how many in all, Players | Teams,
-/// the search, and everybody from the most down to 1.
+/// One category of Season stats (HT7): how many in all, Players | Teams, and
+/// everybody from the most down to 1; and what Overview's search finds.
 
 final statLine = Colors.white.withValues(alpha: 0.13);
 
-/// "105 / goals · Division"
+/// ⚽ 105 goals, on one line.
 class StatsTotal extends StatelessWidget {
-  const StatsTotal({
-    super.key,
-    required this.category,
-    required this.total,
-    required this.line,
-  });
+  const StatsTotal({super.key, required this.category, required this.total});
 
   final StatCategory category;
   final int total;
-  final String line;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 14),
-    child: Row(
-      children: [
-        Container(
-          width: 58,
-          height: 58,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: StatIcon(category, size: 34),
+  Widget build(BuildContext context) => Row(
+    children: [
+      StatIcon(category, size: 24),
+      const SizedBox(width: 8),
+      Text(
+        '$total',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 25,
+          fontWeight: FontWeight.w600,
+          height: 1.1,
         ),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$total',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w600,
-                  height: 1.05,
-                ),
-              ),
-              Text(
-                line,
-                style: const TextStyle(
-                  color: AppColors.onNavySoft,
-                  fontSize: 13,
-                ),
-              ),
-            ],
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          category.unit,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.onNavySoft,
+            fontSize: 12.5,
+            height: 1.15,
           ),
         ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 
@@ -142,55 +123,52 @@ class StatsSwitch extends StatelessWidget {
   }
 }
 
-class StatsSearch extends StatelessWidget {
-  const StatsSearch({
-    super.key,
-    required this.controller,
-    required this.hint,
-    required this.onChanged,
-  });
+/// [text] with the part that was searched for in gold.
+class _Found extends StatelessWidget {
+  const _Found(this.text, {required this.query, required this.style});
 
-  final TextEditingController controller;
-  final String hint;
-  final VoidCallback onChanged;
+  final String text;
+  final String query;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(99),
-      borderSide: BorderSide(color: color, width: 2),
-    );
-    return TextField(
-      key: const ValueKey('statSearch'),
-      controller: controller,
-      onChanged: (_) => onChanged(),
-      textInputAction: TextInputAction.search,
-      cursorColor: AppColors.ghanaGold,
-      style: const TextStyle(color: Colors.white, fontSize: 14),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.onNavySoft, fontSize: 14),
-        isDense: true,
-        filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.12),
-        contentPadding: const EdgeInsets.symmetric(vertical: 11),
-        prefixIcon: const Icon(Icons.search_rounded, color: Colors.white),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close_rounded, size: 20),
-                color: Colors.white,
-                onPressed: () {
-                  controller.clear();
-                  onChanged();
-                },
+    final q = query.trim().toLowerCase();
+    final at = q.isEmpty ? -1 : text.toLowerCase().indexOf(q);
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (at < 0)
+            TextSpan(text: text)
+          else ...[
+            TextSpan(text: text.substring(0, at)),
+            TextSpan(
+              text: text.substring(at, at + q.length),
+              style: const TextStyle(
+                color: AppColors.onGold,
+                backgroundColor: AppColors.ghanaGold,
               ),
-        enabledBorder: border(Colors.transparent),
-        focusedBorder: border(AppColors.ghanaGold),
+            ),
+            TextSpan(text: text.substring(at + q.length)),
+          ],
+        ],
       ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
   }
+}
+
+/// "F. Baah"; the whole name when the search is in the part left out.
+String _nameFor(String name, String query) {
+  final q = query.trim().toLowerCase();
+  final short = shortName(name);
+  return q.isNotEmpty &&
+          !short.toLowerCase().contains(q) &&
+          name.toLowerCase().contains(q)
+      ? name
+      : short;
 }
 
 /// The names, [shown] of them; the page asks for more as it scrolls.
@@ -218,13 +196,7 @@ class StatsRanking extends StatelessWidget {
   Widget build(BuildContext context) {
     if (all.isEmpty) return NoStatsYet(category: category, line: none);
     final found = searchRows(all, query);
-    if (found.isEmpty) {
-      return NoStatsYet(
-        icon: Icons.search_rounded,
-        title: 'No match for “${query.trim()}”',
-        line: 'Try another name.',
-      );
-    }
+    if (found.isEmpty) return _Nobody(query);
     final most = all.first.count;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,54 +206,175 @@ class StatsRanking extends StatelessWidget {
             row: r,
             split: category == StatCategory.cards,
             most: most,
+            query: query,
             photo: photos[r.playerId],
           ),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: statLine)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (found.length > shown) ...[
-                // Drawn still: the names are here before anyone sees it, and
-                // a turning one would keep the phone busy below the screen
-                SizedBox.square(
-                  dimension: 13,
-                  child: CircularProgressIndicator(
-                    value: 0.25,
-                    strokeWidth: 2,
-                    color: AppColors.ghanaGold,
-                    backgroundColor: Colors.white.withValues(alpha: 0.3),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  found.length > shown
-                      ? 'Loading more, $shown of ${found.length}'
-                      : 'All ${found.length} shown',
-                  style: const TextStyle(
-                    color: AppColors.onNavySoft,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _End(shown: shown, all: found.length),
       ],
     );
   }
 }
+
+/// Overview's search: each team and player found, with all their numbers.
+class StatsPeople extends StatelessWidget {
+  const StatsPeople({
+    super.key,
+    required this.found,
+    required this.query,
+    required this.shown,
+    required this.photos,
+  });
+
+  final List<StatSum> found;
+  final String query;
+  final int shown;
+  final Map<String, String?> photos;
+
+  @override
+  Widget build(BuildContext context) => found.isEmpty
+      ? _Nobody(query)
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in found.take(shown))
+              _SumRow(sum: s, query: query, photo: photos[s.row.playerId]),
+            _End(shown: shown, all: found.length),
+          ],
+        );
+}
+
+class _Nobody extends StatelessWidget {
+  const _Nobody(this.query);
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) => NoStatsYet(
+    icon: Icons.search_rounded,
+    title: 'No match for “${query.trim()}”',
+    line: 'Try part of a name or a team.',
+  );
+}
+
+/// "19 more while you scroll" or "All 31 shown".
+class _End extends StatelessWidget {
+  const _End({required this.shown, required this.all});
+
+  final int shown;
+  final int all;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: statLine)),
+    ),
+    child: Text(
+      all > shown ? '${all - shown} more while you scroll' : 'All $all shown',
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: AppColors.onNavySoft, fontSize: 12.5),
+    ),
+  );
+}
+
+class _SumRow extends StatelessWidget {
+  const _SumRow({required this.sum, required this.query, this.photo});
+
+  final StatSum sum;
+  final String query;
+  final String? photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = sum.row;
+    final player = r.playerName;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: statLine)),
+      ),
+      child: Row(
+        children: [
+          if (player == null)
+            StatCrest(r.team, size: 36)
+          else
+            _Photo(name: player, url: photo, gold: false),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Found(
+                  player == null ? r.team.name : _nameFor(player, query),
+                  query: query,
+                  style: _nameStyle,
+                ),
+                _Found(
+                  player == null ? 'Team' : r.team.name,
+                  query: player == null ? '' : query,
+                  style: _smallStyle,
+                ),
+                if (sum.missed > 0)
+                  Text(
+                    '${sum.missed} '
+                    '${sum.missed == 1 ? 'penalty' : 'penalties'} missed',
+                    style: _smallStyle,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(
+              spacing: 9,
+              runSpacing: 4,
+              alignment: WrapAlignment.end,
+              children: [
+                for (final c in StatSum.counted)
+                  if (c != StatCategory.penalties)
+                    if (sum.numbers[c] case final n? when n > 0)
+                      Semantics(
+                        label: '$n ${c.unit}',
+                        excludeSemantics: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StatIcon(c, size: 16),
+                            const SizedBox(width: 3),
+                            Text(
+                              '$n',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _nameStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 14,
+  fontWeight: FontWeight.w500,
+);
+const _smallStyle = TextStyle(color: AppColors.onNavySoft, fontSize: 12);
 
 class _RankRow extends StatelessWidget {
   const _RankRow({
     required this.row,
     required this.split,
     required this.most,
+    required this.query,
     this.photo,
   });
 
@@ -290,6 +383,7 @@ class _RankRow extends StatelessWidget {
   /// All cards: yellow and red apart.
   final bool split;
   final int most;
+  final String query;
   final String? photo;
 
   @override
@@ -297,10 +391,9 @@ class _RankRow extends StatelessWidget {
     final r = row;
     final first = r.place == 1 && r.count > 0;
     final player = r.playerName;
-    const small = TextStyle(color: AppColors.onNavySoft, fontSize: 12);
     return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: statLine)),
       ),
@@ -338,17 +431,16 @@ class _RankRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  player == null ? r.team.name : shortName(player),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+                _Found(
+                  player == null ? r.team.name : _nameFor(player, query),
+                  query: query,
+                  style: _nameStyle,
                 ),
-                if (player != null) Text(r.team.name, style: small),
+                if (player != null)
+                  _Found(r.team.name, query: query, style: _smallStyle),
                 if (player == null && split) CardBar(row: r, most: most),
-                if (r.missed > 0) Text('${r.missed} missed', style: small),
+                if (r.missed > 0)
+                  Text('${r.missed} missed', style: _smallStyle),
               ],
             ),
           ),

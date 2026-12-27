@@ -31,6 +31,9 @@ import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart'
+    show shortName;
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -479,6 +482,22 @@ Future<void> _pick(WidgetTester tester, StatCategory c) async {
   await tester.ensureVisible(line);
   await tester.pumpAndSettle();
   await tester.tap(line);
+  await tester.pumpAndSettle();
+  _noError(tester);
+}
+
+Future<void> _openSearch(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Search'));
+  await tester.pumpAndSettle();
+  _noError(tester);
+}
+
+/// "comp-cup", "side-u15": opens that dropdown and picks the line.
+Future<void> _filter(WidgetTester tester, String line) async {
+  await tester.tap(find.byKey(ValueKey('${line.split('-').first}Dropdown')));
+  await tester.pumpAndSettle();
+  _noError(tester);
+  await tester.tap(find.byKey(ValueKey(line)));
   await tester.pumpAndSettle();
   _noError(tester);
 }
@@ -948,7 +967,7 @@ void main() {
     await _picture(tester, 'dropdown');
     await tester.tap(find.byKey(const ValueKey('stat-assists')));
     await tester.pumpAndSettle();
-    expect(find.text('assists · Division'), findsOneWidget);
+    expect(find.text('assists'), findsOneWidget);
     expect(find.text('Matches'), findsNothing);
     await _picture(tester, 'assists');
 
@@ -961,14 +980,15 @@ void main() {
     await _picture(tester, 'cards-teams');
   });
 
-  testWidgets('12 names, the next ones while scrolling, down to the end', (
+  // The list starts high on the page, so the second 12 are asked for at once
+  testWidgets('12 names at a time while scrolling, down to the end', (
     tester,
   ) async {
     await _pump(tester);
     await _pick(tester, StatCategory.goals);
     final everyone = _stats(_season.played).ranking(StatCategory.goals).length;
     expect(everyone, greaterThan(24));
-    expect(find.text('Loading more, 12 of $everyone'), findsOneWidget);
+    expect(find.text('${everyone - 24} more while you scroll'), findsOneWidget);
     await _picture(tester, 'goals');
     final page = find.byType(SingleChildScrollView).first;
     for (var i = 0; i < 12; i++) {
@@ -982,7 +1002,7 @@ void main() {
   testWidgets('a tall screen is filled without scrolling', (tester) async {
     await _pump(tester, size: const Size(390, 5000));
     await _pick(tester, StatCategory.goals);
-    expect(find.textContaining('Loading more'), findsNothing);
+    expect(find.textContaining('while you scroll'), findsNothing);
     expect(find.textContaining(' shown'), findsOneWidget);
   });
 
@@ -992,6 +1012,9 @@ void main() {
     await _pump(tester);
     await _pick(tester, StatCategory.goals);
     final field = find.byKey(const ValueKey('statSearch'));
+    expect(field, findsNothing);
+    await _openSearch(tester);
+    expect(find.byKey(const ValueKey('statDropdown')), findsNothing);
     await tester.enterText(field, 'potsin');
     await tester.pumpAndSettle();
     final found = searchRows(
@@ -1000,22 +1023,73 @@ void main() {
     );
     expect(find.text('All ${found.length} shown'), findsOneWidget);
     expect(find.text('Potsin United'), findsNWidgets(found.length));
+    await _picture(tester, 'search');
     expect(find.text('${found.first.place}'), findsWidgets);
     await tester.enterText(field, 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('No match for “zzz”'), findsOneWidget);
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Loading more'), findsOneWidget);
+    expect(field, findsNothing);
+    expect(find.byKey(const ValueKey('statDropdown')), findsOneWidget);
+    expect(find.textContaining('while you scroll'), findsOneWidget);
+  });
+
+  testWidgets('Overview: the search finds a team and all its numbers', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(375, 667));
+    await _openSearch(tester);
+    expect(find.text('Find a player or team'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(StatsSearchField)).height,
+      StatsSearchButton.size,
+      reason: 'nothing under it moves',
+    );
+    expect(find.text('Matches'), findsOneWidget, reason: 'nothing typed yet');
+    await tester.enterText(find.byKey(const ValueKey('statSearch')), 'POTSIN');
+    await tester.pumpAndSettle();
+    _noError(tester);
+    expect(find.text('Matches'), findsNothing);
+    expect(find.text('Team'), findsOneWidget);
+    final stats = _stats(_season.played);
+    final found = searchSums(stats.everybody, 'potsin');
+    final team = found.first;
+    expect(team.row.playerId, isNull);
+    for (final c in StatSum.counted) {
+      final row = stats
+          .ranking(c, teams: true)
+          .where((r) => r.team.id == team.row.team.id)
+          .firstOrNull;
+      expect(team.numbers[c] ?? 0, row?.count ?? 0, reason: c.label);
+    }
+    await _picture(tester, 'overview-search');
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Matches'), findsOneWidget);
+  });
+
+  testWidgets('iPhone 8: at least 6 names before scrolling', (tester) async {
+    await _pump(tester, size: const Size(375, 667 - 65));
+    await _pick(tester, StatCategory.goals);
+    await _picture(tester, 'iphone8-goals');
+    final side = tester.getSize(find.byKey(const ValueKey('sideDropdown')));
+    expect(side, tester.getSize(find.byKey(const ValueKey('compDropdown'))));
+    expect(side.height, greaterThanOrEqualTo(42));
+    final rows = _stats(_season.played).ranking(StatCategory.goals);
+    final page = find.byType(SingleChildScrollView).first;
+    // The sixth line of the list ends above the tabs
+    final first = tester
+        .getTopLeft(find.text(shortName(rows.first.playerName!)).first)
+        .dy;
+    expect(first + 5 * 52 + 40, lessThan(tester.getBottomLeft(page).dy));
   });
 
   testWidgets('a filter with nothing in it says why', (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('Cup'));
-    await tester.pumpAndSettle();
+    await _filter(tester, 'comp-cup');
     expect(find.text('No Cup matches yet'), findsOneWidget);
-    await tester.tap(find.text('U15'));
-    await tester.pumpAndSettle();
+    await _filter(tester, 'side-u15');
     expect(find.textContaining('Juvenile U15 Cup match'), findsOneWidget);
     await _picture(tester, 'empty');
     await _pick(tester, StatCategory.red);
@@ -1040,8 +1114,19 @@ void main() {
       tester.getTopLeft(find.text('Players')).dy,
       tester.getTopLeft(find.text('Teams')).dy,
     );
-    expect(find.text('Find a player or team'), findsOneWidget);
     await _picture(tester, 'laptop-goals');
+    // All on one line, the search too
+    await _openSearch(tester);
+    expect(find.text('Find in Goals'), findsOneWidget);
+    expect(find.byKey(const ValueKey('statDropdown')), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('statSearch'))).dy,
+      closeTo(
+        tester.getCenter(find.byKey(const ValueKey('sideDropdown'))).dy,
+        3,
+      ),
+    );
+    await _picture(tester, 'laptop-search');
   });
 
   for (final (name, size, text) in [
@@ -1073,6 +1158,15 @@ void main() {
         await tester.pumpAndSettle();
         await _pick(tester, c);
         await _picture(tester, '$name-dark-${c.name}');
+        await _openSearch(tester);
+        await tester.enterText(
+          find.byKey(const ValueKey('statSearch')),
+          'united',
+        );
+        await tester.pumpAndSettle();
+        _noError(tester);
+        await tester.tap(find.byTooltip('Close search'));
+        await tester.pumpAndSettle();
       }
     });
   }

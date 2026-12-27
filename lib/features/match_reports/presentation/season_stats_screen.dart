@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,10 +20,11 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 
-/// Season stats (HT7, mockup ht-home-screens.html, "Season stats"), opened
-/// from the card on the FA's Home. The dropdown picks Overview or one
-/// category with its full ranking; the pills pick the side (Division, U13…)
-/// and the kind of match. Everything comes from approved reports.
+/// Season stats (HT7; the layout of Season Stats 2, mockup
+/// ss-season-stats-2.html), opened from the card on the FA's Home. The big
+/// dropdown picks Overview or one category with its full ranking; the two
+/// slim ones pick the side (Division, U13…) and the kind of match; the 🔍
+/// finds a player or team. Everything comes from approved reports.
 class SeasonStatsScreen extends ConsumerStatefulWidget {
   const SeasonStatsScreen({super.key});
 
@@ -40,6 +43,9 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
   var _comp = StatComp.all;
   var _teams = false;
   var _shown = _page;
+
+  /// The 🔍 was tapped: the field is open.
+  var _searching = false;
 
   /// The longest list on the page now: nothing to load past it.
   var _longest = 0;
@@ -61,9 +67,15 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _pick(() {
       _category = c;
+      _searching = false;
       _search.clear();
     });
   }
+
+  void _closeSearch() => _pick(() {
+    _searching = false;
+    _search.clear();
+  });
 
   @override
   void initState() {
@@ -111,25 +123,8 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: laptop ? 380 : double.infinity,
-                    ),
-                    child: StatsDropdown(
-                      category: _category,
-                      onChanged: _pickCategory,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                StatsPills(
-                  side: _side,
-                  comp: _comp,
-                  onSide: (s) => _pick(() => _side = s),
-                  onComp: (c) => _pick(() => _comp = c),
-                ),
+                _filters(laptop),
+                SizedBox(height: laptop ? 16 : 14),
                 if (_category == StatCategory.overview)
                   value.isEmpty
                       ? NoStatsYet(
@@ -139,7 +134,9 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
                               : 'No ${_comp.label} matches yet',
                           line: _noneLine,
                         )
-                      : StatsOverview(stats: value, wide: laptop)
+                      : _search.text.trim().isEmpty
+                      ? StatsOverview(stats: value, wide: laptop)
+                      : _people(value)
                 else
                   _ranking(value, laptop),
               ],
@@ -185,11 +182,119 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
       '${_side.fullLabel}${_comp == StatComp.all ? '' : ' ${_comp.label}'} '
       'match.';
 
+  /// Phone: the big dropdown and 🔍 (or the open search), then the two slim
+  /// dropdowns. Laptop: all on one line.
+  Widget _filters(bool laptop) {
+    const gap = SizedBox(width: 10);
+    final category = StatsDropdown<StatCategory>(
+      key: const ValueKey('statDropdown'),
+      name: 'Showing',
+      value: _category,
+      values: StatCategory.values,
+      label: (c) => c.label,
+      keyOf: (c) => 'stat-${c.name}',
+      iconOf: (c) => c,
+      height: StatsSearchButton.size,
+      // On a phone the list is as wide as the page
+      menuExtra: laptop ? 0 : 10 + StatsSearchButton.size,
+      onChanged: _pickCategory,
+    );
+    final height = laptop ? StatsSearchButton.size : 42.0;
+    final sideAndComp = [
+      Expanded(
+        child: StatsDropdown<StatSide>(
+          key: const ValueKey('sideDropdown'),
+          name: 'Category',
+          height: height,
+          value: _side,
+          values: StatSide.values,
+          label: (s) => s.label,
+          shown: _side.fullLabel,
+          keyOf: (s) => 'side-${s.name}',
+          onChanged: (s) => _pick(() => _side = s),
+        ),
+      ),
+      gap,
+      Expanded(
+        child: StatsDropdown<StatComp>(
+          key: const ValueKey('compDropdown'),
+          name: 'Competition',
+          height: height,
+          value: _comp,
+          values: StatComp.values,
+          label: (c) => c.label,
+          shown: _comp.fullLabel,
+          keyOf: (c) => 'comp-${c.name}',
+          onChanged: (c) => _pick(() => _comp = c),
+        ),
+      ),
+    ];
+    final button = StatsSearchButton(
+      onTap: () => setState(() => _searching = true),
+    );
+    final field = StatsSearchField(
+      controller: _search,
+      hint: _category == StatCategory.overview
+          ? 'Find a player or team'
+          : 'Find in ${_category.label}',
+      onChanged: () => _pick(() {}),
+      onClose: _closeSearch,
+    );
+    if (laptop) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: _searching ? 1060 : 860),
+          child: Row(
+            children: [
+              Expanded(child: category),
+              gap,
+              ...sideAndComp,
+              gap,
+              if (_searching) Expanded(child: field) else button,
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_searching)
+          field
+        else
+          Row(
+            children: [
+              Expanded(child: category),
+              gap,
+              button,
+            ],
+          ),
+        const SizedBox(height: 12),
+        Row(children: sideAndComp),
+      ],
+    );
+  }
+
+  Map<String, String?> _photos() => {
+    for (final p in ref.watch(allPlayersProvider).value ?? const <Player>[])
+      p.id: p.thumbUrl ?? p.photoUrl,
+  };
+
+  Widget _people(SeasonStats stats) {
+    final found = searchSums(stats.everybody, _search.text);
+    _longest = found.length;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+    return StatsPeople(
+      found: found,
+      query: _search.text,
+      shown: _shown,
+      photos: _photos(),
+    );
+  }
+
   Widget _ranking(SeasonStats stats, bool laptop) {
-    final photos = {
-      for (final p in ref.watch(allPlayersProvider).value ?? const <Player>[])
-        p.id: p.thumbUrl ?? p.photoUrl,
-    };
+    final photos = _photos();
     final everyone = {
       for (final teams in [false, true])
         teams: stats.ranking(_category, teams: teams),
@@ -210,21 +315,10 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
       // A goalkeeper who was replaced has no clean sheet; the team has
       none: _category == StatCategory.cleanSheets && !teams
           ? 'No goalkeeper has a clean sheet here this season.'
-          : 'Nobody has ${_category.unit} here this season.',
+          : 'No ${_category.unit} here this season.',
     );
 
-    final search = StatsSearch(
-      controller: _search,
-      hint: _teams && !laptop ? 'Find a team' : 'Find a player or team',
-      onChanged: () => _pick(() {}),
-    );
-    final head = StatsTotal(
-      category: _category,
-      total: stats.total(_category),
-      line:
-          '${_category.unit} · ${_side.fullLabel}'
-          '${_comp == StatComp.all ? '' : ' ${_comp.label}'}',
-    );
+    final head = StatsTotal(category: _category, total: stats.total(_category));
     final players = _category == StatCategory.cleanSheets
         ? 'Goalkeepers'
         : 'Players';
@@ -233,12 +327,7 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: head),
-              SizedBox(width: 320, child: search),
-            ],
-          ),
+          head,
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -269,18 +358,37 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
         ],
       );
     }
+    final who = StatsSwitch(
+      left: players,
+      right: 'Teams',
+      onRight: _teams,
+      onChanged: (teams) => _pick(() => _teams = teams),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        head,
-        StatsSwitch(
-          left: players,
-          right: 'Teams',
-          onRight: _teams,
-          onChanged: (teams) => _pick(() => _teams = teams),
+        LayoutBuilder(
+          builder: (context, box) {
+            // Large text on a narrow phone: the switch goes under the total
+            final room =
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+            return room < 270
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [head, const SizedBox(height: 8), who],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: head),
+                      const SizedBox(width: 9),
+                      SizedBox(
+                        width: math.min(194, box.maxWidth * 0.56),
+                        child: who,
+                      ),
+                    ],
+                  );
+          },
         ),
-        const SizedBox(height: 10),
-        search,
         const SizedBox(height: 8),
         list(teams: _teams),
       ],
