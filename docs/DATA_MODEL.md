@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.112 (HT7 Season stats, HT8 Share pictures and SS-A changed no data or rules), matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.113 (HT7 Season stats, HT8 Share pictures, SS-A and SS-B changed no data or rules), matches the rules after step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1132,6 +1132,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 27 Dec 2026 | v2.113 (SS-B): no data or rules change. The screens the FA Home search finds are a list in the app (`home_screens.dart`) |
 | 27 Dec 2026 | v2.112 (SS-A): no data or rules change. Season stats' new layout; the search on Overview adds up the same rankings. Recent results shows the score as saved, home team first |
 | 27 Dec 2026 | v2.111 (HT8): no data or rules change. The pictures to share are worked out from the same numbers as Season stats and are never stored. Matches = played, or decided by the FA. A half's goals follow the match's own halves (U13 25 minutes, U15 40, others 45); extra time is in neither half. Penalties awarded = scored + missed; red cards include second yellows. |
 | 26 Dec 2026 | v2.110 (HT7): no data or rules change. Season stats is worked out from the approved `matchReports` and the `fixtures`: goals, cards and clean sheets as played; wins and draws from `MatchResult.counted`; a goalkeeper's clean sheet only when they started and were still on at the end. Postponements are already recorded in `fixtures/{id}/history`. |

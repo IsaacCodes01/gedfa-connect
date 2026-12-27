@@ -634,6 +634,11 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**SS-B FA Home search finds screens** (no rules to deploy)
+- [ ] Type "sta": Screens come first, then Players, Teams and Matches; tap Season stats: it opens, ← goes back to Home
+- [ ] "SEASON", "scorers", "log out" find a screen; "Fees collected" opens only the teams that owe
+- [ ] A player ID, #10, an official's name and "AFR v POT" still find what they did before
+
 **SS-A Season stats, new layout** (no rules to deploy)
 - [ ] Goals on an iPhone 8: 6 names without scrolling; the two slim dropdowns are easy to tap
 - [ ] 🔍 opens the field; part of a name in small letters finds it, in gold; ✕ clears it and the dropdown is back

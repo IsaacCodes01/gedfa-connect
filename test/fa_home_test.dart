@@ -1309,6 +1309,35 @@ void main() {
     expect(_page(router), Routes.adminJuvenileChild('p2'));
   });
 
+  testWidgets('search: a screen by part of a word, any capitals; it opens', (
+    tester,
+  ) async {
+    final router = await _pump(tester, _normal);
+    Future<void> type(String words) async {
+      await tester.enterText(find.byType(TextField), words);
+      await tester.pumpAndSettle();
+    }
+
+    double y(String heading) => tester.getTopLeft(find.text(heading)).dy;
+
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await type('STA');
+    // Screens, Players, Teams, Matches: the headings in this order
+    expect(y('Screens'), lessThan(y('Teams')));
+    expect(y('Teams'), lessThan(y('Matches')));
+    await _picture(tester, 'search-screens');
+    await type('ko');
+    expect(find.text('Screens'), findsNothing);
+    expect(find.text('Players'), findsOneWidget);
+    await type('xyz');
+    expect(find.textContaining('a match or a screen'), findsOneWidget);
+    await type('son sta');
+    await tester.tap(find.text('Season stats', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminStats);
+  });
+
   testWidgets('a laptop: the box, Ctrl K, Esc', (tester) async {
     await _pump(
       tester,

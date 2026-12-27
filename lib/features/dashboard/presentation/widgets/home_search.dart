@@ -6,6 +6,7 @@ import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/core/widgets/floating_search.dart';
+import 'package:gedfa_connect/features/dashboard/domain/home_screens.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
@@ -19,9 +20,10 @@ import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 
-const homeSearchHint = 'Find a team, player or match';
+const homeSearchHint = 'Find a team, player, match or screen';
 
-/// What the FA's Home finds for [query] (HT6): players by name, ID or
+/// What the FA's Home finds for [query] (HT6; the screens first since
+/// Season Stats 2, B): screens and tiles by name; players by name, ID or
 /// #number; teams by name, town or one of their officials; matches by
 /// team ("AFR v POT") or by an official of the match, the nearest date
 /// first. [open] gets the route of the one that is tapped.
@@ -88,6 +90,14 @@ List<SearchSuggestion> homeSuggestions(
   foundMatches.sort((a, b) => away(a.$1).compareTo(away(b.$1)));
 
   return [
+    for (final s in searchScreens(query))
+      SearchSuggestion(
+        group: 'Screens',
+        title: s.title,
+        subtitle: s.place,
+        leading: AccentIcon(icon: s.icon, tone: AccentTone.gold),
+        onTap: () => open(s.route(DateTime.now().millisecondsSinceEpoch)),
+      ),
     for (final p in players.where((p) => p.matches(query)).take(5))
       SearchSuggestion(
         group: 'Players',
@@ -150,7 +160,7 @@ class _HomeSearchState extends ConsumerState<HomeSearch> {
     onClose: widget.onClose,
     onOutside: widget.onOutside,
     maxPanelHeight: 560,
-    noMatchHint: 'Search by a team, a player, an official or a match.',
+    noMatchHint: 'Try a team, a player, an official, a match or a screen.',
     suggestions: homeSuggestions(
       _query,
       players: ref.watch(allPlayersProvider).value ?? const [],
