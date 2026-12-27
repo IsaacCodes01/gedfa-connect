@@ -13,12 +13,14 @@ void main() {
     expect(AppIcons.pictureOf(AppIcons.fixtures), 'assets/images/calendar.png');
     expect(AppIcons.pictureOf(AppIcons.players), 'assets/images/passing.png');
     expect(AppIcons.pictureOf(AppIcons.profiles), 'assets/images/resume.png');
+    expect(AppIcons.pictureOf(AppIcons.standings), 'assets/images/ladder.png');
     expect(AppIcons.pictureOf(Icons.home_rounded), isNull);
     for (final picture in [
       'assets/images/football-club.png',
       'assets/images/calendar.png',
       'assets/images/passing.png',
       'assets/images/resume.png',
+      'assets/images/ladder.png',
     ]) {
       expect(File(picture).existsSync(), isTrue, reason: picture);
     }

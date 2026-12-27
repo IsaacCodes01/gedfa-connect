@@ -467,7 +467,12 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
                     _FormCard(
                       label: team == null
                           ? shown.label
-                          : '${team.sideName(shown)} · ${shown.label}',
+                          : [
+                              team.sideName(shown),
+                              shown.label,
+                              if (shown == Competition.juvenile)
+                                ?view.ageGroup?.label,
+                            ].join(' · '),
                       played: FixtureList.results.pick(allShown, now),
                       teamId: teamId,
                     ),
@@ -495,8 +500,9 @@ class _TeamFixturesScreenState extends ConsumerState<TeamFixturesScreen> {
 }
 
 /// The team's Results card (MT-g, mockup MT4b): its last five results as
-/// W / D / L circles, newest on the right ("?" until the referee's reports
-/// are approved in Phase 4), and how many it has played.
+/// W / D / L circles, newest on the right ("?" until the referee sends the
+/// report), then played, won, drawn and lost. "To come" is only there while
+/// a played match has no score that counts yet.
 class _FormCard extends StatelessWidget {
   const _FormCard({
     required this.label,
@@ -513,6 +519,11 @@ class _FormCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final last = played.take(5).toList().reversed.toList();
+    final marks = [
+      for (final f in played) ResultMark.of(f, teamId, f.result?.counted),
+    ];
+    int count(ResultMark? mark) => marks.where((m) => m == mark).length;
+    final toCome = count(null);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: SummaryCard(
@@ -534,11 +545,11 @@ class _FormCard extends StatelessWidget {
         ),
         glass: [
           GlassFact(number: '${played.length}', word: 'played'),
-          const GlassFact(
-            number: "Results come with the referee's report",
-            word: 'after Phase 4',
-            flex: 3,
-          ),
+          GlassFact(number: '${count(ResultMark.win)}', word: 'won'),
+          GlassFact(number: '${count(ResultMark.draw)}', word: 'drawn'),
+          GlassFact(number: '${count(ResultMark.loss)}', word: 'lost'),
+          if (toCome > 0)
+            GlassFact(number: '$toCome', word: 'to come', gold: true),
         ],
       ),
     );

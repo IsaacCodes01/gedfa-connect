@@ -634,6 +634,12 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**SS-E Results card and the ladder** (no rules to deploy)
+- [ ] Team › Fixtures › Results: the blue card shows played, won, drawn, lost; they agree with the W / D / L of the matches under it
+- [ ] A played match without a report: a gold "to come" box; it goes when the referee sends the report
+- [ ] Juvenile, then U15: the card's name says U15 and counts only those matches
+- The ladder can be seen when the Standings tile comes (Phase 5)
+
 **SS-D Season stats for teams and referees** (deploy `firestore:rules` first, then press Repair once)
 - [ ] FA: Season stats shows the same numbers as before
 - [ ] FA: approve a report: its goals show in Season stats straight away

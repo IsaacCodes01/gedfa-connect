@@ -26,12 +26,17 @@ abstract final class AppIcons {
   /// The team's Profiles tab (resume.png: a profile sheet and a pencil).
   static const profiles = IconData(0xE004, fontFamily: _family);
 
+  /// The Standings tile (ladder.png, Season Stats 2 E): climbing the table.
+  /// Never bars or stairs (Isaac). The tile comes with the table (Phase 5).
+  static const standings = IconData(0xE005, fontFamily: _family);
+
   /// The picture behind [icon], or null for a normal icon.
   static String? pictureOf(IconData icon) => switch (icon) {
     teamCrest => 'assets/images/football-club.png',
     fixtures => 'assets/images/calendar.png',
     players => 'assets/images/passing.png',
     profiles => 'assets/images/resume.png',
+    standings => 'assets/images/ladder.png',
     _ => null,
   };
 }

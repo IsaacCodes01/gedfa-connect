@@ -1,6 +1,9 @@
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
@@ -13,6 +16,7 @@ import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
 import 'package:gedfa_connect/features/fixtures/domain/cup_changes.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
+import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/fixtures/domain/postpone_job.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/competitions_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/cup_form_screen.dart';
@@ -37,6 +41,9 @@ import 'package:gedfa_connect/features/people/domain/member.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/glance_tiles.dart';
+import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 
@@ -78,6 +85,8 @@ Fixture _match(
   Competition category = Competition.division,
   AgeGroup? group,
   String? note,
+  bool atHome = true,
+  MatchResult? result,
 }) => Fixture(
   id: id,
   season: '2026-27',
@@ -85,8 +94,9 @@ Fixture _match(
   category: category,
   ageGroup: group,
   round: round,
-  home: _aps,
-  away: _gry,
+  home: atHome ? _aps : _gry,
+  away: atHome ? _gry : _aps,
+  result: result,
   kits: MatchKits(
     home: _kit(KitSlot.home, const Color(0xFF7A1F2B)),
     away: _kit(KitSlot.away, Colors.white),
@@ -220,6 +230,27 @@ final _cups = [
   ),
 ];
 
+/// `FIXTURES_OUT=<folder>` saves what is on the screen.
+Future<void> _picture(WidgetTester tester, String name) async {
+  final folder = Platform.environment['FIXTURES_OUT'];
+  if (folder == null) return;
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await tester.pump();
+  await tester.runAsync(() async {
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(
+      Offset.zero & tester.view.physicalSize,
+      pixelRatio: 2,
+    );
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$folder/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
 Future<void> _pump(
   WidgetTester tester,
   Widget screen,
@@ -227,6 +258,7 @@ Future<void> _pump(
   Brightness brightness, {
   double textScale = 1,
   Map<String, PostponeJob> jobs = const {},
+  List<Fixture>? mine,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -254,7 +286,9 @@ Future<void> _pump(
                 : null,
           ),
         ),
-        myFixturesProvider.overrideWith((ref) => Stream.value(_fixtures)),
+        myFixturesProvider.overrideWith(
+          (ref) => Stream.value(mine ?? _fixtures),
+        ),
         // Officials (3.5a): m1 has its referee and commissioner
         matchOfficialsProvider.overrideWith(
           (ref, id) =>
@@ -718,6 +752,52 @@ void main() {
       });
     }
   }
+  // SS-E: the picture the Standings tile gets with the table (Phase 5)
+  for (final brightness in Brightness.values) {
+    testWidgets('the ladder on a Home tile, $brightness', (tester) async {
+      await _pump(
+        tester,
+        Center(
+          child: Row(
+            children: [
+              for (final (icon, words) in [
+                (AppIcons.standings, 'Standings'),
+                (AppIcons.players, 'Division players'),
+              ])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: GlanceTile(
+                      icon: icon,
+                      tone: AccentTone.violet,
+                      value: 3,
+                      valueText: icon == AppIcons.standings ? '3rd' : null,
+                      label: words,
+                      detail: 'Division · 14 points',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const Size(375, 260),
+        brightness,
+      );
+      // The square and the faint one in the corner
+      final ladders = tester
+          .widgetList<ImageIcon>(find.byType(ImageIcon))
+          .where(
+            (i) =>
+                (i.image! as AssetImage).assetName ==
+                'assets/images/ladder.png',
+          );
+      expect(ladders.map((i) => i.size), containsAll([72.0]));
+      expect(ladders, hasLength(2));
+      expect(tester.takeException(), isNull);
+      await _picture(tester, 'ladder-${brightness.name}');
+    });
+  }
+
   testWidgets('HT4: All results on Home opens the Results list', (
     tester,
   ) async {
@@ -730,6 +810,67 @@ void main() {
     expect(find.text('Result to come'), findsOneWidget);
     expect(find.byKey(const ValueKey('nextMatch')), findsNothing);
   });
+
+  // Isaac, 27 Dec 2026: the card still said "after Phase 4"
+  for (final (width, scale) in [(375.0, 1.0), (320.0, 1.3)]) {
+    testWidgets('Results card: won, drawn and lost, $width wide', (
+      tester,
+    ) async {
+      Fixture played(String id, int days, MatchResult? r, {bool home = true}) =>
+          _match(
+            id,
+            round: days,
+            from: Duration(days: -days),
+            atHome: home,
+            result: r,
+          );
+      MatchResult score(int h, int a, {String ending = 'fullTime'}) =>
+          MatchResult(score: (home: h, away: a), ending: ending);
+      Future<void> open(List<Fixture> mine) => _pump(
+        tester,
+        TeamFixturesScreen(list: FixtureList.results, opened: '${mine.length}'),
+        Size(width, 1600),
+        Brightness.light,
+        textScale: scale,
+        mine: mine,
+      );
+      Finder box(String number, String word) => find.ancestor(
+        of: find.text(word),
+        matching: find.byWidgetPredicate(
+          (w) => w is GlassFact && w.number == number,
+        ),
+      );
+
+      final done = [
+        played('a', 6, score(2, 0)),
+        // Won away: the score stays home team first
+        played('b', 5, score(0, 1), home: false),
+        played('c', 4, score(1, 1)),
+        played('d', 3, score(3, 1), home: false),
+      ];
+      await open(done);
+      expect(box('4', 'played'), findsOneWidget);
+      expect(box('2', 'won'), findsOneWidget);
+      expect(box('1', 'drawn'), findsOneWidget);
+      expect(box('1', 'lost'), findsOneWidget);
+      expect(find.text('to come'), findsNothing);
+      expect(find.textContaining('Phase'), findsNothing);
+      await _picture(tester, 'results-card-${width.round()}');
+
+      // No report yet, and one the FA still has to decide
+      await tester.pumpWidget(const SizedBox());
+      await open([
+        ...done,
+        played('e', 2, null),
+        played('f', 1, score(1, 0, ending: 'abandoned')),
+      ]);
+      expect(box('6', 'played'), findsOneWidget);
+      expect(box('2', 'won'), findsOneWidget);
+      expect(box('2', 'to come'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _picture(tester, 'results-card-to-come-${width.round()}');
+    });
+  }
 
   testWidgets("A cup's page with large text on a small phone", (tester) async {
     await _pump(

@@ -69,8 +69,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         'FA admins approve teams and players. Only the chairman can '
             'invite or remove FA officials.',
       _Tab.referees =>
-        'Referees will see their assigned matches and send '
-            'match reports (Phase 4).',
+        'Referees see the matches they are appointed to and send the '
+            'match reports.',
       _Tab.invited =>
         'Invitations wait until the person signs up with that '
             'email and accepts. Tap one to share it again or cancel it.',

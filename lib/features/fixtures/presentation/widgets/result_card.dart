@@ -49,7 +49,7 @@ const _months = [
 /// to come: a navy date strip on the left, the two teams on two rows with
 /// their scores (the winner bold, its score in a navy box; gold in dark
 /// mode), then the ground. On the right FT for the FA, or the team's W /
-/// D / L in a circle. Until the referee's report is approved (Phase 4)
+/// D / L in a circle. Until the referee's report is sent
 /// the scores are "–", with a gold "Result to come" tag and "—" / "?".
 class ResultCard extends StatelessWidget {
   const ResultCard({

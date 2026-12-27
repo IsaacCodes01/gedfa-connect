@@ -470,8 +470,7 @@ class GlassFact extends StatelessWidget {
   });
 
   /// How wide, next to the other boxes (1 = the same). A wide box shows
-  /// [number] as words that may take two lines (MT-g: "Results come with
-  /// the referee's report").
+  /// [number] as words that may take two lines.
   final int flex;
 
   final String number;
