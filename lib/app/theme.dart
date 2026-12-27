@@ -193,6 +193,11 @@ class AppColors {
   // Season stats (HT7), always on navy: away sides, the quiet words
   static const statBlue = Color(0xFF8FC4FA);
   static const onNavySoft = Color(0xFFC5D6EA);
+
+  // The pictures to share (HT8)
+  static const pictureNight = Color(0xFF0B1F38);
+  static const pictureSide = Color(0x80050E1B);
+  static const pictureBlue = Color(0xFF1E6FC4);
   static const darkHeroGradient = [
     Color(0xFF081A30),
     heroDark,

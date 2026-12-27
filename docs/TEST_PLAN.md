@@ -634,6 +634,16 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**HT8 Share pictures** (no rules to deploy; rebuild the Android app, it has a new package)
+- [ ] On Season stats tap the **share icon** at the top right. "Share a picture" slides up with a preview.
+- [ ] Choose another matchday: the picture changes. A matchday with a match missing shows a yellow note.
+- [ ] Tap **General stats**: 16 boxes. The numbers agree with the page's Overview.
+- [ ] Close it, tap U15 and League, open it again: the picture says "Juvenile U15 · League".
+- [ ] On a phone tap **Share** and send it on WhatsApp: a sharp picture with GEDFA's logo.
+- [ ] Tap **Download PNG**: the file is in your downloads.
+- [ ] In a browser that can't share, only Download PNG shows.
+- [ ] Before the first report is approved the share icon is pale and does nothing.
+
 ## Known and accepted
 
 - Season stats: a card for a coach or manager counts for the team and the totals, not in the players' list.

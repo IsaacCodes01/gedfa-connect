@@ -64,11 +64,15 @@ class StatsHeader extends StatelessWidget {
     required this.title,
     required this.line,
     required this.fallback,
+    this.action,
   });
 
   final String title;
   final String line;
   final String fallback;
+
+  /// Right: Share (HT8).
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -95,15 +99,7 @@ class StatsHeader extends StatelessWidget {
             ),
             child: Row(
               children: [
-                IconButtonTheme(
-                  data: IconButtonThemeData(
-                    style: IconButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.white.withValues(alpha: 0.14),
-                    ),
-                  ),
-                  child: AppBackButton(fallback: fallback),
-                ),
+                _glass(AppBackButton(fallback: fallback)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -128,6 +124,10 @@ class StatsHeader extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (action case final a?) ...[
+                  const SizedBox(width: 12),
+                  _glass(a),
+                ],
               ],
             ),
           ),
@@ -135,6 +135,18 @@ class StatsHeader extends StatelessWidget {
       ),
       const FlagStripe(height: 4),
     ],
+  );
+
+  static Widget _glass(Widget button) => IconButtonTheme(
+    data: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white.withValues(alpha: 0.4),
+        backgroundColor: Colors.white.withValues(alpha: 0.14),
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.08),
+      ),
+    ),
+    child: button,
   );
 }
 

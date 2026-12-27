@@ -1,8 +1,10 @@
 // HT7: Season stats (mockup ht-home-screens.html, Season stats): the
 // numbers, full rankings with shared places, the dropdown, the filters, the
-// search and the names that load while scrolling.
+// search and the names that load while scrolling. HT8: the two pictures to
+// share, their numbers and the PNG itself.
 // To look at the screens: SEASON_STATS_OUT=folder flutter test this file
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
+import 'package:gedfa_connect/core/utils/picture_out.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_card.dart';
 import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
@@ -25,7 +28,9 @@ import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_leaders.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
@@ -77,13 +82,14 @@ Fixture _match(
   MatchResult? result,
   FixtureStatus status = FixtureStatus.scheduled,
   DateTime? at,
+  int round = 1,
 }) => Fixture(
   id: id,
   season: '2026-27',
   competitionId: competition,
   category: group == null ? Competition.division : Competition.juvenile,
   ageGroup: group,
-  round: 1,
+  round: round,
   home: _side(home),
   away: _side(away),
   kits: MatchKits(
@@ -123,12 +129,13 @@ MatchEvent _goal(
   String player, {
   GoalKind kind = GoalKind.open,
   String? assist,
+  int minute = 20,
 }) => MatchEvent(
   id: 0,
   type: MatchEventType.goal,
   teamId: player.substring(0, 3),
   playerId: player,
-  minute: 20,
+  minute: minute,
   goal: kind,
   assistId: assist,
 );
@@ -159,6 +166,7 @@ MatchEvent _card(
   String competition = '2026-27_division-league',
   ReportEnd end = const ReportEnd(),
   MatchScore? awarded,
+  int round = 1,
 }) {
   final report = MatchReport(
     fixtureId: id,
@@ -176,6 +184,7 @@ MatchEvent _card(
       away: away,
       group: group,
       competition: competition,
+      round: round,
       result: MatchResult(
         score: (home: h, away: a),
         isApproved: true,
@@ -238,11 +247,12 @@ final _season = () {
         '$t${5 + next(7)}',
         kind: kind,
         assist: kind.canHaveAssist && next(3) > 0 ? '$t${2 + next(3)}' : null,
+        minute: 5 + (i * 17 + kind.index * 31) % 85,
       );
     }
 
     played.add(
-      _played('m$i', home: home, away: away, [
+      _played('m$i', home: home, away: away, round: i ~/ 6 + 1, [
         for (var g = next(4); g > 0; g--) goal(home),
         for (var g = next(3); g > 0; g--) goal(away),
         for (var c = next(3); c > 0; c--)
@@ -273,10 +283,11 @@ final _season = () {
   return (
     played: played,
     others: [
-      for (var i = 0; i < 13; i++) _match('t$i', at: DateTime(2027, 2, i + 1)),
+      for (var i = 0; i < 13; i++)
+        _match('t$i', round: 7 + i ~/ 5, at: DateTime(2027, 2, i + 1)),
       for (var i = 0; i < 3; i++)
-        _match('p$i', status: FixtureStatus.postponed),
-      _match('c0', status: FixtureStatus.cancelled),
+        _match('p$i', round: 9, status: FixtureStatus.postponed),
+      _match('c0', round: 9, status: FixtureStatus.cancelled),
     ],
   );
 }();
@@ -291,6 +302,7 @@ Future<GoRouter> _pump(
   List<(Fixture, MatchReport)>? played,
   List<Fixture>? others,
   bool refused = false,
+  PictureOut? out,
   String at = Routes.adminStats,
 }) async {
   tester.view
@@ -340,6 +352,7 @@ Future<GoRouter> _pump(
         ),
         seasonCupsProvider.overrideWith((ref) => Stream.value([_gala])),
         allPlayersProvider.overrideWith((ref) => Stream.value([])),
+        pictureOutProvider.overrideWithValue(out ?? _FakeOut()),
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
@@ -361,6 +374,79 @@ Future<GoRouter> _pump(
   _noError(tester);
   return router;
 }
+
+/// The phone's share list and downloads, on paper.
+class _FakeOut extends PictureOut {
+  _FakeOut({this.canShare = true, this.fails = false, this.chooses = true});
+
+  @override
+  final bool canShare;
+  final bool fails;
+  final bool chooses;
+  final sent = <(String, String, Uint8List)>[];
+
+  Future<bool> _take(String how, String name, Uint8List png) async {
+    if (fails) throw StateError('no');
+    sent.add((how, name, png));
+    return chooses;
+  }
+
+  @override
+  Future<bool> share(Uint8List png, String name, {Rect? from}) =>
+      _take('share', name, png);
+
+  @override
+  Future<bool> save(Uint8List png, String name) => _take('save', name, png);
+}
+
+/// The picture is made for real: wait until Download can be pressed.
+Future<void> _made(WidgetTester tester) async {
+  bool ready() =>
+      tester
+          .widget<ButtonStyleButton>(
+            find.byKey(const ValueKey('downloadPicture')),
+          )
+          .onPressed !=
+      null;
+  for (var i = 0; i < 100 && !ready(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  expect(ready(), isTrue, reason: 'the picture was never made');
+  await tester.pumpAndSettle();
+  _noError(tester);
+}
+
+Future<void> _openShare(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Share a picture'));
+  await tester.pumpAndSettle();
+  await _made(tester);
+}
+
+Future<void> _press(WidgetTester tester, Finder what) async {
+  await tester.ensureVisible(what);
+  await tester.pumpAndSettle();
+  await tester.tap(what);
+  await tester.pumpAndSettle();
+  _noError(tester);
+}
+
+void _keep(String name, Uint8List png) {
+  final out = Platform.environment['SEASON_STATS_OUT'];
+  if (out != null) {
+    File('$out/$name')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(png);
+  }
+}
+
+/// "Goals 3" for every box.
+Map<String, int> _boxes(StatsPicture p) => {
+  for (final row in p.rows)
+    for (final b in row) b.label: b.count,
+};
 
 void _noError(WidgetTester tester) {
   final error = tester.takeException();
@@ -579,6 +665,237 @@ void main() {
     });
   });
 
+  group('The pictures to share (HT8)', () {
+    StatsPicture general(SeasonStats s, {StatComp comp = StatComp.league}) =>
+        StatsPicture.general(
+          s,
+          side: StatSide.division,
+          comp: comp,
+          season: '2026/27',
+        );
+    StatsPicture day(
+      SeasonStats s,
+      int round, {
+      StatComp comp = StatComp.league,
+    }) => StatsPicture.matchday(
+      s,
+      round: round,
+      side: StatSide.division,
+      comp: comp,
+      season: '2026/27',
+    );
+
+    test('one matchday: only its matches, and it says what is missing', () {
+      final s = _stats(
+        [
+          _played('a', [_goal('OJO9'), _goal('RUF9'), _goal('OJO9')], round: 1),
+          _played('b', [_goal('RUF9')], round: 2),
+          _played('c', [], round: 2),
+          _played('g', [_goal('OJO9')], round: 2, competition: 'gala1'),
+        ],
+        others: [_match('d', round: 2), _match('e', round: 3)],
+      );
+      expect([for (final d in s.matchdays) d.round], [2, 1]);
+      // "All" means the league: a Gala has no matchday 2
+      final two = day(s, 2, comp: StatComp.all);
+      expect(two.competition, 'Division · League');
+      expect(_boxes(two), {
+        'Matches': 2,
+        'Home wins': 0,
+        'Away wins': 1,
+        'Draws': 1,
+        'Goals': 1,
+        'Home goals': 0,
+        'Away goals': 1,
+      });
+      expect(two.missing, 1);
+      expect(day(s, 1).missing, 0);
+      expect(_boxes(day(s, 1))['Home goals'], 2);
+      expect(two.fileName, 'gedfa-matchday-2-division-league-2026-27.png');
+    });
+
+    test('the halves: 45 is the first, 46 the second; extra time neither', () {
+      final s = _stats([
+        _played('a', [
+          for (final m in [1, 45, 46, 90, 91, 120]) _goal('OJO9', minute: m),
+        ]),
+      ]);
+      expect((s.goalsInHalf(1), s.goalsInHalf(2), s.goals), (2, 2, 6));
+      // U13 play 25 minutes each way
+      final small = _stats(side: StatSide.u13, [
+        _played('b', group: AgeGroup.u13, [
+          for (final m in [25, 26, 45]) _goal('OJO9', minute: m),
+        ]),
+      ]);
+      expect((small.goalsInHalf(1), small.goalsInHalf(2)), (1, 2));
+    });
+
+    test('general: red counts second yellows, awarded = scored + missed', () {
+      final s = _stats([
+        _played('a', [
+          _goal('OJO9', kind: GoalKind.penalty),
+          _goal('RUF4', kind: GoalKind.own),
+          const MatchEvent(
+            id: 0,
+            type: MatchEventType.miss,
+            teamId: 'OJO',
+            playerId: 'OJO9',
+            minute: 60,
+          ),
+          _card('RUF', 'RUF5'),
+          _card('RUF', 'RUF5', minute: 70),
+          _card('OJO', 'OJO3', red: true),
+        ]),
+      ]);
+      final b = _boxes(general(s));
+      expect(b['Penalties awarded'], 2);
+      expect(b['Penalties scored'], 1);
+      expect(b['Penalties missed'], 1);
+      expect(b['Own goals'], 1);
+      expect(b['Red cards'], 2);
+      expect(b['Yellow cards'], s.yellows);
+      expect(general(s).rows.map((r) => r.length), [4, 4, 4, 4]);
+    });
+
+    test('awarded by the FA: Matches = wins + draws; the goals stay', () {
+      final s = _stats([
+        _played('a', [_goal('OJO9')], awarded: (home: 0, away: 3)),
+        _played(
+          'b',
+          [],
+          end: const ReportEnd(ending: MatchEnding.noShow),
+          awarded: (home: 3, away: 0),
+        ),
+      ]);
+      final b = _boxes(general(s));
+      expect(b['Matches'], 2);
+      expect(b['Home wins']! + b['Away wins']! + b['Draws']!, 2);
+      expect((b['Away wins'], b['Goals'], b['Home goals']), (1, 1, 1));
+    });
+
+    test('"After matchday 2" only when nothing before it is missing', () {
+      final two = [_played('a', []), _played('b', [], round: 2)];
+      expect(general(_stats(two)).sideSmall, 'After matchday 2');
+      expect(general(_stats(two), comp: StatComp.all).sideSmall, 'So far');
+      final gap = _stats(two, others: [_match('c')]);
+      expect(general(gap).sideSmall, 'So far');
+      final later = _stats(two, others: [_match('c', round: 3)]);
+      expect(general(later).sideSmall, 'After matchday 2');
+    });
+  });
+
+  testWidgets('Share a picture: a real PNG of 1080 × 1350', (tester) async {
+    final out = _FakeOut();
+    await _pump(tester, out: out);
+    await _openShare(tester);
+    await _picture(tester, 'share-matchday');
+    expect(find.textContaining('It follows the filters'), findsOneWidget);
+    expect(find.textContaining('Matchday 6 · '), findsOneWidget);
+    expect(find.textContaining("counted"), findsNothing);
+
+    await _press(tester, find.text('Share'));
+    await _press(tester, find.text('General stats'));
+    expect(find.byKey(const ValueKey('pictureMatchday')), findsNothing);
+    await _made(tester);
+    await _picture(tester, 'share-general');
+    await _press(tester, find.text('Download PNG'));
+    expect(find.text('Saved. Look in your downloads.'), findsOneWidget);
+
+    expect(
+      [for (final s in out.sent) (s.$1, s.$2)],
+      [
+        ('share', 'gedfa-matchday-6-division-league-2026-27.png'),
+        ('save', 'gedfa-general-stats-division-2026-27.png'),
+      ],
+    );
+    for (final (_, name, png) in out.sent) {
+      _keep(name, png);
+      expect(png.sublist(1, 4), 'PNG'.codeUnits);
+      final size = ByteData.sublistView(png);
+      expect((size.getUint32(16), size.getUint32(20)), (1080, 1350));
+    }
+    expect(out.sent.first.$3, isNot(out.sent.last.$3));
+  });
+
+  testWidgets('another matchday makes another picture', (tester) async {
+    final out = _FakeOut();
+    await _pump(tester, out: out);
+    await _openShare(tester);
+    await _press(tester, find.byKey(const ValueKey('pictureMatchday')));
+    await _picture(tester, 'share-matchday-menu');
+    await _press(tester, find.byKey(const ValueKey('picture-matchday-2')));
+    await _made(tester);
+    await _press(tester, find.text('Share'));
+    expect(out.sent.single.$2, contains('matchday-2-'));
+    expect(
+      tester
+          .widget<StatsPictureView>(find.byType(StatsPictureView))
+          .picture
+          .side,
+      'Matchday 2',
+    );
+  });
+
+  testWidgets('a browser that cannot share: only Download PNG', (tester) async {
+    await _pump(
+      tester,
+      size: const Size(1200, 900),
+      out: _FakeOut(canShare: false),
+    );
+    await _openShare(tester);
+    await _picture(tester, 'share-laptop');
+    expect(find.text('Download PNG'), findsOneWidget);
+    expect(find.text('Share'), findsNothing);
+  });
+
+  testWidgets('failed: it says so; closed without choosing: nothing', (
+    tester,
+  ) async {
+    await _pump(tester, out: _FakeOut(fails: true));
+    await _openShare(tester);
+    await _press(tester, find.text('Share'));
+    expect(find.textContaining('could not be shared'), findsOneWidget);
+    await _press(tester, find.text('Download PNG'));
+    expect(find.textContaining('could not be saved'), findsOneWidget);
+
+    await _pump(tester, out: _FakeOut(chooses: false));
+    await _openShare(tester);
+    await _press(tester, find.text('Download PNG'));
+    expect(find.textContaining('Saved'), findsNothing);
+  });
+
+  testWidgets('a match of the matchday is missing: a note', (tester) async {
+    await _pump(tester, played: [_played('a', [])], others: [_match('b')]);
+    await _openShare(tester);
+    expect(
+      find.textContaining("1 match of this matchday isn't counted"),
+      findsOneWidget,
+    );
+    await _picture(tester, 'share-missing');
+  });
+
+  testWidgets('only cup matches: General stats, no matchday', (tester) async {
+    await _pump(
+      tester,
+      played: [_played('a', competition: 'gala1', [])],
+      others: [],
+    );
+    await _openShare(tester);
+    expect(find.text('Matchday facts'), findsNothing);
+    expect(find.byKey(const ValueKey('pictureMatchday')), findsNothing);
+  });
+
+  testWidgets('nothing approved yet: nothing to share', (tester) async {
+    await _pump(tester, played: [], others: []);
+    final button = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.share_rounded),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('the card on Home opens the page, ← goes back', (tester) async {
     final router = await _pump(tester, at: Routes.adminHome);
     await tester.tap(find.text('Open'));
@@ -736,6 +1053,10 @@ void main() {
     testWidgets('nothing overflows, dark: $name', (tester) async {
       await _pump(tester, size: size, text: text, look: Brightness.dark);
       await _picture(tester, '$name-dark');
+      await _openShare(tester);
+      await _picture(tester, '$name-dark-share');
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
       final page = find.byType(SingleChildScrollView).first;
       for (var i = 0; i < 9; i++) {
         await tester.drag(page, const Offset(0, -500));

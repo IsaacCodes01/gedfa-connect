@@ -1,7 +1,9 @@
 import 'package:gedfa_connect/features/fixtures/domain/cup.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_calendar.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
@@ -115,6 +117,29 @@ class SeasonStats {
     );
   }
 
+  /// Only the matches that pass [test] (one matchday, only the league).
+  SeasonStats only(bool Function(Fixture) test) => SeasonStats._(
+    [
+      for (final f in fixtures)
+        if (test(f)) f,
+    ],
+    [
+      for (final m in _reports)
+        if (test(m.$1)) m,
+    ],
+    _sides,
+    _now,
+  );
+
+  /// The matchdays with an approved report, the newest first.
+  List<MatchdayChoice> get matchdays {
+    final rounds = {for (final (f, _) in _reports) f.round};
+    return [
+      for (final m in MatchdayChoice.of(fixtures, _now).reversed)
+        if (rounds.contains(m.round)) m,
+    ];
+  }
+
   /// Every match of the season that fits the filters.
   final List<Fixture> fixtures;
   final List<(Fixture, MatchReport)> _reports;
@@ -151,6 +176,12 @@ class SeasonStats {
 
   int get played => _played.length;
 
+  /// Played, or decided by the FA without being played: wins and draws add
+  /// up to this one.
+  late final int settled = _reports
+      .where((m) => _kickedOff(m.$2) || m.$1.result?.counted != null)
+      .length;
+
   /// A cancelled match will never be played, so it isn't planned.
   late final int planned = fixtures.where((f) => !f.isCancelled).length;
   late final int stillToPlay = fixtures
@@ -177,6 +208,18 @@ class SeasonStats {
 
   int goalsOf(GoalKind kind) =>
       _events.where((e) => e.$2.isGoal && e.$2.goal == kind).length;
+
+  /// Goals of one half, by the length of this match's halves (U13 play 25
+  /// minutes). Extra time belongs to neither.
+  int goalsInHalf(int half) => _played.fold(0, (n, m) {
+    final clock = MatchClock.of(m.$1, extraTime: true);
+    return n +
+        m.$2.events
+            .where((e) => e.isGoal && clock.periodOf(e.minute) == half - 1)
+            .length;
+  });
+
+  int get missedPenalties => _events.where((e) => e.$2.isMiss).length;
 
   // ---------- Results ----------
 

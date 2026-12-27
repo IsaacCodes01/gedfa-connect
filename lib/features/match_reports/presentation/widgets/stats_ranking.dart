@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
@@ -71,7 +72,7 @@ class StatsTotal extends StatelessWidget {
   );
 }
 
-/// Players | Teams on the blue.
+/// Players | Teams on the blue; [onSheet]: on a white (or dark) sheet.
 class StatsSwitch extends StatelessWidget {
   const StatsSwitch({
     super.key,
@@ -79,56 +80,66 @@ class StatsSwitch extends StatelessWidget {
     required this.right,
     required this.onRight,
     required this.onChanged,
+    this.onSheet = false,
   });
 
+  final bool onSheet;
   final String left;
   final String right;
   final bool onRight;
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Row(
-      children: [
-        for (final (label, value) in [(left, false), (right, true)])
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: value == onRight,
-              child: Material(
-                color: value == onRight ? Colors.white : Colors.transparent,
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => onChanged(value),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 36),
-                    alignment: Alignment.center,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: value == onRight
-                            ? AppColors.heroDark
-                            : Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final track = onSheet
+        ? (dark ? AppColors.darkTrack : AppColors.track)
+        : Colors.white.withValues(alpha: 0.12);
+    final fill = onSheet ? scheme.surface : Colors.white;
+    final onInk = onSheet ? scheme.onSurface : AppColors.heroDark;
+    final offInk = onSheet ? scheme.onSurfaceVariant : Colors.white;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: track,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        children: [
+          for (final (label, value) in [(left, false), (right, true)])
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: value == onRight,
+                child: Material(
+                  color: value == onRight ? fill : Colors.transparent,
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onChanged(value),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      alignment: Alignment.center,
+                      child: OneLine(
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: value == onRight ? onInk : offInk,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class StatsSearch extends StatelessWidget {

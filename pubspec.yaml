@@ -59,6 +59,9 @@ dependencies:
   # and the website signs in with Firebase's own Google window.
   google_sign_in_android: ^7.2.20
   google_sign_in_platform_interface: ^3.1.0
+  # The Season stats pictures (HT8): the phone's own share list. Only the
+  # apps use it; the website calls the browser's share itself.
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -83,6 +86,8 @@ flutter:
     - assets/images/
     # BK: one logo per bank, <bankId>.png (subfolders are not included above)
     - assets/images/banks/
+    # The signature at the foot of the pictures to share (HT8)
+    - assets/branding/powered_by_iqolabs_dark.png
     # Poppins and Roboto (google_fonts finds them by file name), Noto Sans
     - assets/fonts/
 

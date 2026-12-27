@@ -11,6 +11,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/season_stats_provider.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/share_picture_sheet.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_overview.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ranking.dart';
@@ -158,6 +159,19 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
               title: 'Season stats',
               line: '${Season.label(Season.current)} · approved reports only',
               fallback: Routes.adminHome,
+              action: IconButton(
+                tooltip: 'Share a picture',
+                // Nothing to show on a picture yet
+                onPressed: value == null || value.isEmpty
+                    ? null
+                    : () => showStatsPictures(
+                        context,
+                        stats: value,
+                        side: _side,
+                        comp: _comp,
+                      ),
+                icon: const Icon(Icons.share_rounded),
+              ),
             ),
             Expanded(child: body),
           ],
