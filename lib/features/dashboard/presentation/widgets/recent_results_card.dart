@@ -26,8 +26,8 @@ enum _Kind {
 }
 
 /// Recent results (HT4): the last five of the side on the pill (Division,
-/// U13…, All), newest first: W / D / L, our score first, the opponent and
-/// a league, cup or gala picture. One side: no pills. A tap opens the match.
+/// U13…, All), newest first: W / D / L, the score (home team first, Isaac,
+/// 27 Dec 2026), the opponent and a league, cup or gala picture. One side: no pills. A tap opens the match.
 class RecentResultsCard extends StatelessWidget {
   const RecentResultsCard({
     super.key,
@@ -154,9 +154,8 @@ class _Chip extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
     final score = f.result!.counted!;
-    final home = f.isHome(teamId);
-    final ours = home ? score.home : score.away;
-    final theirs = home ? score.away : score.home;
+    // The home team's goals first, as on a scoreboard: an away win is 0–1
+    final goals = '${score.home}–${score.away}';
     final mark = ResultMark.of(f, teamId, score)!;
     final tone = switch (mark) {
       ResultMark.win => AccentTone.green,
@@ -172,7 +171,8 @@ class _Chip extends StatelessWidget {
             ResultMark.win => 'Won',
             ResultMark.draw => 'Drew',
             ResultMark.loss => 'Lost',
-          }} $ours–$theirs against $opponent, '
+          }} $goals ${f.isHome(teamId) ? 'at home' : 'away'} '
+          'against $opponent, '
           '${f.competitionLabel} ${kind.label}',
       excludeSemantics: true,
       child: Material(
@@ -215,7 +215,7 @@ class _Chip extends StatelessWidget {
                 ),
                 OneLine(
                   Text(
-                    '$ours–$theirs',
+                    goals,
                     style: const TextStyle(
                       fontSize: 12,
                       height: 1.25,

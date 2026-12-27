@@ -520,8 +520,9 @@ void main() {
       expect(find.text('W'), findsOneWidget);
       expect(find.text('D'), findsOneWidget);
       expect(find.text('L'), findsOneWidget);
-      // Our score first, though we were away
-      expect(find.text('2–1'), findsOneWidget);
+      // The home team first: we won 2–1 away, so it is 1–2
+      expect(find.text('1–2'), findsOneWidget);
+      expect(find.text('2–1'), findsNothing);
       await tester.ensureVisible(find.text('All'));
       await tester.tap(find.text('All'));
       await tester.pumpAndSettle();
