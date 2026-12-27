@@ -1474,6 +1474,45 @@ void main() {
       expect(s.teamSeason('nobody'), isNull);
     });
 
+    test('the clean sheets column: the goalkeeper who stayed on', () {
+      expect(TeamPlayer.columns, [
+        StatCategory.goals,
+        StatCategory.assists,
+        StatCategory.cleanSheets,
+        StatCategory.yellow,
+        StatCategory.red,
+      ]);
+      MatchEvent off(String out, String on) => MatchEvent(
+        id: 0,
+        type: MatchEventType.sub,
+        teamId: 'RUF',
+        playerId: out,
+        onId: on,
+        minute: 60,
+      );
+      final team = _stats([
+        _played('a', [_goal('RUF9')]),
+        _played('b', [], round: 2),
+        // Replaced: nobody gets it, but the team does
+        _played('c', [off('RUF1', 'RUF12')], round: 3),
+        // Conceded one
+        _played('d', [_goal('OJO7')], round: 4),
+      ]).teamSeason('RUF')!;
+      final by = team.players(StatCategory.cleanSheets);
+      expect(
+        (by.first.id, by.first.count(StatCategory.cleanSheets)),
+        ('RUF1', 2),
+      );
+      expect(
+        by.skip(1).every((p) => p.count(StatCategory.cleanSheets) == 0),
+        isTrue,
+      );
+      // It has its own column now: not in the small text too
+      expect(by.first.others, isEmpty);
+      // Goals first, as before
+      expect(team.players().first.id, 'RUF9');
+    });
+
     test('a walkover the FA decided is a win, with no goals', () {
       final s = _stats([
         _played(
@@ -1978,6 +2017,12 @@ void main() {
     expect(order(), [
       for (final p in team.players(StatCategory.yellow)) p.name,
     ]);
+    await _tapKey(tester, 'sort-cleanSheets');
+    expect(order(), [
+      for (final p in team.players(StatCategory.cleanSheets)) p.name,
+    ]);
+    await _picture(tester, 'my-team-clean-sheets');
+    await _tapKey(tester, 'sort-yellow');
 
     // Only the sides it has
     await _tapKey(tester, 'sideDropdown');
@@ -2013,6 +2058,82 @@ void main() {
     await _press(tester, find.byTooltip('Back'));
     expect(find.text('Whole league'), findsOneWidget);
   });
+
+  for (final (size, text) in [
+    (const Size(375, 667), 1.0),
+    (const Size(320, 640), 1.5),
+    (const Size(860, 900), 1.0),
+    (const Size(1366, 900), 1.0),
+  ]) {
+    testWidgets('My team, five columns, long names: ${size.width}, $text', (
+      tester,
+    ) async {
+      final (f, r) = _played('a', [
+        for (var i = 0; i < 12; i++) _goal('RUF9', kind: GoalKind.header),
+        _goal('RUF8', assist: 'RUF7'),
+        _card('RUF', 'RUF6'),
+      ]);
+      const long = {
+        'RUF9': 'Emmanuel Kwabena Boateng-Asante',
+        'RUF8': 'Christopher Nii Lante Quaye',
+      };
+      final squad = r.squads['RUF']!;
+      final named = MatchReport(
+        fixtureId: r.fixtureId,
+        homeId: r.homeId,
+        awayId: r.awayId,
+        events: r.events,
+        end: r.end,
+        squads: {
+          ...r.squads,
+          'RUF': ReportSquad(
+            officials: squad.officials,
+            players: [
+              for (final p in squad.players)
+                ReportPlayer(
+                  id: p.id,
+                  name: long[p.id] ?? p.name,
+                  number: p.number,
+                  starter: p.starter,
+                  goalkeeper: p.goalkeeper,
+                ),
+            ],
+          ),
+        },
+      );
+      await _pump(
+        tester,
+        role: UserRole.teamAdmin,
+        at: '${Routes.teamHome}/stats?view=mine',
+        size: size,
+        text: text,
+        played: [(f, named)],
+        others: [],
+      );
+      _noError(tester);
+      for (final c in TeamPlayer.columns) {
+        final sign = find.byKey(ValueKey('sort-${c.name}'));
+        await tester.ensureVisible(sign);
+        final box = tester.getSize(sign);
+        expect(box.height, 44);
+        expect(box.width, size.width > 1000 ? 58 : greaterThanOrEqualTo(30));
+      }
+      final row = find.byKey(const ValueKey('my-RUF9'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await _picture(tester, 'my-team-long-${size.width.toInt()}');
+      if (text == 1) {
+        // The whole name can be read
+        final name = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('Emmanuel Kwabena Boateng-Asante'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(name.didExceedMaxLines, isFalse);
+      }
+    });
+  }
 
   testWidgets('a referee: the photos of the face check, nothing to share', (
     tester,

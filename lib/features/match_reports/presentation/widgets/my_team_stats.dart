@@ -5,7 +5,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ranking.dart';
 
 /// "My team" on Season stats (Season Stats 2, D): a club's own numbers,
-/// then its players. A tap on the ball, boot or card sorts them.
+/// then its players. A tap on the ball, boot, hand or card sorts them.
 class MyTeamStats extends StatelessWidget {
   const MyTeamStats({
     super.key,
@@ -73,6 +73,7 @@ class MyTeamStats extends StatelessWidget {
       photos: photos,
       by: by,
       onSort: onSort,
+      photo: wide ? 38 : 34,
     );
     return wide
         ? Row(
@@ -198,6 +199,7 @@ class _Players extends StatelessWidget {
     required this.photos,
     required this.by,
     required this.onSort,
+    required this.photo,
   });
 
   final List<TeamPlayer> players;
@@ -205,7 +207,12 @@ class _Players extends StatelessWidget {
   final StatCategory by;
   final ValueChanged<StatCategory> onSort;
 
-  static const _column = 36.0;
+  /// How wide the round photo is.
+  final double photo;
+
+  /// The names come first: 30 on a phone, up to 58 where there is room.
+  static double _columnFor(double width) =>
+      ((width - 240) / TeamPlayer.columns.length).clamp(30, 58);
 
   @override
   Widget build(BuildContext context) {
@@ -216,22 +223,27 @@ class _Players extends StatelessWidget {
         line: 'Goals, assists, cards and clean sheets show here.',
       );
     }
+    return LayoutBuilder(
+      builder: (context, size) => _list(
+        _columnFor(size.maxWidth),
+        largeText: MediaQuery.textScalerOf(context).scale(1) > 1.2,
+      ),
+    );
+  }
+
+  Widget _list(double column, {required bool largeText}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          '${players.length} '
+          '${players.length == 1 ? 'player' : 'players'}. '
+          'Tap a sign to sort',
+          style: const TextStyle(color: AppColors.onNavySoft, fontSize: 12.5),
+        ),
         Row(
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Expanded(
-              child: Text(
-                '${players.length} '
-                '${players.length == 1 ? 'player' : 'players'}. '
-                'Tap a sign to sort',
-                style: const TextStyle(
-                  color: AppColors.onNavySoft,
-                  fontSize: 12.5,
-                ),
-              ),
-            ),
             for (final c in TeamPlayer.columns)
               Semantics(
                 button: true,
@@ -243,8 +255,8 @@ class _Players extends StatelessWidget {
                   onTap: () => onSort(c),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    width: _column,
-                    height: 40,
+                    width: column,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: c == by
                           ? Colors.white.withValues(alpha: 0.2)
@@ -268,7 +280,7 @@ class _Players extends StatelessWidget {
             ),
             child: Row(
               children: [
-                StatPhoto(name: p.name, url: photos[p.id], size: 36),
+                StatPhoto(name: p.name, url: photos[p.id], size: photo),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -276,12 +288,14 @@ class _Players extends StatelessWidget {
                     children: [
                       Text(
                         p.name,
-                        maxLines: 1,
+                        maxLines: largeText ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 14,
+                          // A long name in smaller letters, to be read whole
+                          fontSize: p.name.length > 22 ? 13 : 14,
                           fontWeight: FontWeight.w500,
+                          height: 1.25,
                         ),
                       ),
                       if (p.others.isNotEmpty)
@@ -299,19 +313,23 @@ class _Players extends StatelessWidget {
                 ),
                 for (final c in TeamPlayer.columns)
                   SizedBox(
-                    width: _column,
-                    child: Text(
-                      p.count(c) == 0 ? '–' : '${p.count(c)}',
-                      semanticsLabel: '${p.count(c)} ${c.unit}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: p.count(c) == 0
-                            ? Colors.white.withValues(alpha: 0.35)
-                            : c == by
-                            ? AppColors.ghanaGold
-                            : Colors.white,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
+                    width: column,
+                    // Large text: a number never takes two lines
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        p.count(c) == 0 ? '–' : '${p.count(c)}',
+                        semanticsLabel: '${p.count(c)} ${c.unit}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: p.count(c) == 0
+                              ? Colors.white.withValues(alpha: 0.35)
+                              : c == by
+                              ? AppColors.ghanaGold
+                              : Colors.white,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),

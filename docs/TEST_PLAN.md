@@ -634,6 +634,14 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**My team 2, A: clean sheets** (no rules to deploy)
+- [ ] As a team: Season stats › My team. The list has five signs: ball, boot, hand, yellow card, red card.
+- [ ] Tap the **hand**: the goalkeepers with the most clean sheets come first, their numbers in gold. Tap the ball: goals first again.
+- [ ] A goalkeeper's small text no longer says "2 clean sheets".
+- [ ] The numbers under the hand agree with Season stats › Clean sheets. A goalkeeper who was replaced has none for that match.
+- [ ] On a small phone a long name takes two lines and can be read whole.
+- [ ] Share a picture › **Our players**: the hand column is there, in the order the page is sorted by.
+
 **My team 2, C: photos and logos while they load** (no rules to deploy)
 - [ ] In Chrome press F12 › Network, choose **Slow 3G** and tick Disable cache. Open Squad: each photo box shows the human icon, never white, then the photo comes softly.
 - [ ] The small round pictures show the initials first, the teams' logos their letters.

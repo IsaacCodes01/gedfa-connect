@@ -580,10 +580,11 @@ class TeamPlayer {
 
   int count(StatCategory c) => _numbers[c] ?? 0;
 
-  /// The four columns; the rest is in [others].
+  /// The five columns; the rest is in [others].
   static const columns = [
     StatCategory.goals,
     StatCategory.assists,
+    StatCategory.cleanSheets,
     StatCategory.yellow,
     StatCategory.red,
   ];
@@ -591,7 +592,6 @@ class TeamPlayer {
   /// "1 penalty · 1 free kick"
   String get others => [
     for (final (n, one, more) in [
-      (count(StatCategory.cleanSheets), 'clean sheet', 'clean sheets'),
       (count(StatCategory.headers), 'header', 'headers'),
       (count(StatCategory.penalties), 'penalty', 'penalties'),
       (missed, 'penalty missed', 'penalties missed'),

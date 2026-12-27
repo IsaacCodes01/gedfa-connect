@@ -370,7 +370,7 @@ class StatsPictureView extends StatelessWidget {
         children: [
           const SizedBox(width: 24),
           Expanded(child: name),
-          for (final n in numbers) SizedBox(width: 96, child: Center(child: n)),
+          for (final n in numbers) SizedBox(width: 84, child: Center(child: n)),
           const SizedBox(width: 20),
         ],
       ),
@@ -410,9 +410,14 @@ class StatsPictureView extends StatelessWidget {
                 size == PictureSize.post ? 77 : 88,
                 Text(
                   p.name,
-                  maxLines: 1,
+                  // A long name takes two lines, in smaller letters
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: _text(31, FontWeight.w600, AppColors.ink),
+                  style: _text(
+                    p.name.length > 22 ? 27 : 31,
+                    FontWeight.w600,
+                    AppColors.ink,
+                  ).copyWith(height: 1.08),
                 ),
                 [
                   for (final c in TeamPlayer.columns)
