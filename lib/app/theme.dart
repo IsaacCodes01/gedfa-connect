@@ -198,6 +198,10 @@ class AppColors {
   static const pictureNight = Color(0xFF0B1F38);
   static const pictureSide = Color(0x80050E1B);
   static const pictureBlue = Color(0xFF1E6FC4);
+  // The light ones (Season Stats 2, look B): the sheet, the quiet words
+  static const pictureMist = Color(0xFFEDF3FA);
+  static const pictureInkSoft = Color(0xFF33425A);
+  static const pictureGold = Color(0xFFFFE26A);
   static const darkHeroGradient = [
     Color(0xFF081A30),
     heroDark,

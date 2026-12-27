@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/season_stats_provider.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
+import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/share_picture_sheet.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_overview.dart';
@@ -163,13 +164,22 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
               action: IconButton(
                 tooltip: 'Share a picture',
                 // Nothing to show on a picture yet
-                onPressed: value == null || value.isEmpty
+                onPressed:
+                    value == null ||
+                        StatsPicture.kindsFor(
+                          value,
+                          category: _category,
+                          comp: _comp,
+                        ).isEmpty
                     ? null
                     : () => showStatsPictures(
                         context,
                         stats: value,
                         side: _side,
                         comp: _comp,
+                        category: _category,
+                        teams: _teams,
+                        players: ref.read(allPlayersProvider).value ?? const [],
                       ),
                 icon: const Icon(Icons.share_rounded),
               ),

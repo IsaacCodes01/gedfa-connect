@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -14,19 +14,30 @@ import 'package:gedfa_connect/features/fixtures/presentation/widgets/list_dropdo
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
 import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
-import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ranking.dart';
+import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// "Share a picture" (HT8), from the Season stats page: Matchday facts or
-/// General stats, of what the page's filters show.
+/// "Share a picture" (HT8; Season Stats 2, C), from the Season stats page:
+/// the ranking on the page, General stats, Matchday facts or the coming
+/// fixtures, as a post or a story. It opens on what the page shows.
 Future<void> showStatsPictures(
   BuildContext context, {
   required SeasonStats stats,
   required StatSide side,
   required StatComp comp,
+  required StatCategory category,
+  required bool teams,
+  required List<Player> players,
 }) => showSlideUpSheet<void>(
   context,
-  builder: (_) => _SharePicture(stats: stats, side: side, comp: comp),
+  builder: (_) => _SharePicture(
+    stats: stats,
+    side: side,
+    comp: comp,
+    category: category,
+    teams: teams,
+    players: players,
+  ),
 );
 
 class _SharePicture extends ConsumerStatefulWidget {
@@ -34,11 +45,17 @@ class _SharePicture extends ConsumerStatefulWidget {
     required this.stats,
     required this.side,
     required this.comp,
+    required this.category,
+    required this.teams,
+    required this.players,
   });
 
   final SeasonStats stats;
   final StatSide side;
   final StatComp comp;
+  final StatCategory category;
+  final bool teams;
+  final List<Player> players;
 
   @override
   ConsumerState<_SharePicture> createState() => _SharePictureState();
@@ -48,42 +65,98 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   final _drawing = GlobalKey();
   final _shareButton = GlobalKey();
 
-  /// The matchdays there is something to say about, the newest first.
-  late final List<MatchdayChoice> _days = StatsPicture.matchdayPart(
+  late final _kinds = StatsPicture.kindsFor(
     widget.stats,
-    widget.comp,
-  ).$1.matchdays;
-  late int? _round = _days.firstOrNull?.round;
+    category: widget.category,
+    comp: widget.comp,
+    teams: widget.teams,
+  );
+  late PictureKind _kind = _kinds.first;
+  late final _part = StatsPicture.matchdayPart(widget.stats, widget.comp).$1;
 
-  /// Only cup matches so far: no matchday to choose.
-  late var _general = _days.isEmpty;
+  /// Played matchdays, the newest first; coming ones, the next first.
+  late final List<MatchdayChoice> _played = _part.matchdays;
+  late final List<MatchdayChoice> _coming = _part.comingMatchdays;
+  late int? _playedRound = _played.firstOrNull?.round;
+  late int? _comingRound = _coming.firstOrNull?.round;
 
-  /// The PNG, made as soon as the picture shows: a browser only shares
-  /// right after the tap, so there is no time to make it then.
-  Uint8List? _png;
+  var _size = PictureSize.post;
+  var _all = false;
+
+  late List<StatsPicture> _pictures = _compose();
+
+  /// The one that shows (and is being drawn).
+  var _page = 0;
+
+  /// The PNGs, made as soon as the picture shows: a browser only shares
+  /// right after the tap, so there is no time to make them then.
+  List<PictureFile>? _files;
   var _making = 0;
+  var _makingFailed = false;
+
+  /// Logos or a photo that didn't load: the letters show instead.
+  var _lost = 0;
   var _busy = false;
   String? _said;
   var _failed = false;
 
-  late StatsPicture _picture = _compose();
+  bool get _isList =>
+      _kind == PictureKind.players || _kind == PictureKind.teams;
 
-  StatsPicture _compose() {
+  List<StatsPicture> _compose() {
     final season = Season.label(Season.current);
-    return _general
-        ? StatsPicture.general(
-            widget.stats,
-            side: widget.side,
-            comp: widget.comp,
-            season: season,
-          )
-        : StatsPicture.matchday(
-            widget.stats,
-            round: _round!,
-            side: widget.side,
-            comp: widget.comp,
-            season: season,
-          );
+    final (stats, side, comp) = (widget.stats, widget.side, widget.comp);
+    return switch (_kind) {
+      PictureKind.players || PictureKind.teams => StatsPicture.list(
+        stats,
+        category: widget.category,
+        teams: _kind == PictureKind.teams,
+        side: side,
+        comp: comp,
+        season: season,
+        size: _size,
+        all: _all,
+      ),
+      PictureKind.general => [
+        StatsPicture.general(
+          stats,
+          side: side,
+          comp: comp,
+          season: season,
+          size: _size,
+        ),
+      ],
+      PictureKind.facts => [
+        StatsPicture.matchday(
+          stats,
+          round: _playedRound!,
+          side: side,
+          comp: comp,
+          season: season,
+          size: _size,
+        ),
+      ],
+      PictureKind.fixtures => StatsPicture.fixtures(
+        stats,
+        round: _comingRound!,
+        side: side,
+        comp: comp,
+        season: season,
+        size: _size,
+      ),
+    };
+  }
+
+  /// The first place's photo, when this picture may show one.
+  String? _photoOf(StatsPicture p) {
+    if (p.content case ListContent(leader: true, :final rows)) {
+      final id = rows.first.playerId;
+      return photoForPicture(
+        widget.players.where((q) => q.id == id).firstOrNull,
+        widget.side,
+      );
+    }
+    return null;
   }
 
   @override
@@ -95,9 +168,14 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   void _change(VoidCallback change) {
     setState(() {
       change();
-      _picture = _compose();
-      _png = null;
+      _pictures = _compose();
+      _page = 0;
+      _files = null;
       _said = null;
+      _makingFailed = false;
+      _lost = 0;
+      // Whatever was being made is of the old choice
+      _making++;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _make());
   }
@@ -105,28 +183,69 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   Future<void> _make() async {
     if (!mounted) return;
     final mine = ++_making;
+    bool old() => !mounted || mine != _making;
+    if (_makingFailed || _lost > 0) {
+      setState(() {
+        _makingFailed = false;
+        _lost = 0;
+        _files = null;
+      });
+    }
     try {
       // The letters and the logos first, or the picture is made without them
       await GoogleFonts.pendingFonts();
-      if (!mounted) return;
+      if (!mounted || old()) return;
       Object? missing;
+      final lost = <String>{};
       await Future.wait([
         for (final logo in [StatsPictureView.logo, StatsPictureView.signature])
           precacheImage(logo, context, onError: (e, _) => missing = e),
+        for (final url in {
+          for (final p in _pictures)
+            ...StatsPictureView.linksOf(p, photo: _photoOf(p)),
+        })
+          precacheImage(
+            NetworkImage(url),
+            context,
+            onError: (_, _) => lost.add(url),
+          ).timeout(
+            const Duration(seconds: 12),
+            onTimeout: () {
+              lost.add(url);
+            },
+          ),
       ]);
       if (missing case final e?) throw StateError('$e');
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || mine != _making) return;
-      final box =
-          _drawing.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await box.toImage();
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      if (!mounted || mine != _making) return;
-      setState(() => _png = data!.buffer.asUint8List());
+      if (old()) return;
+
+      final files = <PictureFile>[];
+      for (var i = 0; i < _pictures.length; i++) {
+        setState(() => _page = i);
+        await WidgetsBinding.instance.endOfFrame;
+        if (old()) return;
+        final box =
+            _drawing.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await box.toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        if (old()) return;
+        files.add((
+          png: data!.buffer.asUint8List(),
+          name: _pictures[i].fileName,
+        ));
+      }
+      setState(() {
+        _page = 0;
+        _files = files;
+        _lost = lost.length;
+      });
     } catch (_) {
-      if (mounted && mine == _making) {
-        _say('The picture could not be made. Close this and try again.', true);
+      if (!old()) {
+        setState(() {
+          _page = 0;
+          _makingFailed = true;
+        });
       }
     }
   }
@@ -137,8 +256,7 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
   });
 
   Future<void> _send(
-    Future<bool> Function() send, {
-    String? done,
+    Future<String?> Function() send, {
     required String failed,
   }) async {
     setState(() {
@@ -146,8 +264,8 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
       _said = null;
     });
     try {
-      final sent = await send();
-      if (mounted) _say(sent ? done : null);
+      final words = await send();
+      if (mounted) _say(words);
     } catch (_) {
       if (mounted) _say(failed, true);
     } finally {
@@ -155,34 +273,48 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
     }
   }
 
+  String _name(PictureKind k) => switch (k) {
+    PictureKind.players =>
+      '${widget.category.label}, '
+          '${widget.category == StatCategory.cleanSheets ? 'goalkeepers' : 'players'}',
+    PictureKind.teams => '${widget.category.label}, teams',
+    PictureKind.general => 'General stats',
+    PictureKind.facts => 'Matchday facts',
+    PictureKind.fixtures => 'Coming fixtures',
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final out = ref.watch(pictureOutProvider);
-    final png = _busy ? null : _png;
+    final files = _busy ? null : _files;
     final canShare = out.canShare;
+    final many = _pictures.length;
 
-    final download = OneLine(
-      Text(_png == null && _said == null ? 'Making it…' : 'Download PNG'),
-    );
-    void save() => _send(
-      () => out.save(png!, _picture.fileName),
-      done: 'Saved. Look in your downloads.',
-      failed: 'It could not be saved. Please try again.',
-    );
+    void save() => _send(() async {
+      for (final (i, f) in files!.indexed) {
+        // A browser drops downloads that come all at once
+        if (i > 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+        }
+        if (await out.save(f)) continue;
+        return i == 0 ? null : 'Saved $i of $many. Look in your downloads.';
+      }
+      return 'Saved. Look in your downloads.';
+    }, failed: 'It could not be saved. Please try again.');
     void share() {
       final box = _shareButton.currentContext?.findRenderObject() as RenderBox?;
-      _send(
-        () => out.share(
-          png!,
-          _picture.fileName,
+      _send(() async {
+        await out.share(
+          files!,
           from: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        ),
-        failed: 'It could not be shared. Use Download PNG instead.',
-      );
+        );
+        return null;
+      }, failed: 'It could not be shared. Use Download instead.');
     }
 
+    final missing = _pictures[_page].missing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -191,62 +323,74 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
         Text(
-          '${widget.side.fullLabel} · '
-          '${widget.comp == StatComp.all ? 'All competitions' : widget.comp.label}'
-          '. It follows the filters on the page',
+          '${widget.side.fullLabel} · ${widget.comp.fullLabel}. '
+          'It follows the filters on the page',
           style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 11),
-        if (_days.isNotEmpty)
-          StatsSwitch(
-            onSheet: true,
-            left: 'Matchday facts',
-            right: 'General stats',
-            onRight: _general,
-            onChanged: (general) {
-              if (general != _general) _change(() => _general = general);
-            },
-          ),
-        if (!_general) ...[
-          const SizedBox(height: 10),
-          _MatchdayField(
-            days: _days,
-            round: _round!,
-            onChanged: (r) => _change(() => _round = r),
+        _Field<PictureKind>(
+          key: const ValueKey('pictureKind'),
+          name: 'Picture',
+          value: _kind,
+          choices: [for (final k in _kinds) (k, _name(k), null)],
+          keyOf: (k) => 'picture-${k.name}',
+          onChanged: (k) => _change(() => _kind = k),
+        ),
+        if (_kind == PictureKind.facts || _kind == PictureKind.fixtures) ...[
+          const SizedBox(height: 9),
+          _Field<int>(
+            key: const ValueKey('pictureMatchday'),
+            name: 'Matchday',
+            value: _kind == PictureKind.facts ? _playedRound! : _comingRound!,
+            choices: [
+              for (final d in _kind == PictureKind.facts ? _played : _coming)
+                (d.round, 'Matchday ${d.round}', d.dates),
+            ],
+            keyOf: (r) => 'picture-matchday-$r',
+            onChanged: (r) => _change(
+              () => _kind == PictureKind.facts
+                  ? _playedRound = r
+                  : _comingRound = r,
+            ),
           ),
         ],
         const SizedBox(height: 12),
-        Center(
-          child: Container(
-            width: 212,
-            height: 265,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
-            child: Semantics(
-              label:
-                  'Picture: ${_picture.titleLines.join(' ')}, '
-                  '${_picture.competition}, ${_picture.side}',
-              excludeSemantics: true,
-              child: FittedBox(
-                child: RepaintBoundary(
-                  key: _drawing,
-                  child: StatsPictureView(_picture),
-                ),
-              ),
-            ),
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 150, child: _preview(context)),
+            const SizedBox(width: 14),
+            Expanded(child: _options()),
+          ],
         ),
-        if (_picture.missing > 0) ...[
-          const SizedBox(height: 12),
-          _Note(
-            _picture.missing == 1
+        if (_makingFailed)
+          _Box(
+            tone: AccentTone.red,
+            icon: Icons.error_rounded,
+            words:
+                'The picture could not be made. Check your internet and try '
+                'again.',
+            onAgain: _make,
+          ),
+        if (_lost > 0)
+          _Box(
+            tone: AccentTone.gold,
+            icon: Icons.info_rounded,
+            words:
+                '${_lost == 1 ? 'A logo or photo' : '$_lost logos or photos'} '
+                "couldn't load, so the team's letters show instead.",
+            onAgain: _make,
+          ),
+        if (missing > 0)
+          _Box(
+            tone: AccentTone.gold,
+            icon: Icons.info_rounded,
+            words: missing == 1
                 ? "1 match of this matchday isn't counted: it wasn't played "
                       'yet, or its report is not approved.'
-                : "${_picture.missing} matches of this matchday aren't "
-                      "counted: they weren't played yet, or their reports "
-                      'are not approved.',
+                : "$missing matches of this matchday aren't counted: they "
+                      "weren't played yet, or their reports are not approved.",
           ),
-        ],
         const SizedBox(height: 14),
         Row(
           children: [
@@ -254,15 +398,21 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
               child: canShare
                   ? FilledButton.tonalIcon(
                       key: const ValueKey('downloadPicture'),
-                      onPressed: png == null ? null : save,
+                      onPressed: files == null ? null : save,
                       icon: const Icon(Icons.download_rounded, size: 20),
-                      label: download,
+                      label: const OneLine(Text('Download')),
                     )
                   : FilledButton.icon(
                       key: const ValueKey('downloadPicture'),
-                      onPressed: png == null ? null : save,
+                      onPressed: files == null ? null : save,
                       icon: const Icon(Icons.download_rounded, size: 20),
-                      label: download,
+                      label: OneLine(
+                        Text(
+                          many == 1
+                              ? 'Download PNG'
+                              : 'Download $many pictures',
+                        ),
+                      ),
                     ),
             ),
             if (canShare) ...[
@@ -270,9 +420,11 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
               Expanded(
                 child: FilledButton.icon(
                   key: _shareButton,
-                  onPressed: png == null ? null : share,
+                  onPressed: files == null ? null : share,
                   icon: const Icon(Icons.share_rounded, size: 20),
-                  label: const OneLine(Text('Share')),
+                  label: OneLine(
+                    Text(many == 1 ? 'Share' : 'Share $many pictures'),
+                  ),
                 ),
               ),
             ],
@@ -298,72 +450,319 @@ class _SharePictureState extends ConsumerState<_SharePicture> {
       ],
     );
   }
+
+  /// The real picture, small. While it is being made something lies over
+  /// it: with many, each one is drawn in turn.
+  Widget _preview(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final p = _pictures[_page];
+    final width = _size == PictureSize.post ? 150.0 : 112.0;
+    return Column(
+      children: [
+        Container(
+          width: width,
+          height: width * _size.height / _size.width,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Semantics(
+                label:
+                    'Picture: ${p.titleLines.join(' ')}, '
+                    '${p.competition}, ${p.side}'
+                    '${p.pages > 1 ? ', ${p.page} of ${p.pages}' : ''}',
+                excludeSemantics: true,
+                child: FittedBox(
+                  child: RepaintBoundary(
+                    key: _drawing,
+                    child: StatsPictureView(
+                      // Try again asks for the logos again
+                      key: ValueKey('attempt-$_making'),
+                      p,
+                      photo: _photoOf(p),
+                    ),
+                  ),
+                ),
+              ),
+              if (_files == null)
+                Container(
+                  color: dark ? AppColors.darkTrack : AppColors.track,
+                  padding: const EdgeInsets.all(10),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _makingFailed ? 'No preview' : 'Making your picture…',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_pictures.length > 1) ...[
+          const SizedBox(height: 7),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _turn(Icons.chevron_left_rounded, 'Previous picture', -1),
+              Flexible(
+                child: Text(
+                  '${_files == null ? 1 : _page + 1} of ${_pictures.length}',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              _turn(Icons.chevron_right_rounded, 'Next picture', 1),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _turn(IconData icon, String tip, int by) => IconButton(
+    tooltip: tip,
+    icon: Icon(icon),
+    onPressed: _files == null
+        ? null
+        : () => setState(() => _page = (_page + by) % _pictures.length),
+  );
+
+  Widget _options() {
+    final n = _isList
+        ? StatsPicture.listLength(
+            widget.stats,
+            category: widget.category,
+            teams: _kind == PictureKind.teams,
+            size: _size,
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _OptionTitle('Size'),
+        for (final s in PictureSize.values)
+          _Option(
+            title: s.label,
+            line: '${s.width.toInt()} × ${s.height.toInt()}',
+            on: s == _size,
+            onTap: () => _change(() => _size = s),
+          ),
+        if (n != null && n.pages > 1) ...[
+          const SizedBox(height: 4),
+          _OptionTitle(_kind == PictureKind.teams ? 'Teams' : 'Names'),
+          _Option(
+            title: 'Top ${n.first}',
+            line: '1 picture',
+            on: !_all,
+            onTap: () => _change(() => _all = false),
+          ),
+          _Option(
+            title: 'All ${n.all}',
+            line: '${n.pages} pictures',
+            on: _all,
+            onTap: () => _change(() => _all = true),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
-/// The picture would be shared with a match missing: say so first.
-class _Note extends StatelessWidget {
-  const _Note(this.words);
+class _OptionTitle extends StatelessWidget {
+  const _OptionTitle(this.words);
 
   final String words;
 
   @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 2, bottom: 5),
+    child: Text(
+      words,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
+/// "Post / 1080 × 1350", blue when chosen.
+class _Option extends StatelessWidget {
+  const _Option({
+    required this.title,
+    required this.line,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String title;
+  final String line;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on
+              ? (dark ? AppColors.darkNavPill : AppColors.navPill)
+              : scheme.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              width: 1.5,
+              color: on
+                  ? scheme.primary
+                  : (dark ? AppColors.darkBorder : AppColors.border),
+            ),
+          ),
+          child: InkWell(
+            onTap: on ? null : onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OneLine(
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: on ? scheme.primary : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  OneLine(
+                    Text(
+                      line,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A note or an error, with "Try again" when that can help.
+class _Box extends StatelessWidget {
+  const _Box({
+    required this.tone,
+    required this.icon,
+    required this.words,
+    this.onAgain,
+  });
+
+  final AccentTone tone;
+  final IconData icon;
+  final String words;
+  final VoidCallback? onAgain;
+
+  @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = AccentTone.gold.foreground(dark);
+    final ink = tone.foreground(dark);
     return Container(
+      margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AccentTone.gold.background(dark),
+        color: tone.background(dark),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_rounded, size: 20, color: ink),
+          Icon(icon, size: 20, color: ink),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(words, style: TextStyle(fontSize: 12.5, color: ink)),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(words, style: TextStyle(fontSize: 12.5, color: ink)),
+            ),
           ),
+          if (onAgain case final again?)
+            TextButton(
+              onPressed: again,
+              style: TextButton.styleFrom(foregroundColor: ink),
+              child: const Text('Try again'),
+            ),
         ],
       ),
     );
   }
 }
 
-/// "Matchday / Matchday 6 · Sat 12 Dec ▾"
-class _MatchdayField extends StatelessWidget {
-  const _MatchdayField({
-    required this.days,
-    required this.round,
+/// "Picture / Goals, players ▾", "Matchday / Matchday 6 · Sat 12 Dec ▾"
+class _Field<T> extends StatelessWidget {
+  const _Field({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.choices,
+    required this.keyOf,
     required this.onChanged,
   });
 
-  final List<MatchdayChoice> days;
-  final int round;
-  final ValueChanged<int> onChanged;
+  final String name;
+  final T value;
+
+  /// The value, its words, and a small line under them.
+  final List<(T, String, String?)> choices;
+  final String Function(T) keyOf;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final chosen = days.firstWhere((d) => d.round == round);
+    final chosen = choices.firstWhere((c) => c.$1 == value);
+    final words = [chosen.$2, ?chosen.$3].join(' · ');
     return MenuAnchor(
       style: dropdownMenuStyle(context, maxHeight: 330),
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
-        for (final d in days)
+        for (final (v, title, line) in choices)
           DropdownMenuLine(
-            key: ValueKey('picture-matchday-${d.round}'),
-            on: d.round == round,
-            title: 'Matchday ${d.round}',
-            line: d.dates,
-            onPressed: () => onChanged(d.round),
+            key: ValueKey(keyOf(v)),
+            on: v == value,
+            title: title,
+            line: line,
+            onPressed: () => onChanged(v),
           ),
       ],
       builder: (context, menu, _) => Semantics(
         button: true,
         expanded: menu.isOpen,
-        label: 'Matchday $round, ${chosen.dates}. Change',
+        label: '$name: $words. Change',
         excludeSemantics: true,
+        onTap: menu.open,
         child: Material(
           color: scheme.surface,
           clipBehavior: Clip.antiAlias,
@@ -375,7 +774,6 @@ class _MatchdayField extends StatelessWidget {
             ),
           ),
           child: InkWell(
-            key: const ValueKey('pictureMatchday'),
             onTap: () => menu.isOpen ? menu.close() : menu.open(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -386,14 +784,16 @@ class _MatchdayField extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Matchday',
+                          name,
                           style: TextStyle(
                             fontSize: 11.5,
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
                         Text(
-                          'Matchday $round · ${chosen.dates}',
+                          words,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 14.5),
                         ),
                       ],

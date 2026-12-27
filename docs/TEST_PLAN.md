@@ -634,6 +634,17 @@ Match day (a match today):
 - [ ] Tap U15, then Cup: with nothing played there the page says so.
 - [ ] On a laptop players and teams are side by side.
 
+**SS-C Pictures for everything** (no rules to deploy)
+- [ ] Overview › Players shows each player's photo (initials without one, or with Data saver on)
+- [ ] Goals, then the share icon: it opens on "Goals, players"; Picture has every other choice, players and teams
+- [ ] Filters U15 and Cup: the picture says so. A U13, U15 or U17 player's name shows, never a photo; the same for a juvenile who is first in the Division
+- [ ] Names, **All**: numbered pictures; ‹ › goes through them; Share sends them all together
+- [ ] **Story**: a tall picture, nothing cut off
+- [ ] Coming fixtures, then a matchday: teams, logos, day, time and venue; the home team at the left
+- [ ] Matchday facts has yellow and red cards
+- [ ] iPhone 8: Share a list of several pictures on WhatsApp; Download saves each one
+- [ ] No internet: logos that can't load give a gold note with Try again
+
 **SS-B FA Home search finds screens** (no rules to deploy)
 - [ ] Type "sta": Screens come first, then Players, Teams and Matches; tap Season stats: it opens, ← goes back to Home
 - [ ] "SEASON", "scorers", "log out" find a screen; "Fees collected" opens only the teams that owe

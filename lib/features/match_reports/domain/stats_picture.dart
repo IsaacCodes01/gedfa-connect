@@ -1,5 +1,8 @@
+import 'package:gedfa_connect/core/utils/date_format.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_stats.dart';
+import 'package:gedfa_connect/features/players/domain/player.dart';
 
 /// The label's colour on a box of the picture.
 enum BoxTone { blue, yellow, red }
@@ -9,7 +12,92 @@ typedef StatBox = ({String label, int count, BoxTone tone});
 StatBox _box(String label, int count, [BoxTone tone = BoxTone.blue]) =>
     (label: label, count: count, tone: tone);
 
-/// What one of the two pictures to share says (HT8): the words and the
+/// The two sizes for Instagram, Facebook, X and the website.
+enum PictureSize {
+  post('Post', 1080, 1350, rows: 9, space: 890, gap: 11),
+  story('Story', 1080, 1920, rows: 11, space: 1034, gap: 8);
+
+  const PictureSize(
+    this.label,
+    this.width,
+    this.height, {
+    required this.rows,
+    required this.space,
+    required this.gap,
+  });
+
+  final String label;
+  final double width;
+  final double height;
+
+  /// Lines of a list on one picture. The first picture has one less: the
+  /// big first place, or "and 2 more with 4", needs the room.
+  final int rows;
+
+  /// How high the middle of a light picture is, and the space between its
+  /// lines. A story keeps its top and foot free for the phone's buttons.
+  final double space;
+  final double gap;
+}
+
+/// The pictures of the "Picture" list.
+enum PictureKind { players, teams, facts, general, fixtures }
+
+/// The middle of a picture; the header and the foot are always the same.
+/// A new picture (the league table) is one more of these, and one more
+/// drawing in `stats_picture_view.dart`.
+sealed class PictureContent {
+  const PictureContent();
+}
+
+/// Boxes with a number (navy).
+class BoxesContent extends PictureContent {
+  const BoxesContent(this.rows);
+
+  final List<List<StatBox>> rows;
+
+  /// Up to three rows: bigger letters.
+  bool get few => rows.length < 4;
+}
+
+/// A ranking, or a part of it.
+class ListContent extends PictureContent {
+  const ListContent({
+    required this.category,
+    required this.rows,
+    this.leader = false,
+    this.rest,
+  });
+
+  final StatCategory category;
+  final List<StatRow> rows;
+
+  /// The first line is alone in first place: it gets the big place.
+  final bool leader;
+
+  /// "and 2 more with 4", when the list goes on.
+  final String? rest;
+}
+
+/// The coming matches, by day.
+class FixturesContent extends PictureContent {
+  const FixturesContent(this.days);
+
+  final List<(String, List<Fixture>)> days;
+
+  static const headingHeight = 41.0;
+  static const matchHeight = 144.0;
+}
+
+/// The photo a picture to share may show: never of a child. So nothing for
+/// U13, U15 and U17, and nothing for a juvenile who plays in the Division
+/// (Isaac, 27 Dec 2026). When it isn't sure who it is: no photo.
+String? photoForPicture(Player? player, StatSide side) =>
+    player == null || player.isJuvenile || side != StatSide.division
+    ? null
+    : player.photoUrl ?? player.thumbUrl;
+
+/// What a picture to share says (HT8, Season Stats 2 C): the words and the
 /// numbers, no drawing. Made from [SeasonStats], so a picture always agrees
 /// with the page.
 class StatsPicture {
@@ -18,9 +106,12 @@ class StatsPicture {
     required this.competition,
     required this.side,
     required this.sideSmall,
-    required this.rows,
+    required this.content,
     required this.fileName,
+    this.size = PictureSize.post,
     this.missing = 0,
+    this.page = 1,
+    this.pages = 1,
   });
 
   /// "Matchday / facts"
@@ -32,14 +123,197 @@ class StatsPicture {
   /// Up the left side: "Matchday 6", and small at the top "Season 2026/27".
   final String side;
   final String sideSmall;
-  final List<List<StatBox>> rows;
+  final PictureContent content;
   final String fileName;
+  final PictureSize size;
 
   /// Matches of this matchday that aren't in the numbers yet.
   final int missing;
 
-  /// Two rows: bigger boxes.
-  bool get few => rows.length < 3;
+  /// "2 of 4"
+  final int page;
+  final int pages;
+
+  /// Navy for the boxes, light for everything else (Isaac's choice).
+  bool get light => content is! BoxesContent;
+
+  /// Which pictures there is something to say on: the first one is what the
+  /// page shows.
+  static List<PictureKind> kindsFor(
+    SeasonStats stats, {
+    required StatCategory category,
+    required StatComp comp,
+    bool teams = false,
+  }) {
+    final part = matchdayPart(stats, comp).$1;
+    return [
+      if (category != StatCategory.overview)
+        for (final t in [teams, !teams])
+          if (_counted(stats, category, t).isNotEmpty)
+            t ? PictureKind.teams : PictureKind.players,
+      if (!stats.isEmpty) PictureKind.general,
+      if (part.matchdays.isNotEmpty) PictureKind.facts,
+      if (part.comingMatchdays.isNotEmpty) PictureKind.fixtures,
+    ];
+  }
+
+  /// Only a missed penalty isn't a place in "Penalties scored".
+  static List<StatRow> _counted(SeasonStats s, StatCategory c, bool teams) => [
+    for (final r in s.ranking(c, teams: teams))
+      if (r.count > 0) r,
+  ];
+
+  static List<String> _titleOf(StatCategory c, bool teams) => switch (c) {
+    StatCategory.overview => const ['General', 'stats'],
+    StatCategory.goals => teams ? ['Team', 'goals'] : ['Top', 'scorers'],
+    StatCategory.assists => [teams ? 'Team' : 'Most', 'assists'],
+    StatCategory.cards => [teams ? 'Team' : 'Most', 'cards'],
+    StatCategory.yellow => const ['Yellow', 'cards'],
+    StatCategory.red => const ['Red', 'cards'],
+    StatCategory.cleanSheets => const ['Clean', 'sheets'],
+    StatCategory.penalties => const ['Penalties', 'scored'],
+    StatCategory.ownGoals => const ['Own', 'goals'],
+    StatCategory.headers => const ['Headed', 'goals'],
+    StatCategory.freeKicks => const ['Free-kick', 'goals'],
+  };
+
+  /// How many names, and how many pictures all of them need.
+  static ({int all, int first, int pages}) listLength(
+    SeasonStats stats, {
+    required StatCategory category,
+    required bool teams,
+    required PictureSize size,
+  }) {
+    final all = _counted(stats, category, teams).length;
+    final first = size.rows - 1;
+    return (
+      all: all,
+      first: all < first ? all : first,
+      pages: all <= first ? 1 : 1 + ((all - first) / size.rows).ceil(),
+    );
+  }
+
+  /// The ranking of the page: the first names on one picture, or with [all]
+  /// everybody on numbered pictures. The words never get smaller.
+  static List<StatsPicture> list(
+    SeasonStats stats, {
+    required StatCategory category,
+    required bool teams,
+    required StatSide side,
+    required StatComp comp,
+    required String season,
+    PictureSize size = PictureSize.post,
+    bool all = false,
+  }) {
+    final rows = _counted(stats, category, teams);
+    final n = listLength(stats, category: category, teams: teams, size: size);
+    final pages = all ? n.pages : 1;
+    final alone = rows.length == 1 || rows.length > 1 && rows[1].place > 1;
+    return [
+      for (var page = 1; page <= pages; page++)
+        () {
+          final from = page == 1 ? 0 : n.first + (page - 2) * size.rows;
+          final here = rows
+              .skip(from)
+              .take(page == 1 ? n.first : size.rows)
+              .toList();
+          return StatsPicture(
+            titleLines: _titleOf(category, teams),
+            competition: '${side.fullLabel} · ${comp.fullLabel}',
+            side: 'Season $season',
+            sideSmall: _until(stats, comp),
+            content: ListContent(
+              category: category,
+              rows: here,
+              leader: page == 1 && alone,
+              rest: all ? null : _rest(rows, here.length, category),
+            ),
+            size: size,
+            page: page,
+            pages: pages,
+            fileName: _file([
+              category.label,
+              teams ? 'teams' : 'players',
+              side.label,
+              comp == StatComp.all ? '' : comp.label,
+              season,
+              _sizeName(size),
+              if (pages > 1) '$page of $pages',
+            ]),
+          );
+        }(),
+    ];
+  }
+
+  /// Nobody level with the last name is forgotten in silence.
+  static String? _rest(List<StatRow> rows, int shown, StatCategory c) {
+    if (rows.length <= shown) return null;
+    final last = rows[shown - 1].count;
+    final level = rows.skip(shown).where((r) => r.count == last).length;
+    return level > 0
+        ? 'and $level more with $last'
+              '${c == StatCategory.cards ? ' ${last == 1 ? 'card' : 'cards'}' : ''}'
+        : '${rows.length - shown} more in GEDFA Connect';
+  }
+
+  /// The coming matches of one [round]; more than fit go on the next
+  /// picture, under their own day.
+  static List<StatsPicture> fixtures(
+    SeasonStats stats, {
+    required int round,
+    required StatSide side,
+    required StatComp comp,
+    required String season,
+    PictureSize size = PictureSize.post,
+  }) {
+    final (part, kind) = matchdayPart(stats, comp);
+    final pages = <List<(String, List<Fixture>)>>[];
+    var left = 0.0;
+    for (final f in part.coming.where((f) => f.round == round)) {
+      final day = switch (f.kickoffAt) {
+        final at? => formatLongDate(at),
+        null => 'Date to come',
+      };
+      final match = FixturesContent.matchHeight + size.gap;
+      final heading = FixturesContent.headingHeight + size.gap;
+      final newDay = pages.isEmpty || pages.last.last.$1 != day;
+      final need = match + (newDay ? heading : 0);
+      if (pages.isEmpty || need > left) {
+        pages.add([
+          (day, [f]),
+        ]);
+        // The last one has no space under it
+        left = size.space + size.gap - heading - match;
+        continue;
+      }
+      newDay ? pages.last.add((day, [f])) : pages.last.last.$2.add(f);
+      left -= need;
+    }
+    return [
+      for (final (i, days) in pages.indexed)
+        StatsPicture(
+          titleLines: const ['Matchday', 'fixtures'],
+          competition: '${side.fullLabel} · ${kind.label}',
+          side: 'Matchday $round',
+          sideSmall: 'Season $season',
+          content: FixturesContent(days),
+          size: size,
+          page: i + 1,
+          pages: pages.length,
+          fileName: _file([
+            'fixtures matchday $round',
+            side.label,
+            kind.label,
+            season,
+            _sizeName(size),
+            if (pages.length > 1) '${i + 1} of ${pages.length}',
+          ]),
+        ),
+    ];
+  }
+
+  static String _sizeName(PictureSize size) =>
+      size == PictureSize.post ? '' : size.name;
 
   /// The matches a matchday picture is about: matchdays belong to the
   /// league, so "All" means the league here.
@@ -57,6 +331,7 @@ class StatsPicture {
     required StatSide side,
     required StatComp comp,
     required String season,
+    PictureSize size = PictureSize.post,
   }) {
     final (part, kind) = matchdayPart(stats, comp);
     final s = part.only((f) => f.round == round);
@@ -65,8 +340,15 @@ class StatsPicture {
       competition: '${side.fullLabel} · ${kind.label}',
       side: 'Matchday $round',
       sideSmall: 'Season $season',
-      rows: [_results(s), _goals(s)],
-      fileName: _file(['matchday $round', side.label, kind.label, season]),
+      size: size,
+      content: BoxesContent([_results(s), _goals(s), _cards(s)]),
+      fileName: _file([
+        'matchday $round',
+        side.label,
+        kind.label,
+        season,
+        _sizeName(size),
+      ]),
       missing: s.stillToPlay + s.waitingForReport,
     );
   }
@@ -76,6 +358,7 @@ class StatsPicture {
     required StatSide side,
     required StatComp comp,
     required String season,
+    PictureSize size = PictureSize.post,
   }) {
     final s = stats;
     final scored = s.total(StatCategory.penalties);
@@ -83,17 +366,17 @@ class StatsPicture {
       titleLines: const ['General', 'stats'],
       competition:
           '${side.fullLabel} · '
-          '${comp == StatComp.all ? 'All competitions' : comp.label}',
+          '${comp.fullLabel}',
       side: 'Season $season',
       sideSmall: _until(s, comp),
-      rows: [
+      size: size,
+      content: BoxesContent([
         _results(s),
         [..._goals(s), _box('Clean sheets', s.total(StatCategory.cleanSheets))],
         [
           _box('1st half goals', s.goalsInHalf(1)),
           _box('2nd half goals', s.goalsInHalf(2)),
-          _box('Yellow cards', s.yellows, BoxTone.yellow),
-          _box('Red cards', s.straightReds + s.secondYellows, BoxTone.red),
+          ..._cards(s),
         ],
         [
           _box('Penalties awarded', scored + s.missedPenalties),
@@ -101,12 +384,13 @@ class StatsPicture {
           _box('Penalties missed', s.missedPenalties),
           _box('Own goals', s.total(StatCategory.ownGoals)),
         ],
-      ],
+      ]),
       fileName: _file([
         'general stats',
         side.label,
         comp == StatComp.all ? '' : comp.label,
         season,
+        _sizeName(size),
       ]),
     );
   }
@@ -122,6 +406,11 @@ class StatsPicture {
     _box('Goals', s.goals),
     _box('Home goals', s.homeGoals),
     _box('Away goals', s.awayGoals),
+  ];
+
+  static List<StatBox> _cards(SeasonStats s) => [
+    _box('Yellow cards', s.yellows, BoxTone.yellow),
+    _box('Red cards', s.straightReds + s.secondYellows, BoxTone.red),
   ];
 
   /// "After matchday 7" only when it is true: a league, and nothing up to

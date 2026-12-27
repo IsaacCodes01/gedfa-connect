@@ -13,23 +13,26 @@ import 'picture_out_io.dart'
     if (dart.library.js_interop) 'picture_out_web.dart'
     as platform;
 
+/// One finished picture and its file name.
+typedef PictureFile = ({Uint8List png, String name});
+
 class PictureOut {
   const PictureOut();
 
   /// Can this phone or browser share a picture? Many laptop browsers can't.
   bool get canShare => platform.canSharePictures();
 
-  /// False when the person closed the list without choosing.
+  /// All of them at once. False when the person closed the list without
+  /// choosing.
   ///
-  /// Call this DIRECTLY in a button's onPressed with the picture ready: a
+  /// Call this DIRECTLY in a button's onPressed with the pictures ready: a
   /// browser refuses to share when it isn't right after a tap. [from] =
   /// where the button is (an iPad points its list at it).
-  Future<bool> share(Uint8List png, String name, {Rect? from}) =>
-      platform.sharePicture(png, name, from);
+  Future<bool> share(List<PictureFile> pictures, {Rect? from}) =>
+      platform.sharePictures(pictures, from);
 
   /// False when the person closed the "Save to" window.
-  Future<bool> save(Uint8List png, String name) =>
-      platform.savePicture(png, name);
+  Future<bool> save(PictureFile picture) => platform.savePicture(picture);
 }
 
 /// Tests put their own here.

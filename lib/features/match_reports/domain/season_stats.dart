@@ -143,6 +143,34 @@ class SeasonStats {
     ];
   }
 
+  /// Still to be played, by time; a postponed match with no new date last.
+  late final List<Fixture> coming =
+      [
+        for (final f in fixtures)
+          if (f.isPostponed ||
+              f.isScheduled && (f.kickoffAt?.isAfter(_now) ?? false))
+            f,
+      ]..sort((a, b) {
+        final x = a.kickoffAt, y = b.kickoffAt;
+        if (x == null || y == null) {
+          return x == y ? 0 : (x == null ? 1 : -1);
+        }
+        return x.compareTo(y);
+      });
+
+  /// The matchdays with a match that has a date to come, the next one
+  /// first.
+  List<MatchdayChoice> get comingMatchdays {
+    final rounds = {
+      for (final f in coming)
+        if (f.isScheduled) f.round,
+    };
+    return [
+      for (final m in MatchdayChoice.of(coming, _now))
+        if (rounds.contains(m.round)) m,
+    ];
+  }
+
   /// Every match of the season that fits the filters.
   final List<Fixture> fixtures;
   final List<(Fixture, MatchReport)> _reports;
