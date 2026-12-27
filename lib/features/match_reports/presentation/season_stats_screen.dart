@@ -135,7 +135,11 @@ class _SeasonStatsScreenState extends ConsumerState<SeasonStatsScreen> {
                           line: _noneLine,
                         )
                       : _search.text.trim().isEmpty
-                      ? StatsOverview(stats: value, wide: laptop)
+                      ? StatsOverview(
+                          stats: value,
+                          photos: _photos(),
+                          wide: laptop,
+                        )
                       : _people(value)
                 else
                   _ranking(value, laptop),

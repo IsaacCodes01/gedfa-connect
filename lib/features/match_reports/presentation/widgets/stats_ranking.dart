@@ -299,7 +299,7 @@ class _SumRow extends StatelessWidget {
           if (player == null)
             StatCrest(r.team, size: 36)
           else
-            _Photo(name: player, url: photo, gold: false),
+            StatPhoto(name: player, url: photo),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -425,7 +425,7 @@ class _RankRow extends StatelessWidget {
           if (player == null)
             StatCrest(r.team, size: 36)
           else
-            _Photo(name: player, url: photo, gold: first),
+            StatPhoto(name: player, url: photo, gold: first),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -484,12 +484,19 @@ class StatCrest extends StatelessWidget {
 }
 
 /// The player's photo or initials; first place has a gold ring.
-class _Photo extends StatelessWidget {
-  const _Photo({required this.name, required this.url, required this.gold});
+class StatPhoto extends StatelessWidget {
+  const StatPhoto({
+    super.key,
+    required this.name,
+    required this.url,
+    this.gold = false,
+    this.size = 38,
+  });
 
   final String name;
   final String? url;
   final bool gold;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -506,7 +513,7 @@ class _Photo extends StatelessWidget {
         data: theme.copyWith(
           colorScheme: theme.colorScheme.copyWith(primary: Colors.white),
         ),
-        child: PlayerAvatar(name: shortName(name), url: url, size: 38),
+        child: PlayerAvatar(name: shortName(name), url: url, size: size),
       ),
     );
   }

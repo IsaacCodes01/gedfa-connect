@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
+import 'package:gedfa_connect/core/constants/approval_status.dart';
 import 'package:gedfa_connect/core/utils/picture_out.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_stats_card.dart';
 import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
@@ -32,10 +33,13 @@ import 'package:gedfa_connect/features/match_reports/domain/stats_picture.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_picture_view.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ground.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/stats_ranking.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart'
     show shortName;
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/players/domain/player.dart';
+import 'package:gedfa_connect/features/players/domain/position.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
@@ -306,6 +310,7 @@ Future<GoRouter> _pump(
   List<Fixture>? others,
   bool refused = false,
   PictureOut? out,
+  List<Player> players = const [],
   String at = Routes.adminStats,
 }) async {
   tester.view
@@ -354,7 +359,7 @@ Future<GoRouter> _pump(
                 ]),
         ),
         seasonCupsProvider.overrideWith((ref) => Stream.value([_gala])),
-        allPlayersProvider.overrideWith((ref) => Stream.value([])),
+        allPlayersProvider.overrideWith((ref) => Stream.value(players)),
         pictureOutProvider.overrideWithValue(out ?? _FakeOut()),
       ],
       child: MaterialApp.router(
@@ -955,6 +960,51 @@ void main() {
     expect(find.text('protests'), findsNothing);
     expect(find.textContaining('without an approved report'), findsNothing);
     await _picture(tester, 'overview');
+  });
+
+  testWidgets("Overview, Players: each one's own photo, not the crest", (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(390, 2700),
+      players: [
+        for (final code in {
+          for (final (f, _) in _season.played) ...{f.home.id, f.away.id},
+        })
+          for (var i = 1; i <= 14; i++)
+            Player(
+              id: '$code$i',
+              teamId: code,
+              teamName: code,
+              // A juvenile's photo shows in the app too
+              category: i.isEven ? Competition.juvenile : Competition.division,
+              ageGroup: i.isEven ? AgeGroup.u17 : null,
+              fullName: '$code $i',
+              dob: DateTime(2000),
+              position: Position.gk,
+              jerseyNo: i,
+              photoUrl: 'https://photo/$code$i',
+              status: ApprovalStatus.approved,
+            ),
+      ],
+    );
+    final stats = _stats(_season.played);
+    expect(
+      [
+        for (final p in tester.widgetList<StatPhoto>(find.byType(StatPhoto)))
+          p.url,
+      ],
+      [
+        for (final c in [
+          StatCategory.goals,
+          StatCategory.assists,
+          StatCategory.cards,
+        ])
+          for (final r in stats.ranking(c).take(3))
+            'https://photo/${r.playerId}',
+      ],
+    );
   });
 
   testWidgets('the dropdown: one category, only itself', (tester) async {

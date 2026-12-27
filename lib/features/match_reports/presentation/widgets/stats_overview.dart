@@ -21,15 +21,23 @@ TextStyle _bold(double size) =>
 /// Overview (HT7): the Matches block, Goals, Results, Players and
 /// Discipline; on a laptop in two columns.
 class StatsOverview extends StatelessWidget {
-  const StatsOverview({super.key, required this.stats, required this.wide});
+  const StatsOverview({
+    super.key,
+    required this.stats,
+    required this.photos,
+    required this.wide,
+  });
 
   final SeasonStats stats;
+
+  /// Player ID → photo.
+  final Map<String, String?> photos;
   final bool wide;
 
   @override
   Widget build(BuildContext context) {
     final left = [_Matches(stats), _Goals(stats), _Results(stats)];
-    final right = [_Players(stats), _Discipline(stats)];
+    final right = [_Players(stats, photos), _Discipline(stats)];
     Widget column(List<Widget> parts) =>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts);
     return wide
@@ -542,9 +550,10 @@ class _Results extends StatelessWidget {
 // ---------- Players and discipline ----------
 
 class _Players extends StatelessWidget {
-  const _Players(this.stats);
+  const _Players(this.stats, this.photos);
 
   final SeasonStats stats;
+  final Map<String, String?> photos;
 
   @override
   Widget build(BuildContext context) => _Part(
@@ -570,7 +579,7 @@ class _Players extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 11),
-              StatCrest(r.team, size: 30),
+              StatPhoto(name: r.name, url: photos[r.playerId], size: 34),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
