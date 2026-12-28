@@ -1114,6 +1114,28 @@ service cloud.firestore {
             && getAfter(teamNameDoc(data.juvenileNameKey)).data.uid == uid);
       }
 
+      // What a club's ground has (4d2), all optional: on a registration
+      // (homeGroundDetails) and in homeGrounds/{teamId}.
+      function isHomeGround(data) {
+        return data.get('pitch', 'grass') in ['grass', 'artificial', 'bare']
+          && data.get('dressingRooms', 'none') in ['each', 'shared', 'none']
+          && data.get('officialsRoom', true) is bool
+          && data.get('toilets', true) is bool
+          && data.get('medicalRoom', 'none') in ['couch', 'noCouch', 'none']
+          && data.get('vehicle', 'none') in ['ambulance', 'standby', 'none']
+          && isText(data.get('medicName', '--'), 2, 60)
+          && isText(data.get('medicRole', '--'), 2, 40)
+          && isText(data.get('securityName', '--'), 2, 60)
+          && data.get('medicPhone', '+233240000000').matches('^[+]233[1-9][0-9]{8}$')
+          && data.get('securityPhone', '+233240000000').matches('^[+]233[1-9][0-9]{8}$');
+      }
+
+      function homeGroundKeys() {
+        return ['pitch', 'dressingRooms', 'officialsRoom', 'toilets', 'medicalRoom',
+                'vehicle', 'medicName', 'medicRole', 'medicPhone', 'securityName',
+                'securityPhone'];
+      }
+
       function isValidTeamRequest(data, uid) {
         return data.keys().hasOnly([
             'teamName', 'teamNameLower', 'nameKey', 'shortName', 'town',
@@ -1124,8 +1146,11 @@ service cloud.firestore {
             'clubStatus', 'lastLeague', 'letterUrl', 'licenceUrl', 'licenceType',
             'juvenileKits', 'colours', 'season',
             'juvenileName', 'juvenileShortName', 'juvenileNameKey',
-            'juvenileCategories'
+            'juvenileCategories', 'homeGroundDetails'
           ])
+          && (data.get('homeGroundDetails', null) == null
+              || (data.homeGroundDetails.keys().hasOnly(homeGroundKeys())
+                  && isHomeGround(data.homeGroundDetails)))
           && isText(data.teamName, 2, 60)
           && (data.get('season', null) == null || isSeason(data.season))
           && data.teamNameLower == data.teamName.lower()
@@ -2671,6 +2696,24 @@ service cloud.firestore {
                       && after.get('juvenileKits', null) == before.kits)
                     || (before.categories.hasAny(['division'])
                       && after.get('juvenileKits', null) == null))));
+      }
+
+      // ---------- homeGrounds/{teamId} (4d2) ----------
+      // The club fills it in, now or later, and changes it any time (not
+      // while suspended); so may the FA. Referees read it on match day: a
+      // commissioner can't read teams. It holds two phone numbers, so no
+      // other club ever sees it.
+      match /homeGrounds/{teamId} {
+        allow get: if isSignedIn()
+          && (isTeamAdminOf(teamId) || myRole() in ['faAdmin', 'referee']);
+
+        allow create, update: if isSignedIn()
+          && request.resource.data.keys().hasOnly(
+               homeGroundKeys().concat(['updatedBy', 'updatedAt']))
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && isHomeGround(request.resource.data)
+          && (isFaAdmin() || (isTeamAdminOf(teamId) && !isSuspended(teamId)));
       }
 
       match /teams/{teamId} {

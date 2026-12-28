@@ -847,6 +847,16 @@ class PageFab extends StatelessWidget {
 /// The colours a [TonePill] can have.
 enum PillTone { blue, red, gold, green, teal, grey, violet }
 
+/// A wide light-blue button with blue words, for the second choice
+/// ("Change", "Add them"): `FilledButton(style: softButtonStyle(context))`.
+ButtonStyle softButtonStyle(BuildContext context) {
+  final dark = _isDark(context);
+  return FilledButton.styleFrom(
+    backgroundColor: dark ? AppColors.darkNavPill : AppColors.navPill,
+    foregroundColor: dark ? AppColors.darkLink : AppColors.deepBlue,
+  );
+}
+
 /// A small coloured tag ("Important", "Pinned", "Chairman", "Referee").
 class TonePill extends StatelessWidget {
   const TonePill(

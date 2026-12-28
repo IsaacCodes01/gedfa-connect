@@ -12,6 +12,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 
 const _timeout = Duration(seconds: 15);
@@ -62,7 +63,8 @@ class TeamRequestRepository {
   /// 1. the request becomes 'approved' and remembers its team ID,
   /// 2. the team is created from the request's details,
   /// 3. the club's account becomes the team's admin,
-  /// 4. the club's season fee gets the team ID.
+  /// 4. the club's season fee gets the team ID,
+  /// 5. what it said about its ground goes to `homeGrounds` (4d2).
   /// The team ID is the reserved team-name key, e.g. 'gomoa-united-fc'.
   Future<String> approve(TeamRequest request, {required String faUid}) async {
     final teamId = teamNameKey(request.teamName);
@@ -117,6 +119,14 @@ class TeamRequestRepository {
         'createdBy': faUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
+    // What the club said its ground has (4d2); nothing said = no document
+    final ground = request.homeGroundDetails;
+    if (ground != null && !ground.isEmpty) {
+      batch.set(
+        _db.doc(FirestorePaths.homeGround(teamId)),
+        HomeGroundRepository.data(ground, by: faUid),
+      );
+    }
     // The club's season fee now belongs to the team too (2.13c). The
     // rules only approve a request whose fee has been started.
     batch.set(

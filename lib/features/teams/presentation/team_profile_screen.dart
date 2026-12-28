@@ -8,7 +8,12 @@ import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart'
+    show LoadProblemLine;
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/home_ground_form.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
@@ -152,6 +157,7 @@ class _Body extends ConsumerWidget {
     // Watched, so they are there when Ask is tapped
     final club = ref.watch(myTeamProvider).value;
     final user = ref.watch(authStateProvider).value;
+    final ground = ref.watch(myHomeGroundProvider);
 
     // Pending first, then the FA's latest answers
     final notes = changes.where(showsChangeNote).toList()
@@ -391,6 +397,27 @@ class _Body extends ConsumerWidget {
                         'bell, so nobody is surprised on match day.',
                   ),
                 ),
+                // 4d2: what the ground has. Nothing shows while it loads.
+                if (ground.hasValue) ...[
+                  const SizedBox(height: 14),
+                  const SectionTitle('Home ground'),
+                  enter(
+                    HomeGroundCard(
+                      ground: ground.value,
+                      place: [
+                        for (final part in [team.homeGround, team.town])
+                          if (part.trim().isNotEmpty) part.trim(),
+                      ].join(', '),
+                      onChange: () => suspended
+                          ? AppToast.warning(context, suspendedMessage)
+                          : context.push(Routes.teamHomeGround),
+                    ),
+                  ),
+                ] else if (ground.hasError)
+                  LoadProblemLine(
+                    title: 'Your home ground',
+                    onRetry: () => ref.invalidate(myHomeGroundProvider),
+                  ),
               ],
             ),
           ),

@@ -20,6 +20,10 @@ class FirestorePaths {
   static const teams = '$district/teams';
   static String team(String teamId) => '$district/teams/$teamId';
 
+  /// What a club says its ground has (4d2): `homeGrounds/{teamId}`. Its
+  /// own place: referees may read it, and may not read teams.
+  static String homeGround(String teamId) => '$district/homeGrounds/$teamId';
+
   /// A team's requests to the FA (2.10b), e.g. `teamChanges/royal_name`.
   static const teamChanges = '$district/teamChanges';
   static String teamChange(String id) => '$district/teamChanges/$id';

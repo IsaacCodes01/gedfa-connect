@@ -34,7 +34,10 @@ import 'package:gedfa_connect/features/teams/data/correction_request_repository.
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/sheet_status.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/sheet_line.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/home_ground_reminder.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
 import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
 import 'package:gedfa_connect/features/teams/domain/team.dart';
@@ -77,6 +80,7 @@ final _refreshLists = <ProviderOrFamily>[
   myNotificationsProvider,
   myAnnouncementsProvider,
   readMarkProvider,
+  myHomeGroundProvider,
 ];
 
 /// Team: the Home tab, the first screen after signing in (TDa, redrawn in
@@ -372,6 +376,22 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
           )
         : const LoadingLine(message: 'Getting your matches…');
 
+    // 4d2: a gentle reminder, once we know nothing is filled in
+    final ground = ref.watch(myHomeGroundProvider);
+    final reminder = [
+      if (!team.isSuspended &&
+          ground.hasValue &&
+          showsHomeGroundReminder(
+            ground: ground.value,
+            hiddenAt: ref.watch(homeGroundHiddenProvider),
+            now: now,
+          ))
+        HomeGroundReminder(
+          onAdd: () => context.open(Routes.teamHomeGround),
+          onLater: () => ref.read(homeGroundHiddenProvider.notifier).hide(now),
+        ),
+    ];
+
     // Recent results: the pill chosen last on this phone
     final chosen = ref.watch(resultsPillProvider);
     final cups = ref.watch(seasonCupsProvider).value ?? const <Cup>[];
@@ -468,6 +488,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
                 ),
             ],
           ),
+        ...reminder,
         ...need,
         ...results,
         ...squad(wide: false),
@@ -498,6 +519,7 @@ class _TeamDashboardScreenState extends ConsumerState<TeamDashboardScreen>
               ),
             ),
           ],
+        ...reminder,
         ...squad(wide: true),
       ],
       right: [

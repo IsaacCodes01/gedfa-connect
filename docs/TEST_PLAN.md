@@ -575,6 +575,13 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] FA changes an official **less than 24 h** before kick-off: both clubs get a note with the name; it opens the match at the officials
 - [ ] FA changes an official **more than 24 h** before: the clubs get nothing
 
+**4d2 Home ground** (deploy the Firestore rules first)
+- [ ] Register a club: step 2 of 7 is Home ground, with the name and directions from step 1 already there; Skip for now goes on; the review says "Later, in Team profile"
+- [ ] Register another club with some answers: the FA sees them on the request; after the approval they are in the club's Team profile
+- [ ] Team Home, nothing filled in: "Add your home ground details…"; Not now hides it; Add them opens the form
+- [ ] Team profile › Home ground › Fill it in: a wrong phone number is refused; a tap on a chosen answer takes it back; Save; the FA's bell says the club updated its home ground
+- [ ] FA › Teams › the club › What the ground has › Change: saved; the club sees it
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

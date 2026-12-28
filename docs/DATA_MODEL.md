@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.124 (4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.125 (4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -587,6 +587,26 @@ A single document, edited in FA › More › League settings. Missing fields use
 - Payment method `momo` (2.13c) keeps its saved name; since BK it reads **"Bank transfer or deposit"** ("Bank" in lists).
 - Every save also writes **`settingsLog/{id}`** `{ by, byName, at, changes: { field: { from, to } } }` (FA only, never edited) and, when registration opens or closes, a `registrationChanged` note in the FA's bell, so every official sees who did it.
 
+### 2.5a `homeGrounds/{teamId}` — what a club's ground has (4d2)
+
+Filled in by the club, **optional**: at registration (step 2 of 7, "Skip for now") or any time later in Team profile; the FA may change it on the team's page. It never blocks a registration or an approval. Every field may be missing (= the club hasn't said); the match commissioner sees "Club says: …" or "Club hasn't said" (4d3).
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `pitch` | string? | `grass` / `artificial` / `bare` |
+| `dressingRooms` | string? | `each` / `shared` / `none` |
+| `officialsRoom`, `toilets` | boolean? | |
+| `medicalRoom` | string? | `couch` / `noCouch` / `none` |
+| `vehicle` | string? | The usual one for the whole match: `ambulance` / `standby` / `none` |
+| `medicName`, `medicRole`, `medicPhone` | string? | 2–60, 2–40, `+233…` |
+| `securityName`, `securityPhone` | string? | 2–60, `+233…` |
+| `updatedBy`, `updatedAt` | | The writer, the server's time |
+
+- **The ground's name and directions are not here:** they stay on the team (`homeGround`, `homeGroundDirections`, from which matches take the venue). The club's form shows and saves them too, in the same batch; the FA corrects them with a reason (2.11a).
+- **Read:** the club itself, the FA and referees (a commissioner can't read `teams`). Never another club: it holds phone numbers. **Write:** the club (not while suspended, with a `teamUpdated` note to the FA, "home ground") and the FA. Never deleted.
+- **On a registration** the same map waits in `teamRequests.homeGroundDetails` (null = skipped); the FA's approval copies it here in the same batch.
+- The reminder on the team's Home shows until something is said; "Not now" hides it for 7 days on that phone (`homeGroundHiddenAt`).
+
 ### 2.6a `settings/publishedGroups` — juvenile seasons already published (HT3)
 
 `{ '2026-27': ['U15'] }`: season → the age groups whose season is published. The FA's Make the season writes it **just before** the first matches of that group, so no club joins or leaves the group while they are written. FA only; only the live season's line changes, and groups are only ever added. Read by the FA and team admins. Missing = nothing is published. Seasons published before HT3 are filled in by Repair (League settings, debug builds).
@@ -1161,6 +1181,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.125 (4d2): `homeGrounds/{teamId}` (the club, the FA; read by referees) and `teamRequests.homeGroundDetails`, both optional; rules `isHomeGround`, `homeGroundKeys` |
 | 28 Dec 2026 | v2.124 (4d1): `settings/league.commissionerReportSince` (when each switch was turned on and off), `sheetPhotoDivision` and `sheetPhotoJuvenile` instead of `requireSheetPhoto`, chairman only; rules `isValidReportSince`, `needsSheetPhoto`. With no commissioner the referee also does Check players (4d8) |
 | 28 Dec 2026 | v2.123: Isaac's answers for 4d in Section 7 (the commissioner's report, the group photo, Home ground, a referee alone); no data or rules change yet |
 | 28 Dec 2026 | v2.122 (referee's report fixes): `end.times` in `matchReports` may hold `halfTime` (the first half ended); a team official's red card has the reason "Violent or aggressive conduct"; one concussion substitute per team, worked out from the events. No rules change |

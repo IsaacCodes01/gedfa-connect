@@ -25,6 +25,7 @@ import 'package:gedfa_connect/features/players/data/player_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/players/domain/player.dart';
 import 'package:gedfa_connect/features/players/domain/position.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_correction_repository.dart';
@@ -269,6 +270,8 @@ Future<void> _pump(
           (ref, id) => Stream.value(const []),
         ),
         myTeamChangesProvider.overrideWith((ref) => Stream.value(changes)),
+        myHomeGroundProvider.overrideWith((ref) => Stream.value(null)),
+        homeGroundProvider.overrideWith((ref, id) => Stream.value(null)),
         allTeamChangesProvider.overrideWith((ref) => Stream.value(changes)),
         teamPlayersProvider.overrideWith((ref) => Stream.value(children)),
         allPlayersProvider.overrideWith((ref) => Stream.value(children)),

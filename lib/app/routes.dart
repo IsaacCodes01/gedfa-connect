@@ -272,6 +272,10 @@ class Routes {
   /// one section to edit straight away (details, colours, kits,
   /// officials). Not [teamProfile], which is the person's My profile.
   static const teamClub = '/team/more/club';
+  /// Home ground (4d2): the club's own, and any club's for the FA
+  static const teamHomeGround = '$teamClub/ground';
+  static String adminHomeGround(String teamId) => '/admin/ground/$teamId';
+
   static String teamClubEdit(String section) => '$teamClub/edit/$section';
 
   /// Team profile › "Ask the FA to change" (2.10b, board P2), opened on

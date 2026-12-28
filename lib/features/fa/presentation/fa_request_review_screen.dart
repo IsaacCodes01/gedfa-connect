@@ -39,7 +39,11 @@ import 'package:gedfa_connect/core/utils/team_name_key.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_correction_repository.dart';
+import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart'
+    show LoadProblemLine;
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/home_ground_form.dart';
 import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
 import 'package:gedfa_connect/features/teams/domain/team_correction.dart';
 import 'package:gedfa_connect/features/teams/data/team_request_repository.dart';
@@ -166,6 +170,11 @@ class _ReviewBody extends StatelessWidget {
               ),
               const SizedBox(height: 22),
 
+              // 4d2, optional: an empty one doesn't hold up the approval
+              const SectionTitle('What the ground has'),
+              HomeGroundCard(ground: request.homeGroundDetails),
+              const SizedBox(height: 22),
+
               const SectionTitle('Kits'),
               _Kits(request: request),
               const SizedBox(height: 22),
@@ -288,6 +297,7 @@ class _ApprovedBodyState extends ConsumerState<_ApprovedBody> {
     final corrections =
         ref.watch(teamCorrectionsProvider(_teamId)).value ?? const [];
     final fixed = {for (final c in corrections) ...c.fields};
+    final ground = ref.watch(homeGroundProvider(_teamId));
     final directions = team.homeGroundDirections;
     final email = team.email;
     final liveTeam = ref.watch(teamByIdProvider(_teamId)).value;
@@ -379,6 +389,24 @@ class _ApprovedBodyState extends ConsumerState<_ApprovedBody> {
                 ],
               ),
               const SizedBox(height: 22),
+
+              // 4d2: the FA may change it any time too
+              if (ground.hasValue) ...[
+                const SectionTitle('What the ground has'),
+                HomeGroundCard(
+                  ground: ground.value,
+                  onChange: _busy
+                      ? null
+                      : () => context.pushKeepingHome(
+                          Routes.adminHomeGround(_teamId),
+                        ),
+                ),
+                const SizedBox(height: 22),
+              ] else if (ground.hasError)
+                LoadProblemLine(
+                  title: 'The home ground',
+                  onRetry: () => ref.invalidate(homeGroundProvider(_teamId)),
+                ),
 
               const SectionTitle('Officials'),
               TileGroup(

@@ -41,13 +41,16 @@ import 'package:gedfa_connect/features/teams/presentation/steps/review_step.dart
 import 'package:gedfa_connect/features/teams/presentation/widgets/officials_editor.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
+import 'package:gedfa_connect/features/teams/presentation/widgets/home_ground_form.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 
 /// The steps in order (2.13: officials before kits). The last one,
 /// Review & submit, is not counted in "Step 2 of 4".
 const _stepTitles = [
   'Club details',
+  'Home ground',
   'Club status',
   'Officials',
   'Kits',
@@ -55,15 +58,16 @@ const _stepTitles = [
   'Payment',
   'Review & submit',
 ];
-const _countedSteps = 6;
+const _countedSteps = 7;
 
 // Step numbers, so the code reads clearly
 const _clubStep = 0;
-const _statusStep = 1;
-const _officialsStep = 2;
-const _kitsStep = 3;
-const _coloursStep = 4;
-const _paymentStep = 5;
+const _groundStep = 1;
+const _statusStep = 2;
+const _officialsStep = 3;
+const _kitsStep = 4;
+const _coloursStep = 5;
+const _paymentStep = 6;
 
 class RegisterTeamScreen extends ConsumerStatefulWidget {
   const RegisterTeamScreen({super.key});
@@ -82,6 +86,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
   final Set<int> _showErrors = {};
 
   final _clubFormKey = GlobalKey<FormState>();
+  final _groundFormKey = GlobalKey<FormState>();
   final _statusFormKey = GlobalKey<FormState>();
   final _paymentFormKey = GlobalKey<FormState>();
 
@@ -98,25 +103,32 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
   Uint8List? _logoBytes;
   String _logoType = 'image/jpeg';
 
-  // Step 2: club status (2.13)
+  // Step 2: what the ground has (4d2), optional. Its name and directions
+  // are step 1's, shown again.
+  late final HomeGroundDraft _ground;
+
+  /// "Skip for now": nothing from this step is sent.
+  bool _groundSkipped = false;
+
+  // Step 3: club status (2.13)
   ClubStatus _clubStatus = ClubStatus.existing;
   final _lastLeague = TextEditingController();
   PickedDocument? _letter;
   PickedDocument? _licence;
 
-  // Step 3: officials
+  // Step 4: officials
   late final List<OfficialDraft> _officials;
 
-  // Step 4: kits. A club in both competitions also sets juvenile kits.
+  // Step 5: kits. A club in both competitions also sets juvenile kits.
   final KitSet _kits = {for (final slot in KitSlot.values) slot: null};
   final KitSet _juvenileKits = {
     for (final slot in KitSlot.values) slot: null,
   };
 
-  // Step 5: team colours, suggested from the kits when first opened
+  // Step 6: team colours, suggested from the kits when first opened
   TeamColours? _colours;
 
-  // Step 6: the season fee (2.13c)
+  // Step 7: the season fee (2.13c)
   PaymentMethod _payMethod = PaymentMethod.momo;
   final _payReference = TextEditingController();
   final _payAmount = TextEditingController();
@@ -155,6 +167,9 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
   void initState() {
     super.initState();
     final existing = ref.read(myTeamRequestProvider).value;
+    _ground = HomeGroundDraft(
+      existing != null && existing.canEdit ? existing.homeGroundDetails : null,
+    );
 
     if (existing != null && existing.canEdit) {
       _existing = existing;
@@ -219,6 +234,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
     for (final draft in _officials) {
       draft.dispose();
     }
+    _ground.dispose();
     super.dispose();
   }
 
@@ -290,7 +306,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
   bool get _hasLogo =>
       _logoBytes != null || (_existingLogoUrl ?? '').isNotEmpty;
 
-  // ---------- Step 2 helpers (club status) ----------
+  // ---------- Step 3 helpers (club status) ----------
 
   bool get _hasLetter => _letter != null || _existingLetterUrl != null;
 
@@ -299,7 +315,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
     if (file != null && mounted) setState(() => _letter = file);
   }
 
-  // ---------- Step 6 helpers (payment) ----------
+  // ---------- Step 7 helpers (payment) ----------
 
   /// Payments already sent with this registration (when editing).
   List<Payment> get _sentPayments {
@@ -346,7 +362,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
         _existingLicenceUrl = null;
       });
 
-  // ---------- Step 3 helpers (officials) ----------
+  // ---------- Step 4 helpers (officials) ----------
 
   void _addOfficial(OfficialDraft draft) {
     setState(() {
@@ -362,7 +378,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
     draft.dispose();
   }
 
-  // ---------- Step 4 helpers (kits) ----------
+  // ---------- Step 5 helpers (kits) ----------
 
   bool get _bothCompetitions => _competitions.length > 1;
 
@@ -421,6 +437,8 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
         final fieldsOk = _clubFormKey.currentState!.validate();
         if (!fieldsOk || !_hasLogo) return false;
         return await _isNameAvailable() && await _isJuvenileNameAvailable();
+      case _groundStep:
+        return _groundFormKey.currentState!.validate();
       case _statusStep:
         final fieldsOk = _statusFormKey.currentState!.validate();
         return fieldsOk &&
@@ -464,6 +482,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
     }
     setState(() {
       _forward = true;
+      if (_step == _groundStep) _groundSkipped = false;
       // Team colours start from the designed kits, once they are set
       if (_step == _kitsStep) {
         _colours ??= TeamColours.suggested(
@@ -479,6 +498,25 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
       }
     });
   }
+
+  /// "Skip for now" (4d2): on to the next step. What an earlier sending
+  /// already said stays.
+  void _skipGround() {
+    FocusScope.of(context).unfocus();
+    // Only the ground's name is needed (step 1 asked for it)
+    if (_homeGround.text.trim().length < 2) {
+      AppToast.warning(context, 'Enter the name of your home ground.');
+      return;
+    }
+    setState(() {
+      _forward = true;
+      _groundSkipped = true;
+      _step++;
+    });
+  }
+
+  HomeGround? get _groundToSend =>
+      _groundSkipped ? _existing?.homeGroundDetails : _ground.toGround();
 
   void _back() {
     FocusScope.of(context).unfocus();
@@ -512,6 +550,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
       town: _town.text,
       homeGround: _homeGround.text,
       homeGroundDirections: _directions.text,
+      homeGroundDetails: _groundToSend,
       yearFounded: int.tryParse(_yearFounded.text.trim()),
       email: _email.text,
       logoUrl: logoUrl,
@@ -791,6 +830,17 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
             }
           },
         ),
+      _groundStep => HomeGroundForm(
+          formKey: _groundFormKey,
+          draft: _ground,
+          enabled: enabled,
+          groundName: _homeGround,
+          directions: _directions,
+          intro:
+              'You fill this in once. The match commissioner checks it on '
+              'match day.',
+          onChanged: () => setState(() {}),
+        ),
       _statusStep => ClubStatusStep(
           formKey: _statusFormKey,
           showErrors: _showErrors.contains(_statusStep),
@@ -861,6 +911,7 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
           shortName: _shortName.text.trim().toUpperCase(),
           town: _town.text.trim(),
           homeGround: _homeGround.text.trim(),
+          groundDetails: _groundToSend,
           yearFounded: _yearFounded.text.trim(),
           logoBytes: _logoBytes,
           logoColor: _logoColor,
@@ -963,6 +1014,9 @@ class _RegisterTeamScreenState extends ConsumerState<RegisterTeamScreen> {
           busyLabel: _busy ? 'Sending to GEDFA…' : 'Checking…',
           onBack: _back,
           onNext: isLast ? (_agreed ? _submit : null) : _next,
+          onSkip: _step == _groundStep && !_editingFromReview
+              ? _skipGround
+              : null,
         ),
       ),
     );
@@ -1051,6 +1105,7 @@ class _BottomBar extends StatelessWidget {
     required this.busyLabel,
     required this.onBack,
     required this.onNext,
+    this.onSkip,
   });
 
   final String backLabel;
@@ -1061,6 +1116,9 @@ class _BottomBar extends StatelessWidget {
   final String busyLabel;
   final VoidCallback onBack;
   final VoidCallback? onNext;
+
+  /// Home ground (4d2): "Skip for now" under the buttons.
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -1079,7 +1137,10 @@ class _BottomBar extends StatelessWidget {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Row(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+              Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
@@ -1098,6 +1159,24 @@ class _BottomBar extends StatelessWidget {
                     showSlowNote: false,
                   ),
                 ),
+              ],
+            ),
+                if (onSkip != null) ...[
+                  TextButton(
+                    onPressed: onSkip,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    child: const Text('Skip for now'),
+                  ),
+                  Text(
+                    'Add later in Team profile',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

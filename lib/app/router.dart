@@ -69,6 +69,7 @@ import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/correction_request.dart';
 import 'package:gedfa_connect/features/teams/domain/team_change.dart';
 import 'package:gedfa_connect/features/teams/presentation/ask_change_screen.dart';
+import 'package:gedfa_connect/features/teams/presentation/home_ground_screen.dart';
 import 'package:gedfa_connect/features/teams/presentation/team_edit_screen.dart';
 import 'package:gedfa_connect/features/teams/presentation/team_home_screen.dart';
 import 'package:gedfa_connect/features/teams/presentation/team_profile_screen.dart';
@@ -209,6 +210,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'changes/:teamId',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => FaTeamChangesScreen(
+                      teamId: state.pathParameters['teamId']!,
+                    ),
+                  ),
+                  // A club's home ground (4d2). Full-screen.
+                  GoRoute(
+                    path: 'ground/:teamId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => HomeGroundScreen(
                       teamId: state.pathParameters['teamId']!,
                     ),
                   ),
@@ -821,6 +830,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                             state.uri.queryParameters['kind'],
                           ),
                         ),
+                      ),
+                      // Home ground (4d2)
+                      GoRoute(
+                        path: 'ground',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (_, _) => const HomeGroundScreen(),
                       ),
                       GoRoute(
                         path: 'edit/:section',

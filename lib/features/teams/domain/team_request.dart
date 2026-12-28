@@ -7,6 +7,7 @@ import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
 import 'package:gedfa_connect/features/teams/domain/official.dart';
 import 'package:gedfa_connect/features/teams/domain/competition.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/domain/juvenile_groups.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/teams/domain/side_name.dart';
@@ -24,6 +25,7 @@ class TeamRequest {
     required this.officials,
     required this.status,
     this.homeGroundDirections,
+    this.homeGroundDetails,
     required this.categories,
     this.clubStatus = ClubStatus.existing,
     this.lastLeague,
@@ -53,6 +55,10 @@ class TeamRequest {
   final String town;
   final String homeGround;
   final String? homeGroundDirections;
+
+  /// What the ground has (4d2), optional. It waits here until the FA
+  /// approves the club; then it lives in `homeGrounds/{teamId}`.
+  final HomeGround? homeGroundDetails;
   final int? yearFounded;
   final String? email;
   final String? logoUrl;
@@ -167,6 +173,9 @@ class TeamRequest {
       'town': town.trim(),
       'homeGround': homeGround.trim(),
       'homeGroundDirections': blankToNull(homeGroundDirections),
+      'homeGroundDetails': (homeGroundDetails?.isEmpty ?? true)
+          ? null
+          : homeGroundDetails!.toMap(),
       'yearFounded': yearFounded,
       'email': blankToNull(email),
       'logoUrl': logoUrl,
@@ -234,6 +243,9 @@ class TeamRequest {
       town: data['town'] as String? ?? '',
       homeGround: data['homeGround'] as String? ?? '',
       homeGroundDirections: data['homeGroundDirections'] as String?,
+      homeGroundDetails: HomeGround.fromMap(
+        data['homeGroundDetails'] as Map<String, dynamic>?,
+      ),
       yearFounded: data['yearFounded'] as int?,
       email: data['email'] as String?,
       logoUrl: data['logoUrl'] as String?,

@@ -1345,7 +1345,7 @@ describe('Team requests: juvenile side name (JSb)', () => {
  * one batch. Pass changes to break one part on purpose.
  */
 function approve(db, { uid = 'applicant', teamId = 'gomoa-united-fc', by = 'fa1',
-  role = 'teamAdmin', skipTeam = false, skipUser = false, team = {} } = {}) {
+  role = 'teamAdmin', skipTeam = false, skipUser = false, team = {}, also } = {}) {
   const batch = writeBatch(db);
   batch.update(doc(db, `${D}/teamRequests/${uid}`), {
     status: 'approved',
@@ -1374,6 +1374,7 @@ function approve(db, { uid = 'applicant', teamId = 'gomoa-united-fc', by = 'fa1'
       createdAt: serverTimestamp(),
     });
   }
+  also?.(batch);
   return batch.commit();
 }
 
@@ -2414,6 +2415,106 @@ describe('Team profile (2.10a)', () => {
       { audience: 'fa', kind: 'teamUpdated', teamId: 'royal' }));
     await assertFails(notify(dbAs('admin1'), 'fa_teamUpdated_stars',
       { audience: 'fa', kind: 'teamUpdated', teamId: 'stars' }));
+  });
+});
+
+describe('Home ground (4d2)', () => {
+  const FACTS = {
+    pitch: 'grass', dressingRooms: 'each', officialsRoom: true, toilets: true,
+    medicalRoom: 'couch', vehicle: 'standby', medicName: 'Akosua Badu', medicRole: 'Nurse',
+    medicPhone: '+233245550143', securityName: 'Yaw Tetteh', securityPhone: '+233205550188',
+  };
+  const at = (db, team = 'royal') => doc(db, `${D}/homeGrounds/${team}`);
+  const save = (db, by, facts = FACTS, team = 'royal', extra = {}) => setDoc(at(db, team),
+    { ...facts, updatedBy: by, updatedAt: serverTimestamp(), ...extra });
+
+  it('the club fills it in and changes it; the FA may too', async () => {
+    await assertSucceeds(save(dbAs('admin1'), 'admin1'));
+    await assertSucceeds(save(dbAs('admin1'), 'admin1', { pitch: 'bare' })); // one answer is fine
+    await assertSucceeds(save(dbAs('admin1'), 'admin1', {})); // and none
+    await assertSucceeds(save(dbAs('fa1'), 'fa1'));
+  });
+
+  it('nobody else writes it, and nobody deletes it', async () => {
+    await assertFails(save(dbAs('admin2'), 'admin2'));
+    await assertFails(save(dbAs('ref1'), 'ref1'));
+    await assertFails(save(dbAs('newbie'), 'newbie'));
+    await assertFails(save(testEnv.unauthenticatedContext().firestore(), 'admin1'));
+    await assertSucceeds(save(dbAs('admin1'), 'admin1'));
+    await assertFails(deleteDoc(at(dbAs('admin1'))));
+    await assertFails(deleteDoc(at(dbAs('fa1'))));
+  });
+
+  it('the club, the FA and referees read it; never another club', async () => {
+    // Before anything is filled in, too
+    for (const uid of ['admin1', 'fa1', 'ref1']) await assertSucceeds(getDoc(at(dbAs(uid))));
+    await save(dbAs('admin1'), 'admin1');
+    for (const uid of ['admin1', 'fa1', 'ref1']) await assertSucceeds(getDoc(at(dbAs(uid))));
+    for (const uid of ['admin2', 'newbie']) await assertFails(getDoc(at(dbAs(uid))));
+    await assertFails(getDoc(at(testEnv.unauthenticatedContext().firestore())));
+    await assertFails(getDocs(collection(dbAs('ref1'), `${D}/homeGrounds`)));
+  });
+
+  it('only real answers and Ghana numbers, signed by the writer at the server time', async () => {
+    const db = dbAs('admin1');
+    for (const wrong of [
+      { pitch: 'sand' }, { dressingRooms: 'two' }, { officialsRoom: 'yes' }, { toilets: 1 },
+      { medicalRoom: 'big' }, { vehicle: 'taxi' }, { medicName: 'A' }, { medicRole: 'x'.repeat(41) },
+      { medicPhone: '024 555 0143' }, { securityName: 'x'.repeat(61) }, { securityPhone: '+23324' },
+      { medicPhone: 245550143 }, { note: 'anything else' }, { pitch: null },
+    ]) await assertFails(save(db, 'admin1', { ...FACTS, ...wrong }));
+    await assertFails(save(db, 'fa1'));
+    await assertFails(save(db, 'admin1', FACTS, 'royal', { updatedAt: Timestamp.fromMillis(0) }));
+  });
+
+  it('a suspended club waits; the FA does not', async () => {
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${D}/teams/royal`), {
+      suspension: { id: 's1', reason: 'Board decision', since: Timestamp.now() },
+    }));
+    await assertFails(save(dbAs('admin1'), 'admin1'));
+    await assertSucceeds(save(dbAs('fa1'), 'fa1'));
+  });
+
+  it("the club saves it with the ground's name and the FA's note, all in one", async () => {
+    await testEnv.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), `${D}/teams/royal`), {
+      name: 'Royal Unique FC', shortName: 'RUFC', town: 'Gomoa Fetteh', homeGround: 'Fetteh Park',
+      categories: ['division'], kits: KITS, colours: COLOURS, officials: OFFICIALS,
+      logoUrl: 'https://example.com/logo.png', adminUids: ['admin1'], updatedAt: Timestamp.now(),
+    }));
+    const db = dbAs('admin1');
+    const batch = writeBatch(db);
+    batch.set(at(db), { ...FACTS, updatedBy: 'admin1', updatedAt: serverTimestamp() });
+    batch.update(doc(db, `${D}/teams/royal`),
+      { homeGround: 'Ojobi Park', homeGroundDirections: null, updatedAt: serverTimestamp() });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('a registration carries it, or leaves it out; wrong answers are refused', async () => {
+    const db = dbAs('newbie');
+    await assertFails(sendTeamRequest(db, 'newbie', { homeGroundDetails: { pitch: 'sand' } }));
+    await assertFails(sendTeamRequest(db, 'newbie', { homeGroundDetails: { note: 'hello' } }));
+    await assertFails(sendTeamRequest(db, 'newbie', { homeGroundDetails: 'grass' }));
+    await assertSucceeds(sendTeamRequest(db, 'newbie', { homeGroundDetails: FACTS }));
+  });
+
+  it('skipped: sent as nothing, for a club in both competitions too', async () => {
+    await assertSucceeds(sendTeamRequest(dbAs('newbie'), 'newbie', { homeGroundDetails: null }));
+  });
+
+  it('the largest registration still fits the rules limits', async () => {
+    await assertSucceeds(sendTeamRequest(dbAs('newbie'), 'newbie', {
+      categories: ['division', 'juvenile'],
+      kits: KITS, juvenileKits: KITS, juvenileName: 'Test United Colts', juvenileShortName: 'TUC',
+      juvenileNameKey: 'test-united-colts', clubStatus: 'new', lastLeague: 'Awutu Senya Division Three',
+      letterUrl: LETTER, homeGroundDirections: 'Near the market', homeGroundDetails: FACTS,
+    }));
+  });
+
+  it('the FA approves a club and its home ground in one go', async () => {
+    const db = dbAs('fa1');
+    await assertSucceeds(approve(db, { also: (batch) => batch.set(at(db, 'gomoa-united-fc'),
+      { ...FACTS, updatedBy: 'fa1', updatedAt: serverTimestamp() }) }));
+    await assertSucceeds(getDoc(at(dbAs('applicant'), 'gomoa-united-fc')));
   });
 });
 

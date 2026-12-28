@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/payments/presentation/season_fee_screen.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_profile_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -123,6 +124,7 @@ Future<void> _pump(
           (ref) => Stream.value(_details(categories: categories)),
         ),
         myTeamChangesProvider.overrideWith((ref) => Stream.value(const [])),
+        myHomeGroundProvider.overrideWith((ref) => Stream.value(null)),
         payAccountProvider.overrideWithValue(AsyncData(account)),
         feeSummaryProvider.overrideWith(
           (ref, uid) =>

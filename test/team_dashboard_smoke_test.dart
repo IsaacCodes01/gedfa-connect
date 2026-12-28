@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
@@ -41,6 +42,8 @@ import 'package:gedfa_connect/features/suspensions/data/player_suspension_reposi
 import 'package:gedfa_connect/features/suspensions/domain/player_suspension.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/data/correction_request_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_change_repository.dart';
 import 'package:gedfa_connect/features/teams/data/team_repository.dart';
@@ -263,6 +266,7 @@ Future<GoRouter> _pump(
   int fee = 500,
   bool waiting = true,
   Announcement? pinned = _pinned,
+  HomeGround? ground = const HomeGround(pitch: PitchType.grass),
   String? picture,
 }) async {
   tester.view
@@ -338,6 +342,7 @@ Future<GoRouter> _pump(
           }),
         ),
         myCorrectionRequestProvider.overrideWith((ref) => Stream.value(null)),
+        myHomeGroundProvider.overrideWith((ref) => Stream.value(ground)),
         feeSummaryProvider.overrideWith(
           (ref, uid) => Stream.value(FeeSummary(confirmed: 300, fee: fee)),
         ),
@@ -450,6 +455,35 @@ void main() {
         }
       });
     }
+
+    testWidgets('4d2: the home ground reminder, and "Not now" for 7 days', (
+      tester,
+    ) async {
+      final title = find.text(
+        'Add your home ground details for match-day checks',
+      );
+      await _pump(tester, tuesday);
+      expect(title, findsNothing); // the club has said something
+      final router = await _pump(
+        tester,
+        tuesday,
+        ground: null,
+        picture: 'ground',
+      );
+      expect(title, findsOneWidget);
+      expect(_y(tester, 'Needs you'), greaterThan(tester.getTopLeft(title).dy));
+      expect(
+        await _opens(tester, router, find.text('Add them')),
+        // (this router has no full-screen pages, so `open` adds back=)
+        startsWith(Routes.teamHomeGround),
+      );
+      await _pump(tester, tuesday, ground: null, size: const Size(320, 1900));
+      await tester.ensureVisible(find.text('Not now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(title, findsNothing);
+    });
 
     testWidgets('320 wide, and text at 130%', (tester) async {
       await _pump(

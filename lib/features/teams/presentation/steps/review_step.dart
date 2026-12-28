@@ -7,6 +7,7 @@ import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/features/payments/domain/payment.dart';
 import 'package:gedfa_connect/features/teams/domain/club_status.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:gedfa_connect/features/teams/domain/team_colours.dart';
@@ -25,6 +26,7 @@ class ReviewStep extends StatelessWidget {
     required this.shortName,
     required this.town,
     required this.homeGround,
+    required this.groundDetails,
     required this.yearFounded,
     required this.logoBytes,
     required this.logoColor,
@@ -52,6 +54,9 @@ class ReviewStep extends StatelessWidget {
   final String shortName;
   final String town;
   final String homeGround;
+
+  /// What the ground has (4d2); null or empty = skipped.
+  final HomeGround? groundDetails;
   final String yearFounded;
   final Uint8List? logoBytes;
   final Color logoColor;
@@ -163,8 +168,26 @@ class ReviewStep extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               _ReviewCard(
-                title: 'Club status',
+                title: 'Home ground',
                 onEdit: enabled ? () => onEdit(1) : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (groundDetails == null || groundDetails!.isEmpty)
+                      const _ReviewRow(
+                        label: 'Details',
+                        value: 'Later, in Team profile',
+                      )
+                    else
+                      for (final (label, value) in groundDetails!.lines)
+                        _ReviewRow(label: label, value: value ?? ''),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              _ReviewCard(
+                title: 'Club status',
+                onEdit: enabled ? () => onEdit(2) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -180,7 +203,7 @@ class ReviewStep extends StatelessWidget {
               const SizedBox(height: 14),
               _ReviewCard(
                 title: 'Officials',
-                onEdit: enabled ? () => onEdit(2) : null,
+                onEdit: enabled ? () => onEdit(3) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -196,7 +219,7 @@ class ReviewStep extends StatelessWidget {
               const SizedBox(height: 14),
               _ReviewCard(
                 title: 'Kits',
-                onEdit: enabled ? () => onEdit(3) : null,
+                onEdit: enabled ? () => onEdit(4) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -243,7 +266,7 @@ class ReviewStep extends StatelessWidget {
               const SizedBox(height: 14),
               _ReviewCard(
                 title: 'Colours',
-                onEdit: enabled ? () => onEdit(4) : null,
+                onEdit: enabled ? () => onEdit(5) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -258,7 +281,7 @@ class ReviewStep extends StatelessWidget {
               const SizedBox(height: 14),
               _ReviewCard(
                 title: 'Payment',
-                onEdit: enabled ? () => onEdit(5) : null,
+                onEdit: enabled ? () => onEdit(6) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
