@@ -113,8 +113,7 @@ class SectionQuestions extends StatelessWidget {
             needed: true,
             onTap: () => _write(context, ask, _report),
           ),
-        if (ask == Ask.vehicle && value == Answer.present)
-          ..._vehicle(context),
+        if (ask == Ask.vehicle && value == Answer.present) ..._vehicle(context),
       ],
     );
   }
@@ -133,10 +132,7 @@ class SectionQuestions extends StatelessWidget {
       final next = _report.answer(ask, a, uid: form.ratedUid(ask));
       onChanged(next);
       // Straight to the note, except where a warning has to be read first
-      if (a != null &&
-          a.isBad &&
-          !ask.isCritical &&
-          next.notes[ask] == null) {
+      if (a != null && a.isBad && !ask.isCritical && next.notes[ask] == null) {
         _write(context, ask, next);
       }
     },
@@ -438,6 +434,14 @@ class FromTheApp extends StatelessWidget {
           child: LoadProblemLine(title: 'Team sheets', onRetry: onRetry),
         ),
       FactTable(title: 'Result', rows: facts.result),
+      if (facts.reportFailed)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: LoadProblemLine(
+            title: "The referee's report",
+            onRetry: onRetry,
+          ),
+        ),
       if (facts.waiting case final text?)
         SoftLine(icon: Icons.schedule_rounded, text: text),
     ],
@@ -648,7 +652,9 @@ class _BesideRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(child: _Title(title, help: help, light: light)),
+      Expanded(
+        child: _Title(title, help: help, light: light),
+      ),
       if (child case final child?) ...[
         const SizedBox(width: 12),
         SizedBox(width: 116, child: child),

@@ -132,14 +132,18 @@ class _EditorState extends ConsumerState<_Editor> {
         await repository.saveByFa(
           teamId: widget.teamId,
           ground: ground,
+          groundName: widget.team.homeGround,
           by: widget.uid,
         );
       } else {
+        final changes = _teamChanges;
         await repository.saveByTeam(
           teamId: widget.teamId,
           teamName: widget.team.teamName,
           ground: ground,
-          teamChanges: _teamChanges,
+          groundName:
+              changes['homeGround'] as String? ?? widget.team.homeGround,
+          teamChanges: changes,
           by: widget.uid,
         );
       }

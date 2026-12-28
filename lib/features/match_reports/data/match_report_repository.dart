@@ -440,11 +440,26 @@ final reportSenderProvider =
     NotifierProvider.family<ReportSender, bool, String>(ReportSender.new);
 
 /// When the app opens: a signed report still on this phone goes out.
-final reportResumeProvider = Provider<void>((ref) {
+final reportResumeProvider = Provider<void>(
+  (ref) => resumeSigned(
+    ref,
+    (uid) => ReportDraftNotifier.keyFor(uid, ''),
+    (id) =>
+        ref.listen(reportSenderProvider(id), (_, _) {}, fireImmediately: true),
+  ),
+);
+
+/// Finds this person's signed drafts (their keys start with [prefixFor])
+/// and starts sending each, by match.
+void resumeSigned(
+  Ref ref,
+  String Function(String uid) prefixFor,
+  void Function(String fixtureId) start,
+) {
   final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
   if (uid == null) return;
   final prefs = ref.watch(sharedPreferencesProvider);
-  final prefix = ReportDraftNotifier.keyFor(uid, '');
+  final prefix = prefixFor(uid);
   for (final key in prefs.getKeys().where((k) => k.startsWith(prefix))) {
     try {
       final m = jsonDecode(prefs.getString(key) ?? '{}') as Map;
@@ -452,10 +467,6 @@ final reportResumeProvider = Provider<void>((ref) {
     } catch (_) {
       continue;
     }
-    ref.listen(
-      reportSenderProvider(key.substring(prefix.length)),
-      (_, _) {},
-      fireImmediately: true,
-    );
+    start(key.substring(prefix.length));
   }
-});
+}

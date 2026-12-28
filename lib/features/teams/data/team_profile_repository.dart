@@ -4,6 +4,7 @@ import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 
 const _timeout = Duration(seconds: 15);
@@ -60,12 +61,16 @@ class TeamProfileRepository {
     required String teamName,
     required TeamSection section,
     required Map<String, dynamic> changes,
+    required String by,
   }) {
     final batch = _db.batch()
       ..update(_db.doc(FirestorePaths.team(teamId)), {
         ...changes,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+    if (changes['homeGround'] case final String ground) {
+      renameGroundInBatch(_db, batch, teamId: teamId, name: ground, by: by);
+    }
     NotificationWriter(_db).forFaInBatch(
       batch,
       kind: NotificationKind.teamUpdated,

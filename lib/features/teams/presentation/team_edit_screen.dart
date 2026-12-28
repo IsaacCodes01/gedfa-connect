@@ -264,6 +264,7 @@ class _EditorState extends ConsumerState<_Editor> {
             teamName: widget.team.teamName,
             section: widget.section,
             changes: await _changes(),
+            by: ref.read(authStateProvider).value?.uid ?? '',
           );
       if (!mounted) return;
       AppToast.success(context, 'Saved. The FA has been told.');

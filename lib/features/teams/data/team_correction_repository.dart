@@ -6,6 +6,7 @@ import 'package:gedfa_connect/core/utils/team_name_key.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
 import 'package:gedfa_connect/features/teams/domain/team_correction.dart';
 
 const _timeout = Duration(seconds: 15);
@@ -106,6 +107,9 @@ class TeamCorrectionRepository {
         'byName': ?faName,
         'createdAt': FieldValue.serverTimestamp(),
       });
+    if (changes['homeGround'] case final String ground) {
+      renameGroundInBatch(_db, batch, teamId: teamId, name: ground, by: faUid);
+    }
     NotificationWriter(_db).forTeamInBatch(
       batch,
       kind: NotificationKind.teamCorrected,

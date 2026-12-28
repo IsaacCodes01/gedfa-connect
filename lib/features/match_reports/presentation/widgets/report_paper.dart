@@ -35,11 +35,7 @@ class ReportPaper extends StatelessWidget {
   /// Tapping the line; null = only to look at.
   final VoidCallback? onSign;
 
-  static const _soft = TextStyle(
-    fontSize: 11.5,
-    height: 1.45,
-    color: AppColors.muted,
-  );
+  static const _soft = PaperSheet.soft;
 
   @override
   Widget build(BuildContext context) {
@@ -95,17 +91,7 @@ class ReportPaper extends StatelessWidget {
       );
     }
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 4),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.deepBlue,
-        ),
-      ),
-    );
+    const heading = PaperHeading.new;
     List<Widget> part(String title, String none, MatchEventType type) {
       final events = [
         for (final e in r.timeline)
@@ -129,130 +115,209 @@ class ReportPaper extends StatelessWidget {
       if (end.notes.trim().isNotEmpty) end.notes.trim(),
     ];
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: AppColors.cardBorder),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.trayShadow,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(
-          fontSize: 12.5,
-          height: 1.45,
-          color: AppColors.ink,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PaperSheet(
+      title: "Referee's match report",
+      about:
+          'Gomoa East District FA · ${f.competitionLabel} · Matchday '
+          '${f.round}\n${formatShortDate(f.kickoffAt!)} '
+          '${f.kickoffAt!.toLocal().year} · ${f.venue}',
+      name: name,
+      role: 'referee',
+      signedAt: signedAt,
+      onSign: onSign,
+      children: [
+        Row(
           children: [
-            const Text(
-              "Referee's match report",
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            Text(
-              'Gomoa East District FA · ${f.competitionLabel} · Matchday '
-              '${f.round}\n${formatShortDate(f.kickoffAt!)} '
-              '${f.kickoffAt!.toLocal().year} · ${f.venue}',
-              textAlign: TextAlign.center,
-              style: _soft,
-            ),
-            const SizedBox(height: 12),
-            const Divider(height: 2, thickness: 2, color: AppColors.navy),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    f.home.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    scoreText(playedScore(r)),
-                    style: const TextStyle(
-                      fontSize: 26,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    f.away.name,
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (end.ending != MatchEnding.noShow)
-              Text(
-                'Half-time $h–$a · Kick-off ${time(ReportTime.kickOff)}'
-                '${end.times[ReportTime.halfTime] == null ? '' : ' · First half ended ${time(ReportTime.halfTime)}'}'
-                ' · Final whistle ${time(ReportTime.finalWhistle)}'
-                '${r.addedTime.isEmpty ? '' : ' · Added ${[for (final p in r.addedTime.keys.toList()..sort()) '+${r.addedTime[p]}'].join(', ')}'}',
-                textAlign: TextAlign.center,
-                style: _soft,
-              ),
-            if (penaltyScore(r) case final p?)
-              Text(
-                '${scoreText(p)} on penalties',
-                textAlign: TextAlign.center,
+            Expanded(
+              child: Text(
+                f.home.name,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-            if (!end.finished) ...[
-              heading('How it ended'),
-              Text(
-                '${end.ending.label}'
-                "${end.minute == null ? '' : " at ${end.minute}'"}. $awardTo"
-                '${end.reason ?? ''}. The FA decides the result.',
-              ),
-            ],
-            if (end.ending != MatchEnding.noShow) ...[
-              ...part('Goals', 'No goals', MatchEventType.goal),
-              // Only when there was one
-              if (r.events.any((e) => e.isMiss))
-                ...part('Penalties missed', '', MatchEventType.miss),
-              ...part('Cards', 'No cards', MatchEventType.card),
-              ...part('Substitutions', 'None', MatchEventType.sub),
-            ],
-            heading('Incidents and notes, for the FA only'),
-            if (private.isEmpty) const Text('None', style: _soft),
-            for (final line in private) Text(line),
-            const SizedBox(height: 22),
-            _SignatureLine(
-              name: name,
-              signed: signedAt != null,
-              onSign: onSign,
             ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: Text('$name, referee', style: _soft)),
-                if (signedAt case final at?)
-                  Text(
-                    '${formatShortDate(at)}, ${formatTime(at)}',
-                    style: _soft,
-                  ),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                scoreText(playedScore(r)),
+                style: const TextStyle(
+                  fontSize: 26,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                f.away.name,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        if (end.ending != MatchEnding.noShow)
+          Text(
+            'Half-time $h–$a · Kick-off ${time(ReportTime.kickOff)}'
+            '${end.times[ReportTime.halfTime] == null ? '' : ' · First half ended ${time(ReportTime.halfTime)}'}'
+            ' · Final whistle ${time(ReportTime.finalWhistle)}'
+            '${r.addedTime.isEmpty ? '' : ' · Added ${[for (final p in r.addedTime.keys.toList()..sort()) '+${r.addedTime[p]}'].join(', ')}'}',
+            textAlign: TextAlign.center,
+            style: _soft,
+          ),
+        if (penaltyScore(r) case final p?)
+          Text(
+            '${scoreText(p)} on penalties',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        if (!end.finished) ...[
+          heading('How it ended'),
+          Text(
+            '${end.ending.label}'
+            "${end.minute == null ? '' : " at ${end.minute}'"}. $awardTo"
+            '${end.reason ?? ''}. The FA decides the result.',
+          ),
+        ],
+        if (end.ending != MatchEnding.noShow) ...[
+          ...part('Goals', 'No goals', MatchEventType.goal),
+          // Only when there was one
+          if (r.events.any((e) => e.isMiss))
+            ...part('Penalties missed', '', MatchEventType.miss),
+          ...part('Cards', 'No cards', MatchEventType.card),
+          ...part('Substitutions', 'None', MatchEventType.sub),
+        ],
+        heading('Incidents and notes, for the FA only'),
+        if (private.isEmpty) const Text('None', style: _soft),
+        for (final line in private) Text(line),
+      ],
     );
   }
+}
+
+/// A white page with its title, a navy line and, at the bottom, the line to
+/// sign: for the referee's report and the commissioner's (4d4).
+class PaperSheet extends StatelessWidget {
+  const PaperSheet({
+    super.key,
+    required this.title,
+    required this.about,
+    required this.children,
+    required this.name,
+    required this.role,
+    this.signedAt,
+    this.onSign,
+  });
+
+  final String title;
+
+  /// The league and the match, under the title.
+  final String about;
+  final List<Widget> children;
+
+  /// Who signs, and as what.
+  final String name;
+  final String role;
+  final DateTime? signedAt;
+
+  /// Tapping the line; null = only to look at.
+  final VoidCallback? onSign;
+
+  static const soft = TextStyle(
+    fontSize: 11.5,
+    height: 1.45,
+    color: AppColors.muted,
+  );
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: AppColors.cardBorder),
+      boxShadow: const [
+        BoxShadow(
+          color: AppColors.trayShadow,
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(
+        fontSize: 12.5,
+        height: 1.45,
+        color: AppColors.ink,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          Text(about, textAlign: TextAlign.center, style: soft),
+          const SizedBox(height: 12),
+          const Divider(height: 2, thickness: 2, color: AppColors.navy),
+          const SizedBox(height: 14),
+          ...children,
+          const SizedBox(height: 22),
+          _SignatureLine(name: name, signed: signedAt != null, onSign: onSign),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text('$name, $role', style: soft)),
+              if (signedAt case final at?)
+                Text('${formatShortDate(at)}, ${formatTime(at)}', style: soft),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class PaperHeading extends StatelessWidget {
+  const PaperHeading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.deepBlue,
+      ),
+    ),
+  );
+}
+
+/// Under the page: what a signature means.
+class SigningNote extends StatelessWidget {
+  const SigningNote({super.key, this.more = ''});
+
+  final String more;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Text(
+      "By signing you say this is your true report. After you send it, you "
+      "can't change it unless the FA sends it back.$more",
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 12.5,
+        height: 1.45,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 /// "Tap here to sign" on yellow; then the name writes itself, left to

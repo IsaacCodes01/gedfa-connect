@@ -9,6 +9,20 @@ import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 
 const _timeout = Duration(seconds: 15);
 
+/// The ground's name changed on the team: its copy for the commissioner
+/// changes in the same batch (4d4). What the club said stays as it is.
+void renameGroundInBatch(
+  FirebaseFirestore db,
+  WriteBatch batch, {
+  required String teamId,
+  required String name,
+  required String by,
+}) => batch.set(
+  db.doc(FirestorePaths.homeGround(teamId)),
+  HomeGroundRepository.data(const HomeGround(), name: name, by: by),
+  SetOptions(merge: true),
+);
+
 /// `homeGrounds/{teamId}` (4d2). Its own place, not on the team: a match
 /// commissioner may read it, and may not read teams.
 class HomeGroundRepository {
@@ -21,8 +35,15 @@ class HomeGroundRepository {
       .snapshots()
       .map((doc) => HomeGround.fromMap(doc.data()));
 
-  static Map<String, Object> data(HomeGround ground, {required String by}) => {
+  /// [name] = the ground's name exactly as it is on the team after this
+  /// save: the rules check that they are the same.
+  static Map<String, Object> data(
+    HomeGround ground, {
+    required String name,
+    required String by,
+  }) => {
     ...ground.toMap(),
+    if (name.isNotEmpty) 'ground': name,
     'updatedBy': by,
     'updatedAt': FieldValue.serverTimestamp(),
   };
@@ -34,11 +55,15 @@ class HomeGroundRepository {
     required String teamId,
     required String teamName,
     required HomeGround ground,
+    required String groundName,
     required Map<String, dynamic> teamChanges,
     required String by,
   }) {
     final batch = _db.batch()
-      ..set(_db.doc(FirestorePaths.homeGround(teamId)), data(ground, by: by));
+      ..set(
+        _db.doc(FirestorePaths.homeGround(teamId)),
+        data(ground, name: groundName, by: by),
+      );
     if (teamChanges.isNotEmpty) {
       batch.update(_db.doc(FirestorePaths.team(teamId)), {
         ...teamChanges,
@@ -60,10 +85,11 @@ class HomeGroundRepository {
   Future<void> saveByFa({
     required String teamId,
     required HomeGround ground,
+    required String groundName,
     required String by,
   }) => _db
       .doc(FirestorePaths.homeGround(teamId))
-      .set(data(ground, by: by))
+      .set(data(ground, name: groundName, by: by))
       .timeout(_timeout);
 }
 
@@ -97,7 +123,9 @@ class HomeGroundHiddenNotifier extends Notifier<DateTime?> {
   }
 
   void hide(DateTime now) {
-    ref.read(sharedPreferencesProvider).setInt(_key, now.millisecondsSinceEpoch);
+    ref
+        .read(sharedPreferencesProvider)
+        .setInt(_key, now.millisecondsSinceEpoch);
     state = now;
   }
 }

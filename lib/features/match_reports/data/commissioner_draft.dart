@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
-import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
@@ -50,6 +50,13 @@ class CommissionerDraftNotifier extends Notifier<CommissionerDraft> {
     }
   }
 
+  /// GEDFA has it: nothing is left on this phone.
+  Future<void> clear() async {
+    final key = _key;
+    state = (report: null, saveFailed: false);
+    if (key != null) await ref.read(sharedPreferencesProvider).remove(key);
+  }
+
   Future<void> save(CommissionerReport report) async {
     final key = _key;
     final saved = report.saved(DateTime.now());
@@ -74,14 +81,17 @@ final commissionerDraftProvider =
       String
     >(CommissionerDraftNotifier.new);
 
-/// What the app fills in for one match. The sheets and Check players are
-/// asked for only once they are open: before that the rules refuse them.
+/// What the app fills in for one match, for its commissioner. The sheets
+/// and Check players are asked for only once they are open, the referee's
+/// report only once it is sent (4d4): before that the rules refuse them.
 final commissionerFactsProvider = Provider.autoDispose
     .family<CommissionerFacts?, String>((ref, fixtureId) {
       final f = ref.watch(fixtureProvider(fixtureId)).value;
       if (f == null) return null;
       final locked = f.lockedViewsOpen(ref.watch(minuteProvider));
-      final played = ref.watch(playedMatchProvider(fixtureId));
+      final sent = f.result == null
+          ? null
+          : ref.watch(sentReportProvider(fixtureId));
       final sheets = {
         if (locked)
           for (final id in [f.home.id, f.away.id])
@@ -101,8 +111,8 @@ final commissionerFactsProvider = Provider.autoDispose
           ...sheets.values,
           ?checks,
         ].any((read) => read.hasError && !read.hasValue),
-        // 4d4 opens it to the commissioner as soon as the referee sends it
-        refereeReport: (played?.isFinal ?? false) ? played!.report : null,
+        refereeReport: sent?.value?.report,
+        reportFailed: sent != null && sent.hasError && !sent.hasValue,
       );
     });
 
@@ -111,8 +121,11 @@ final commissionerFactsProvider = Provider.autoDispose
 final groundSaidProvider = Provider.autoDispose
     .family<({HomeGround? ground})?, String>((ref, fixtureId) {
       final f = ref.watch(fixtureProvider(fixtureId)).value;
-      final season = ref.watch(seasonFixturesProvider).value;
-      if (f == null || season == null || !isUsualGround(f, season)) return null;
+      if (f == null) return null;
       final read = ref.watch(homeGroundProvider(f.home.id));
-      return read.hasValue ? (ground: read.value) : null;
+      final season = ref.watch(seasonFixturesProvider).value;
+      if (!read.hasValue || season == null) return null;
+      return isOwnGround(f, read.value?.name, season)
+          ? (ground: read.value)
+          : null;
     });

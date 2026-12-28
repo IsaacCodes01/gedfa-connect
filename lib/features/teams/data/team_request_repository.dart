@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/teams/data/home_ground_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 import 'package:gedfa_connect/features/teams/domain/team_request.dart';
 
 const _timeout = Duration(seconds: 15);
@@ -119,14 +120,15 @@ class TeamRequestRepository {
         'createdBy': faUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
-    // What the club said its ground has (4d2); nothing said = no document
-    final ground = request.homeGroundDetails;
-    if (ground != null && !ground.isEmpty) {
-      batch.set(
-        _db.doc(FirestorePaths.homeGround(teamId)),
-        HomeGroundRepository.data(ground, by: faUid),
-      );
-    }
+    // What the club said its ground has (4d2), with the ground's name (4d4)
+    batch.set(
+      _db.doc(FirestorePaths.homeGround(teamId)),
+      HomeGroundRepository.data(
+        request.homeGroundDetails ?? const HomeGround(),
+        name: details['homeGround'] as String,
+        by: faUid,
+      ),
+    );
     // The club's season fee now belongs to the team too (2.13c). The
     // rules only approve a request whose fee has been started.
     batch.set(

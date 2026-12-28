@@ -268,7 +268,8 @@ function dbAs(uid) {
 
 before(async () => {
   testEnv = await initializeTestEnvironment({
-    projectId: 'demo-gedfa-rules',
+    // Two halves can run at once, each in its own project
+    projectId: process.env.RULES_PROJECT ?? 'demo-gedfa-rules',
     firestore: {
       host: '127.0.0.1',
       port: 8080,
@@ -2510,10 +2511,30 @@ describe('Home ground (4d2)', () => {
     }));
   });
 
-  it('the FA approves a club and its home ground in one go', async () => {
+  it('the FA approves the largest club: all its details, home ground, fee and bell in one go', async () => {
+    const details = {
+      shortName: 'GUFC', town: 'Afransi', homeGround: 'Afransi Park', homeGroundDirections: 'Near the market',
+      yearFounded: 1998, email: 'club@example.com', logoUrl: LETTER, categories: ['division', 'juvenile'],
+      clubStatus: 'new', licenceUrl: null, licenceType: null, kits: KITS, juvenileKits: KITS, colours: COLOURS,
+      officials: Array.from({ length: 7 }, (_, n) => ({ name: `Official ${n}`, role: 'other', phone: '+233245550143' })),
+      juvenileName: 'Gomoa United Colts', juvenileShortName: 'GUC', juvenileCategories: ['U13', 'U15', 'U17'],
+    };
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${D}/teamRequests/applicant`),
+      { ...details, teamNameLower: 'gomoa united fc', juvenileNameKey: 'gomoa-united-colts', homeGroundDetails: FACTS }));
     const db = dbAs('fa1');
-    await assertSucceeds(approve(db, { also: (batch) => batch.set(at(db, 'gomoa-united-fc'),
-      { ...FACTS, updatedBy: 'fa1', updatedAt: serverTimestamp() }) }));
+    const all = (ground) => approve(db, {
+      team: { ...details, nameLower: 'gomoa united fc' },
+      also: (batch) => {
+        batch.set(at(db, 'gomoa-united-fc'), { ...FACTS, ground, updatedBy: 'fa1', updatedAt: serverTimestamp() });
+        batch.set(doc(db, `${D}/fees/2026-27_applicant`), { teamId: 'gomoa-united-fc', updatedAt: serverTimestamp() }, { merge: true });
+        batch.set(doc(db, `${D}/notifications/team-gomoa-united-fc_teamApproved_gomoa-united-fc_2026-12-28`), {
+          audience: 'team:gomoa-united-fc', kind: 'teamApproved', teamId: 'gomoa-united-fc', teamName: 'Gomoa United FC',
+          names: arrayUnion('Gomoa United FC'), count: increment(1), day: '2026-12-28', updatedAt: serverTimestamp(),
+        }, { merge: true });
+      },
+    });
+    await assertFails(all('Another Park'));
+    await assertSucceeds(all('Afransi Park'));
     await assertSucceeds(getDoc(at(dbAs('applicant'), 'gomoa-united-fc')));
   });
 });
@@ -3271,7 +3292,11 @@ describe('FA corrections (2.11a)', () => {
 
   it('the FA corrects the ground, town, directions, year founded and email, with a log line', async () => {
     const db = dbAs('fa1');
-    await assertSucceeds(correct(db, { homeGround: 'Fetteh Park' }));
+    // With the copy of the name for the commissioner (4d4)
+    await assertSucceeds(correct(db, { homeGround: 'Fetteh Park' }, {}, {
+      more: (batch) => batch.set(doc(db, `${D}/homeGrounds/royal`),
+        { ground: 'Fetteh Park', updatedBy: 'fa1', updatedAt: serverTimestamp() }, { merge: true }),
+    }));
     await assertSucceeds(correct(db, { yearFounded: 1998, email: 'royal@gmail.com', town: 'Gomoa Afransi' }, {}, { id: 'c2' }));
     await assertSucceeds(correct(db, { homeGroundDirections: 'Behind the Methodist school' }, {}, { id: 'c3' }));
   });
@@ -6574,7 +6599,9 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
       officialIds: ['ref1', 'ref2', 'ref3', 'ref4', 'ref5'],
     }));
     await assertSucceeds(send(dbAs('ref1')));
-    for (const uid of ['ref2', 'ref3', 'ref4', 'ref5']) await assertFails(getDoc(at(dbAs(uid), 'matchReports')));
+    for (const uid of ['ref2', 'ref3', 'ref4']) await assertFails(getDoc(at(dbAs(uid), 'matchReports')));
+    await assertSucceeds(getDoc(at(dbAs('ref5'), 'matchReports'))); // the commissioner, from Send (4d4)
+    await assertFails(getDoc(at(dbAs('ref5'), 'matchReportNotes')));
     await assertSucceeds(approve(dbAs('fa1')));
     for (const uid of ['ref1', 'ref2', 'ref3', 'ref4', 'ref5']) await assertSucceeds(getDoc(at(dbAs(uid), 'matchReports')));
     await assertFails(getDoc(at(dbAs('ref6'), 'matchReports')));
@@ -6588,6 +6615,167 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
     await assertSucceeds(getDoc(at(dbAs('fa1'), 'matchReports')));
     await assertFails(getDoc(at(dbAs('ref4'), 'matchReports')));
     await assertFails(getDoc(at(dbAs('admin1'), 'matchReports')));
+  });
+});
+
+describe("The commissioner's report (4d4)", () => {
+  const MIN = 60000;
+  const ago = (minutes) => Timestamp.fromMillis(Date.now() - minutes * MIN);
+  const at = (db, c = 'commissionerReports') => doc(db, `${D}/${c}/f1`);
+  const ANSWERS = {
+    homeMeeting: 'onTime', awayMeeting: 'late', homeKits: 'yes', awayKits: 'yes', balls: 'yes', protest: 'none',
+    vehicle: 'present', vehicleType: 'standby', medic: 'notThere', medicalRoom: 'present', firstAid: 'present',
+    aed: 'present', contacts: 'present', pitch: 'fair', lines: 'yes', nets: 'yes', flags: 'yes', benches: 'yes',
+    security: 'present', spectators: 'good', unusual: 'nothing', referee: 'veryGood', control: 'good',
+  };
+
+  /** f1 kicked off [since] minutes ago; ref3 is its commissioner, ref1 its referee. */
+  async function seed({ since = 130, spell = { from: ago(10000) }, category = 'division', fixture = {}, commissioner = 'ref3' } = {}) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const uid of ['ref1', 'ref2', 'ref3', 'ref4']) await setDoc(doc(db, `${D}/users/${uid}`), { role: 'referee', name: uid });
+      await setDoc(doc(db, `${D}/settings/league`), { commissionerReportSince: spell ? { [category]: spell } : {} });
+      await setDoc(at(db, 'fixtures'), fixtureData({ kickoffAt: ago(since), ...fixture }));
+      await setDoc(at(db, 'fixtureOfficials'), {
+        fixtureId: 'f1', season: '2026-27',
+        officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' }, commissioner: { uid: commissioner, name: 'Efua Quansah' } },
+        officialIds: ['ref1', commissioner], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+    });
+  }
+
+  const data = (extra = {}, answers = {}) => ({
+    fixtureId: 'f1', season: '2026-27', writerId: 'ref3', writerName: 'Efua Quansah', place: 'commissioner',
+    status: 'submitted', answers: { ...ANSWERS, ...answers },
+    times: { arrivedAt: ago(220), meetingAt: ago(190), kickOff: ago(130), halfTime: ago(83), secondHalf: ago(68) },
+    notes: { medic: 'Nobody came' }, rated: { referee: 'ref1' }, names: { referee: 'Ebo Quaye' },
+    crowd: 350, signedAt: ago(1), sentAt: serverTimestamp(), ...extra,
+  });
+  const send = (uid = 'ref3', extra, answers) => setDoc(at(dbAs(uid)), data(extra, answers));
+  const setStatus = (status) => testEnv.withSecurityRulesDisabled((c) => updateDoc(at(c.firestore()), { status }));
+
+  it('the commissioner sends it once; again only when the FA sent it back', async () => {
+    await seed();
+    await assertSucceeds(send());
+    await assertFails(send('ref3', { crowd: 400 }));
+    await setStatus('read');
+    await assertFails(send('ref3', { crowd: 400 }));
+    await setStatus('returned');
+    await assertSucceeds(send('ref3', { crowd: 400 }));
+    await assertFails(deleteDoc(at(dbAs('ref3'))));
+  });
+
+  it('nobody else: not the referee, another official, the FA or a club', async () => {
+    await seed();
+    for (const uid of ['ref1', 'ref4', 'fa1', 'admin1']) await assertFails(send(uid, { writerId: uid, rated: {}, names: {} }));
+    await assertFails(send('ref3', { writerId: 'ref1' }));
+    await assertFails(setDoc(at(testEnv.unauthenticatedContext().firestore()), data()));
+  });
+
+  it('an FA official who is the commissioner sends it too', async () => {
+    await seed({ commissioner: 'fa1' });
+    await assertSucceeds(send('fa1', { writerId: 'fa1' }));
+  });
+
+  it('only where the switch was on at kick-off', async () => {
+    await seed({ spell: null });
+    await assertFails(send());
+    await seed({ category: 'juvenile' }); // on, but for the other competition
+    await assertFails(send());
+    await seed({ spell: { from: ago(60) } }); // turned on after kick-off
+    await assertFails(send());
+    await seed({ spell: { from: ago(10000), until: ago(200) } }); // off before it
+    await assertFails(send());
+    await seed({ spell: { from: ago(10000), until: ago(60) } }); // off only later
+    await assertSucceeds(send());
+  });
+
+  it('no league settings at all: not asked for', async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(doc(c.firestore(), `${D}/settings/league`)));
+    await assertFails(send());
+  });
+
+  it('after the match; sooner only when abandoned, or when the referee has sent', async () => {
+    await seed({ since: 40 });
+    await assertFails(send());
+    await assertSucceeds(send('ref3', {}, { unusual: 'abandoned' }));
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(at(c.firestore())));
+    await seed({ since: 40, fixture: { result: { home: 1, away: 0, status: 'submitted', ending: 'abandoned' } } });
+    await assertSucceeds(send());
+  });
+
+  it('not before kick-off, not for a match called off, not signed in the future', async () => {
+    await seed({ since: -30 });
+    await assertFails(send('ref3', {}, { unusual: 'abandoned' }));
+    await seed({ fixture: { status: 'postponed' } });
+    await assertFails(send());
+    await seed();
+    await assertFails(send('ref3', { signedAt: Timestamp.fromMillis(Date.now() + 20 * MIN) }));
+    await assertFails(send('ref3', { signedAt: ago(131) }));
+    await assertFails(send('ref3', { sentAt: ago(1) }));
+  });
+
+  it('every question answered, with known answers and nothing else', async () => {
+    await seed();
+    const { medic, ...without } = ANSWERS;
+    await assertFails(setDoc(at(dbAs('ref3')), { ...data(), answers: without }));
+    await assertFails(send('ref3', {}, { pitch: 'awful' }));
+    for (const wrong of [
+      { status: 'read' }, { place: 'referee' }, { crowd: '350' }, { crowd: -1 }, { times: {} }, { notes: 'x' },
+      { notes: { medic: 'x'.repeat(19000) } }, { season: '2025-26' }, { plate: 'x'.repeat(13) }, { left: 'yes' },
+      { photoUrl: 'https://example.com' }, { writerName: '' },
+    ]) await assertFails(send('ref3', wrong));
+  });
+
+  it("rates this match's officials only, never oneself", async () => {
+    await seed();
+    await assertFails(send('ref3', { rated: { referee: 'ref4' } }));
+    await assertFails(send('ref3', { rated: { referee: 'ref3' } }));
+    await assertFails(send('ref3', { names: {} }));
+    await assertFails(send('ref3', { rated: { commissioner: 'ref1' }, names: { commissioner: 'E' } }));
+  });
+
+  it('read by the FA and the writer; never the clubs or the rated officials', async () => {
+    await seed();
+    await assertSucceeds(getDoc(at(dbAs('ref3')))); // nothing there yet
+    await assertFails(getDoc(at(dbAs('ref1'))));
+    await assertSucceeds(send());
+    for (const uid of ['ref3', 'fa1']) await assertSucceeds(getDoc(at(dbAs(uid))));
+    for (const uid of ['ref1', 'ref4', 'admin1']) await assertFails(getDoc(at(dbAs(uid))));
+    const all = (db) => collection(db, `${D}/commissionerReports`);
+    await assertSucceeds(getDocs(all(dbAs('fa1'))));
+    await assertSucceeds(getDocs(query(all(dbAs('ref3')), where('writerId', '==', 'ref3'))));
+    await assertFails(getDocs(all(dbAs('ref3'))));
+    await assertFails(getDocs(query(all(dbAs('ref1')), where('writerId', '==', 'ref3'))));
+  });
+
+  it("the commissioner reads the referee's report once sent, not its notes, and changes nothing", async () => {
+    await seed();
+    await assertSucceeds(getDoc(at(dbAs('ref3'), 'matchReports'))); // not sent yet
+    await testEnv.withSecurityRulesDisabled(async (c) => {
+      await setDoc(at(c.firestore(), 'matchReports'), { fixtureId: 'f1', teamIds: ['royal', 'stars'], refereeId: 'ref1', status: 'submitted' });
+      await setDoc(at(c.firestore(), 'matchReportNotes'), { fixtureId: 'f1', refereeId: 'ref1', notes: 'For the FA' });
+    });
+    await assertSucceeds(getDoc(at(dbAs('ref3'), 'matchReports')));
+    for (const uid of ['ref4', 'admin1']) await assertFails(getDoc(at(dbAs(uid), 'matchReports')));
+    await assertFails(getDoc(at(dbAs('ref3'), 'matchReportNotes')));
+    await assertFails(updateDoc(at(dbAs('ref3'), 'matchReports'), { status: 'approved' }));
+  });
+
+  it("the ground's name in homeGrounds is the team's own", async () => {
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${D}/teams/royal`), { homeGround: 'Ojobi Park' }));
+    const save = (uid, ground, team) => {
+      const db = dbAs(uid);
+      const batch = writeBatch(db);
+      if (team) batch.update(doc(db, `${D}/teams/royal`), { homeGround: team, updatedAt: serverTimestamp() });
+      batch.set(doc(db, `${D}/homeGrounds/royal`), { ground, updatedBy: uid, updatedAt: serverTimestamp() }, { merge: true });
+      return batch.commit();
+    };
+    await assertSucceeds(save('admin1', 'Ojobi Park'));
+    await assertSucceeds(save('fa1', 'Ojobi Park'));
+    await assertFails(save('admin1', 'Apam Park'));
+    await assertSucceeds(save('admin1', 'Apam Park', 'Apam Park')); // both change together
   });
 });
 

@@ -592,6 +592,17 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Switch off for the Juvenile: a U15 match has the card with only two jobs
 - [ ] No 4th official: the live log has the big button while they play; "Not here?" and "The 4th official has arrived" still work
 
+**4d4 Read, sign and send** (deploy the rules first; League settings on before kick-off; you are the match's commissioner)
+- [ ] Answer everything during the match: the button says "Send it after the match" and can't be tapped
+- [ ] After the match: Read and sign, read the page, tap the line (your name writes itself), Send to GEDFA: "Sent to GEDFA" with the time; See my report shows the page, nothing can be changed
+- [ ] Go back from the page before sending: the signature is gone, the answers are still there
+- [ ] Internet off, sign and send: "Signed. Waiting for signal"; close the app; internet on, open the app: it is sent by itself
+- [ ] Match details: "Sent ..." with See; the referee's match report: Read it, once the referee has sent theirs. It has the goals, cards and times, and nothing to change
+- [ ] After the referee has sent: The match in your form is filled with their times; From the app shows cards and substitutions
+- [ ] Live log › See: the closed log, read only
+- [ ] As the referee, a 4th official and a club: nowhere is the commissioner's report to be found
+- [ ] The club opens Team profile › Home ground and saves; the commissioner of a match at that ground sees "Club says"; of a match at another ground, nothing
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

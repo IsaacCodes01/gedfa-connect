@@ -1,0 +1,42 @@
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+
+/// Where a sent commissioner's report is. The FA marks it as read, or sends
+/// it back to be corrected (4d5).
+enum CommissionerStatus { submitted, returned, read }
+
+/// `commissionerReports/{fixtureId}` (4d4): what the commissioner signed and
+/// sent. Only the FA and the writer can read it.
+class SentCommissionerReport {
+  const SentCommissionerReport({
+    required this.report,
+    required this.status,
+    required this.writerName,
+    required this.signedAt,
+    this.sentAt,
+    this.returnReason,
+    this.returnedAt,
+    this.readAt,
+    this.readByName,
+  });
+
+  final CommissionerReport report;
+  final CommissionerStatus status;
+  final String writerName;
+
+  /// The phone's clock: signed in time is in time, also when the signal
+  /// comes later (as for the referee's report).
+  final DateTime signedAt;
+
+  /// When GEDFA got it; null while this phone is still sending.
+  final DateTime? sentAt;
+  final String? returnReason;
+  final DateTime? returnedAt;
+  final DateTime? readAt;
+  final String? readByName;
+
+  bool get isReturned => status == CommissionerStatus.returned;
+  bool get isRead => status == CommissionerStatus.read;
+
+  CommissionerForm form(Fixture f) => CommissionerForm.signed(f, report);
+}

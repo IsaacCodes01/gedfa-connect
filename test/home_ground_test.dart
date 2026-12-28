@@ -119,6 +119,7 @@ class _Requests extends Fake implements TeamRequestRepository {
 class _Grounds extends Fake implements HomeGroundRepository {
   HomeGround? saved;
   Map<String, dynamic>? teamChanges;
+  String? groundName;
   bool byFa = false;
 
   @override
@@ -126,10 +127,12 @@ class _Grounds extends Fake implements HomeGroundRepository {
     required String teamId,
     required String teamName,
     required HomeGround ground,
+    required String groundName,
     required Map<String, dynamic> teamChanges,
     required String by,
   }) async {
     saved = ground;
+    this.groundName = groundName;
     this.teamChanges = teamChanges;
   }
 
@@ -137,9 +140,11 @@ class _Grounds extends Fake implements HomeGroundRepository {
   Future<void> saveByFa({
     required String teamId,
     required HomeGround ground,
+    required String groundName,
     required String by,
   }) async {
     saved = ground;
+    this.groundName = groundName;
     byFa = true;
   }
 }
@@ -510,6 +515,7 @@ void main() {
       await _tap(tester, find.text('Save'));
       expect(grounds.byFa, isFalse);
       expect(grounds.teamChanges, {'homeGround': 'New Ojobi Park'});
+      expect(grounds.groundName, 'New Ojobi Park');
       expect(grounds.saved!.pitch, PitchType.bare);
       expect(grounds.saved!.medicalRoom, isNull);
       expect(grounds.saved!.medicName, 'Akosua Badu');

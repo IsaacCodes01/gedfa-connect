@@ -48,6 +48,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/fa_reports_scr
 import 'package:gedfa_connect/features/match_reports/presentation/fa_timeline_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/read_only_screens.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/season_stats_screen.dart';
 import 'package:gedfa_connect/features/officials/presentation/referee_home_screen.dart';
 import 'package:gedfa_connect/features/officials/domain/referee_matches.dart';
@@ -502,6 +503,22 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'match/:id/commissioner-report',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => CommissionerReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      isFa: true,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match/:id/referee-report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => RefereeReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      isFa: true,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match/:id/closed-log',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => ClosedLogScreen(
                       fixtureId: state.pathParameters['id']!,
                       isFa: true,
                     ),
@@ -966,6 +983,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'match/:id/commissioner-report',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => CommissionerReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match/:id/referee-report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => RefereeReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match/:id/closed-log',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => ClosedLogScreen(
                       fixtureId: state.pathParameters['id']!,
                     ),
                   ),

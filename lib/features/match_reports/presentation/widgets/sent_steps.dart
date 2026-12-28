@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+
+/// "Sat 19 Dec, 5:32 pm"
+String sentWhen(DateTime d) => '${formatShortDate(d)}, ${formatTime(d)}';
 
 /// After signing: on its way, with GEDFA, approved (mockup SR2).
 class SentSteps extends StatelessWidget {
@@ -23,11 +27,8 @@ class SentSteps extends StatelessWidget {
   final bool refused;
   final DateTime? dueAt;
 
-  static String _when(DateTime d) => '${formatShortDate(d)}, ${formatTime(d)}';
-
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final sent = this.sent;
     final there = sent != null;
     final due = dueAt;
@@ -63,26 +64,59 @@ class SentSteps extends StatelessWidget {
           );
     final late_ = due != null && signedAt.isAfter(due);
     final steps = [
-      (true, 'Signed by you', _when(signedAt)),
+      (true, 'Signed by you', sentWhen(signedAt)),
       (
         there,
         there ? 'With GEDFA' : 'On its way',
         there
-            ? _when(sent.sentAt ?? sent.signedAt)
+            ? sentWhen(sent.sentAt ?? sent.signedAt)
             : due == null
             ? ''
             : late_
-            ? 'It was due ${_when(due)}'
-            : 'It counts as in time: you signed before ${_when(due)}',
+            ? 'It was due ${sentWhen(due)}'
+            : 'It counts as in time: you signed before ${sentWhen(due)}',
       ),
       (
         sent?.isApproved ?? false,
         (sent?.isApproved ?? false) ? 'Approved by the FA' : 'The FA checks it',
         sent?.approvedAt != null
-            ? _when(sent!.approvedAt!)
+            ? sentWhen(sent!.approvedAt!)
             : 'Approved, or sent back to you with a reason',
       ),
     ];
+    return SentStepsView(
+      icon: icon,
+      colour: colour,
+      title: title,
+      line: line,
+      steps: steps,
+    );
+  }
+}
+
+/// What happened to a signed report: a big round sign, a few words, and
+/// the steps it has passed.
+class SentStepsView extends StatelessWidget {
+  const SentStepsView({
+    super.key,
+    required this.icon,
+    required this.colour,
+    required this.title,
+    required this.line,
+    required this.steps,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final String title;
+  final String line;
+
+  /// Done?, what, when.
+  final List<(bool, String, String)> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         const SizedBox(height: 24),
@@ -178,6 +212,121 @@ class SentSteps extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The same for the commissioner's report (4d4, mockup CR2): on its way,
+/// with GEDFA, read.
+class CommissionerSentSteps extends StatelessWidget {
+  const CommissionerSentSteps({
+    super.key,
+    required this.signedAt,
+    required this.dueAt,
+    this.sent,
+    this.refused = false,
+  });
+
+  final DateTime signedAt;
+  final DateTime dueAt;
+
+  /// Null while it is still on this phone.
+  final SentCommissionerReport? sent;
+  final bool refused;
+
+  @override
+  Widget build(BuildContext context) {
+    final sent = this.sent;
+    final isRead = sent?.isRead ?? false;
+    final (icon, colour, title, line) = refused
+        ? (
+            Icons.priority_high_rounded,
+            AppColors.cardRed,
+            "GEDFA didn't take it",
+            'It is safe on this phone. The FA may have changed the match or '
+                'its officials. Try again, or open it to correct it.',
+          )
+        : sent == null
+        ? (
+            Icons.schedule_rounded,
+            AppColors.goldInk,
+            'Signed. Waiting for signal',
+            'It goes by itself as soon as this phone is online. You can close '
+                'the app.',
+          )
+        : isRead
+        ? (
+            Icons.check_rounded,
+            AppColors.ghanaGreen,
+            'The FA has read it',
+            'Thank you. Nothing more to do.',
+          )
+        : (
+            Icons.check_rounded,
+            AppColors.ghanaGreen,
+            'Sent to GEDFA',
+            'Thank you. Only the FA can read it.',
+          );
+    return SentStepsView(
+      icon: icon,
+      colour: colour,
+      title: title,
+      line: line,
+      steps: [
+        (true, 'Signed by you', sentWhen(signedAt)),
+        (
+          sent != null,
+          sent == null ? 'On its way' : 'With GEDFA',
+          sent != null
+              ? sentWhen(sent.sentAt ?? sent.signedAt)
+              : signedAt.isAfter(dueAt)
+              ? 'It was due ${sentWhen(dueAt)}'
+              : 'It counts as in time: you signed before ${sentWhen(dueAt)}',
+        ),
+        (
+          isRead,
+          isRead ? 'Read' : 'The FA reads it',
+          isRead
+              ? [
+                  ?sent!.readByName,
+                  if (sent.readAt case final at?) sentWhen(at),
+                ].join(', ')
+              : 'If something is unclear, it comes back to you with a reason',
+        ),
+      ],
+    );
+  }
+}
+
+/// The FA's reason, on a report it sent back.
+class SentBackBanner extends StatelessWidget {
+  const SentBackBanner({super.key, required this.reason});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = AccentTone.gold.foreground(dark);
+    return ColoredBox(
+      color: AccentTone.gold.background(dark),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.reply_rounded, size: 20, color: ink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'The FA sent it back: "$reason". Correct it, then sign and '
+                'send it again.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: ink),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

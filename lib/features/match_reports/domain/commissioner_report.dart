@@ -1,5 +1,6 @@
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -151,8 +152,8 @@ enum Ask {
   };
 }
 
-/// What the match commissioner wrote (4d3). For now a draft on the
-/// commissioner's own phone; it is signed and sent in 4d4.
+/// What the match commissioner wrote: a draft on their own phone (4d3),
+/// then signed and sent to GEDFA (4d4).
 class CommissionerReport {
   const CommissionerReport({
     this.answers = const {},
@@ -164,6 +165,9 @@ class CommissionerReport {
     this.left = false,
     this.notBack = false,
     this.savedAt,
+    this.names = const {},
+    this.signedAt,
+    this.signedBy,
   });
 
   final Map<Ask, Answer> answers;
@@ -187,6 +191,23 @@ class CommissionerReport {
   final bool notBack;
   final DateTime? savedAt;
 
+  /// The names of the people [rated], kept with the signature: the FA may
+  /// appoint someone else later.
+  final Map<Ask, String> names;
+
+  /// Signed, and by whom: locked, on its way to GEDFA.
+  final DateTime? signedAt;
+  final String? signedBy;
+
+  CommissionerReport signed(DateTime at, String by) =>
+      fromMap({...toMap(), 'signedAt': at.toIso8601String(), 'signedBy': by})!;
+
+  CommissionerReport withoutSignature() => fromMap(
+    toMap()
+      ..remove('signedAt')
+      ..remove('signedBy'),
+  )!;
+
   static const minNote = 4;
   static const maxNote = 500;
   static const maxPlate = 12;
@@ -204,9 +225,8 @@ class CommissionerReport {
   CommissionerReport time(Ask ask, DateTime? at) =>
       _copy(times: _with(times, ask, at));
 
-  CommissionerReport note(Ask ask, String text) => _copy(
-    notes: _with(notes, ask, text.trim().isEmpty ? null : text.trim()),
-  );
+  CommissionerReport note(Ask ask, String text) =>
+      _copy(notes: _with(notes, ask, text.trim().isEmpty ? null : text.trim()));
 
   CommissionerReport withCrowd(int? people) => _copy(crowd: () => people);
   CommissionerReport withPlate(String text) => _copy(plate: text);
@@ -240,6 +260,9 @@ class CommissionerReport {
     left: left ?? this.left,
     notBack: notBack ?? this.notBack,
     savedAt: savedAt ?? this.savedAt,
+    names: names,
+    signedAt: signedAt,
+    signedBy: signedBy,
   );
 
   Map<String, dynamic> toMap() => {
@@ -254,6 +277,10 @@ class CommissionerReport {
     if (left) 'left': true,
     if (notBack) 'notBack': true,
     'savedAt': ?savedAt?.toIso8601String(),
+    if (names.isNotEmpty)
+      'names': {for (final e in names.entries) e.key.name: e.value},
+    'signedAt': ?signedAt?.toIso8601String(),
+    'signedBy': ?signedBy,
   };
 
   /// Leaves out what it doesn't know (an older or newer app's draft).
@@ -274,9 +301,15 @@ class CommissionerReport {
       left: m['left'] == true,
       notBack: m['notBack'] == true,
       savedAt: DateTime.tryParse('${m['savedAt']}'),
+      names: read('names', (v) => v is String ? v : null),
+      signedAt: DateTime.tryParse('${m['signedAt']}'),
+      signedBy: m['signedBy'] as String?,
     );
   }
 }
+
+/// One line of the signed page: the question, its answer, and what happened.
+typedef PaperLine = ({String title, String value, String? note, bool bad});
 
 /// The report next to its match: which questions there are, what they say,
 /// what is still missing and what went wrong. Nothing of this is saved.
@@ -310,6 +343,38 @@ class CommissionerForm {
   static bool isOpen(Fixture f, DateTime now) {
     final at = opensAt(f);
     return f.isScheduled && at != null && !now.isBefore(at);
+  }
+
+  /// A signed report, drawn from what is in it: whoever was rated then,
+  /// whatever the FA changed since.
+  factory CommissionerForm.signed(Fixture fixture, CommissionerReport report) =>
+      CommissionerForm(
+        fixture: fixture,
+        report: report,
+        officials: MatchOfficials(
+          fixtureId: fixture.id,
+          places: {
+            for (final MapEntry(key: ask, value: uid) in report.rated.entries)
+              ?ask.place: AppointedOfficial(
+                uid: uid,
+                name: report.names[ask] ?? ask.place!.label,
+              ),
+          },
+        ),
+      );
+
+  /// Sent after the match: its two halves and the break have passed, the
+  /// referee has sent the match report, or it was abandoned.
+  bool canSend(DateTime now) {
+    final kickoff = fixture.kickoffAt;
+    if (kickoff == null || !fixture.isScheduled || now.isBefore(kickoff)) {
+      return false;
+    }
+    return fixture.result != null ||
+        answer(Ask.unusual) == Answer.abandoned ||
+        !now.isBefore(
+          kickoff.add(Duration(minutes: MatchClock.of(fixture).half * 2 + 15)),
+        );
   }
 
   // ---------- The questions ----------
@@ -465,7 +530,9 @@ class CommissionerForm {
 
   bool get isVehicleLate {
     final planned = fixture.kickoffAt, at = time(Ask.vehicleArrived);
-    return planned != null && at != null && at.isAfter(planned.subtract(warmUp));
+    return planned != null &&
+        at != null &&
+        at.isAfter(planned.subtract(warmUp));
   }
 
   /// Why a time can't be right.
@@ -517,6 +584,102 @@ class CommissionerForm {
               note(Ask.vehicleWhy) != null &&
               (report.notBack || _hasTime(Ask.vehicleBack))));
 
+  // ---------- To sign ----------
+
+  /// The questions that belong to a vehicle that is there.
+  List<Ask> get _vehicleAsks => [
+    if (answer(Ask.vehicle) == Answer.present) ...[
+      Ask.vehicleType,
+      Ask.vehicleArrived,
+      if (report.left) ...[
+        Ask.vehicleLeft,
+        Ask.vehicleWhy,
+        if (!report.notBack) Ask.vehicleBack,
+      ],
+    ],
+  ];
+
+  /// What is signed and sent: only what is asked now, with the times that
+  /// came from the referee and the names of the rated officials written in.
+  CommissionerReport get whole {
+    final all = [...ReportSection.values.expand(asks), ..._vehicleAsks];
+    final there = answer(Ask.vehicle) == Answer.present;
+    return CommissionerReport(
+      answers: {for (final a in all) a: ?answer(a)},
+      times: {
+        for (final a in all)
+          if (a.kind == AskKind.time) a: ?time(a),
+      },
+      notes: {for (final a in all) a: ?note(a)},
+      rated: {
+        for (final a in all)
+          if (answer(a) != null) a: ?ratedUid(a),
+      },
+      names: {
+        for (final a in all)
+          if (a.place != null && answer(a) != null) a: ?_official(a)?.name,
+      },
+      crowd: report.crowd,
+      plate: there ? report.plate.trim() : '',
+      left: there && report.left,
+      notBack: there && report.left && report.notBack,
+      savedAt: report.savedAt,
+    );
+  }
+
+  /// The section as it is read on the signed page.
+  List<PaperLine> lines(ReportSection section) => [
+    for (final a in asks(section)) ...[
+      switch (a.kind) {
+        AskKind.note => (
+          title: a == Ask.extra ? '' : title(a),
+          value: note(a) == null ? 'None' : '',
+          note: note(a),
+          bad: false,
+        ),
+        AskKind.choice => (
+          title: a.place == null ? title(a) : '${title(a)}, ${a.place!.label}',
+          value: answer(a) == null ? '–' : label(answer(a)!),
+          note: note(a),
+          bad: answer(a)?.isBad ?? false,
+        ),
+        _ => (
+          // The FA reads this page too
+          title: a == Ask.arrivedAt ? 'The commissioner arrived' : title(a),
+          value: a.kind == AskKind.number
+              ? '${report.crowd ?? '–'}'
+              : _clock(a),
+          note: null,
+          bad: false,
+        ),
+      },
+      if (a == Ask.vehicle)
+        for (final v in _vehicleAsks)
+          if (v != Ask.vehicleWhy)
+            (
+              title: title(v),
+              value: v == Ask.vehicleType
+                  ? [
+                      if (answer(v) case final which?) which.label,
+                      if (report.plate.trim().isNotEmpty) report.plate.trim(),
+                    ].join(', ')
+                  : _clock(v),
+              note: switch (v) {
+                Ask.vehicleLeft => [
+                  ?note(Ask.vehicleWhy),
+                  if (report.notBack) "It didn't come back.",
+                ].join(' '),
+                Ask.vehicleArrived when isVehicleLate =>
+                  'After the warm-up began',
+                _ => null,
+              },
+              bad: false,
+            ),
+    ],
+  ];
+
+  String _clock(Ask ask) => time(ask) == null ? '–' : formatTime(time(ask)!);
+
   // ---------- The sections ----------
 
   int left(ReportSection s) => asks(s).where((a) => !isAnswered(a)).length;
@@ -534,8 +697,7 @@ class CommissionerForm {
       asks(s).where((a) => answer(a)?.isBad ?? false).length;
 
   int get sectionsDone => ReportSection.counted.where(isDone).length;
-  int get totalLeft =>
-      ReportSection.counted.fold(0, (sum, s) => sum + left(s));
+  int get totalLeft => ReportSection.counted.fold(0, (sum, s) => sum + left(s));
   bool get isComplete => totalLeft == 0;
 
   /// The section "6 still to answer" opens.
@@ -551,7 +713,9 @@ class CommissionerForm {
     final missing = left(s);
     if (missing == 0) {
       final bad = problems(s);
-      return bad == 0 ? 'Done' : 'Done · $bad ${bad == 1 ? 'problem' : 'problems'}';
+      return bad == 0
+          ? 'Done'
+          : 'Done · $bad ${bad == 1 ? 'problem' : 'problems'}';
     }
     if (isStarted(s)) return '$missing still to answer';
     final all = asks(s).where((a) => !isOptional(a)).length;

@@ -13,14 +13,19 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
+import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/sent_steps.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 
 /// "You are the commissioner" on Match details (mockup 4d, CR3 B): one
 /// card with the three jobs, what is done and what is left. The one to do
@@ -67,19 +72,79 @@ class CommissionerCard extends ConsumerWidget {
     final main =
         jobs.where((j) => j.now && j.first).firstOrNull ??
         jobs.where((j) => j.now).firstOrNull;
+    const title = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: DashboardCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('You are the commissioner', style: title),
+                const SizedBox(height: 12),
+                for (final job in jobs) _JobRow(job, isMain: job == main),
+              ],
+            ),
+          ),
+        ),
+        if (f.isScheduled && (f.result != null || f.isPlayed(now)))
+          _refereesReport(context, ref, officials!, title),
+      ],
+    );
+  }
+
+  /// "The referee's match report": to read, from the moment it is sent.
+  Widget _refereesReport(
+    BuildContext context,
+    WidgetRef ref,
+    MatchOfficials officials,
+    TextStyle title,
+  ) {
+    final f = fixture;
+    final sent = f.result == null
+        ? null
+        : ref.watch(sentReportProvider(f.id)).value;
+    final who = officials[OfficialPlace.referee]?.name;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: DashboardCard(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'You are the commissioner',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            Text("The referee's match report", style: title),
+            const SizedBox(height: 4),
+            Text(
+              sent != null
+                  ? '${sent.refereeName} sent it '
+                        '${sentWhen(sent.sentAt ?? sent.signedAt)}. You can '
+                        'read it.'
+                  : f.result != null
+                  ? 'It has been sent. You can read it.'
+                  : who == null
+                  ? 'No referee was appointed.'
+                  : '$who has until ${sentWhen(SentReport.dueAt(f))}.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 12),
-            for (final job in jobs) _JobRow(job, isMain: job == main),
+            if (f.result != null) ...[
+              const SizedBox(height: 12),
+              FilledButton(
+                style: softButtonStyle(context),
+                onPressed: () => context.open(
+                  isFa
+                      ? Routes.adminRefereeReport(f.id)
+                      : Routes.refereeRefereeReport(f.id),
+                ),
+                child: const OneLine(Text('Read it')),
+              ),
+            ],
           ],
         ),
       ),
@@ -137,6 +202,9 @@ class CommissionerCard extends ConsumerWidget {
     final mine = isLiveLogger(officials, uid);
     final closed = f.result != null; // the referee has sent the report
     final may = !closed && f.lockedViewsOpen(now);
+    void see() => context.open(
+      isFa ? Routes.adminClosedLog(f.id) : Routes.refereeClosedLog(f.id),
+    );
 
     Future<void> setAbsent(bool absent) async {
       try {
@@ -156,8 +224,14 @@ class CommissionerCard extends ConsumerWidget {
             '${fourth?.name ?? 'The 4th official'}, 4th official, '
             '${closed ? 'kept' : 'keeps'} it',
         done: closed,
-        link: may ? 'Not here?' : null,
-        onTap: !may || fourth == null
+        link: closed
+            ? 'See'
+            : may
+            ? 'Not here?'
+            : null,
+        onTap: closed
+            ? see
+            : !may || fourth == null
             ? null
             : () async {
                 if (await _askAbsent(context, fourth.name)) {
@@ -190,8 +264,14 @@ class CommissionerCard extends ConsumerWidget {
       // While they play; after that the check and the report are as urgent
       first: !f.isPlayed(now),
       action: 'Open the live log',
-      link: open ? 'Open' : null,
-      onTap: !open
+      link: closed
+          ? 'See'
+          : open
+          ? 'Open'
+          : null,
+      onTap: closed
+          ? see
+          : !open
           ? null
           : () => context.open(
               isFa ? Routes.adminLiveLog(f.id) : Routes.refereeLiveLog(f.id),
@@ -225,7 +305,7 @@ class CommissionerCard extends ConsumerWidget {
       ) ??
       false;
 
-  // ---------- 3. The report (4d3) ----------
+  // ---------- 3. The report (4d3, 4d4) ----------
 
   /// Null where the chairman hasn't switched it on.
   _Job? _report(
@@ -253,7 +333,46 @@ class CommissionerCard extends ConsumerWidget {
             '${formatTime(CommissionerForm.opensAt(f)!)}',
       );
     }
+    void openIt() => context.open(
+      isFa
+          ? Routes.adminCommissionerReport(f.id)
+          : Routes.refereeCommissionerReport(f.id),
+    );
     final draft = ref.watch(commissionerDraftProvider(f.id)).report;
+    // Asked for only when it can have been sent
+    final sent = f.result != null || !now.isBefore(kickoff)
+        ? ref.watch(sentCommissionerReportProvider(f.id)).value
+        : null;
+    if (draft?.signedAt != null) {
+      final refused = ref.watch(commissionerSenderProvider(f.id));
+      return _Job(
+        icon: icon,
+        title: title,
+        detail: refused
+            ? "GEDFA didn't take it. It is safe on this phone"
+            : 'Signed. It goes to GEDFA as soon as there is signal',
+        now: refused,
+        action: 'See what to do',
+        link: 'See',
+        onTap: openIt,
+      );
+    }
+    if (sent != null) {
+      return _Job(
+        icon: icon,
+        title: title,
+        detail: sent.isReturned
+            ? 'The FA sent it back: "${sent.returnReason}"'
+            : sent.isRead
+            ? 'The FA has read it'
+            : 'Sent ${sentWhen(sent.sentAt ?? sent.signedAt)}',
+        done: !sent.isReturned,
+        now: sent.isReturned,
+        action: 'Correct the report',
+        link: 'See',
+        onTap: openIt,
+      );
+    }
     final form = CommissionerForm(
       fixture: f,
       officials: officials,
@@ -267,25 +386,26 @@ class CommissionerCard extends ConsumerWidget {
       icon: icon,
       title: title,
       detail: form.isComplete
-          ? '$progress. Signing and sending come soon'
+          ? form.canSend(now)
+                ? '$progress. Read it, sign and send it'
+                : '$progress. Send it after the match'
           : draft != null
           ? progress
           : f.isPlayed(now)
           ? 'The ground, the crowd and the officials'
           : 'Arrivals and the pitch can go in now',
-      done: form.isComplete,
-      now: !form.isComplete,
-      action: draft == null ? 'Write the report' : 'Continue the report',
+      now: !form.isComplete || form.canSend(now),
+      action: form.isComplete
+          ? 'Read and sign'
+          : draft == null
+          ? 'Write the report'
+          : 'Continue the report',
       link: form.isComplete
           ? 'See'
           : draft == null
           ? 'Start'
           : 'Continue',
-      onTap: () => context.open(
-        isFa
-            ? Routes.adminCommissionerReport(f.id)
-            : Routes.refereeCommissionerReport(f.id),
-      ),
+      onTap: openIt,
     );
   }
 }

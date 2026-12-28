@@ -2294,10 +2294,101 @@ service cloud.firestore {
         allow get: if request.auth != null && resource != null
           && resource.data.status == 'approved'
           && request.auth.uid in get(fixtureOfficialDoc(fixtureId)).data.officialIds;
+        // 4d4: the commissioner as soon as it is sent, only to read. The
+        // incidents and notes (matchReportNotes) stay with the FA
+        allow get: if isCommissionerOf(fixtureId);
         allow create: if request.auth != null && isReportSent(fixtureId);
         allow update: if isFaAdmin() && isReportByFa(fixtureId);
         allow update: if request.auth != null
           && resource.data.status == 'returned' && isReportSent(fixtureId);
+      }
+
+      // ---------- commissionerReports/{fixtureId} (4d4) ----------
+      // What the match commissioner signed and sent: submitted, then read
+      // by the FA, or returned (sent back) and submitted again (4d5). Only
+      // the FA and the writer read it: never the clubs, nor the officials
+      // it rates.
+
+      // The chairman's switch was on when this match kicked off (4d1)
+      function asksCommissionerReport(fixture) {
+        let spell = leagueValue('commissionerReportSince', {}).get(fixture.category, {});
+        return spell.get('from', null) != null
+          && spell.from <= fixture.kickoffAt
+          && (spell.get('until', null) == null || fixture.kickoffAt < spell.until);
+      }
+
+      // Every question that is always asked has one of the known answers
+      function isCommissionerForm(data, officialIds) {
+        return data.answers is map
+          && data.answers.keys().hasAll(['homeMeeting', 'awayMeeting', 'homeKits', 'awayKits',
+               'balls', 'protest', 'vehicle', 'medic', 'medicalRoom', 'firstAid', 'aed',
+               'contacts', 'pitch', 'lines', 'nets', 'flags', 'benches', 'security',
+               'spectators', 'unusual', 'control'])
+          && data.answers.size() <= 26
+          && data.answers.values().hasOnly(['yes', 'no', 'present', 'notThere', 'onTime',
+               'late', 'absent', 'veryGood', 'good', 'fair', 'poor', 'none', 'home', 'away',
+               'both', 'ambulance', 'standby', 'nothing', 'stopped', 'abandoned',
+               'crowdTrouble'])
+          && data.times is map && data.times.size() <= 8
+          && data.times.get('arrivedAt', null) is timestamp
+          && data.times.get('meetingAt', null) is timestamp
+          && data.notes is map && data.notes.size() <= 36
+          // At most 500 characters each
+          && data.notes.values().join(' ').size() <= 18100
+          && data.crowd is int && data.crowd >= 0 && data.crowd <= 1000000
+          && isText(data.get('plate', 'none'), 1, 12)
+          && data.get('left', true) is bool
+          && data.get('notBack', true) is bool
+          // Rates only this match's officials, and never oneself
+          && data.rated is map
+          && data.rated.keys().hasOnly(['referee', 'assistant1', 'assistant2', 'fourth'])
+          && data.rated.values().hasOnly(officialIds)
+          && !(request.auth.uid in data.rated.values())
+          && data.names is map
+          && data.names.keys().toSet() == data.rated.keys().toSet()
+          && data.names.values().join(' ').size() <= 400;
+      }
+
+      function isCommissionerReportSent(fixtureId) {
+        let data = request.resource.data;
+        let fixture = get(fixtureDoc(fixtureId)).data;
+        let appointed = get(fixtureOfficialDoc(fixtureId)).data;
+        return appointed.get('officials', {}).get('commissioner', {}).get('uid', '') == request.auth.uid
+          && data.keys().hasOnly(['fixtureId', 'season', 'writerId', 'writerName', 'place',
+                                  'status', 'answers', 'times', 'notes', 'rated', 'names',
+                                  'crowd', 'plate', 'left', 'notBack', 'signedAt', 'sentAt'])
+          && data.fixtureId == fixtureId
+          && data.season == fixture.season
+          && data.writerId == request.auth.uid
+          && isText(data.writerName, 1, 80)
+          && data.place == 'commissioner'
+          && data.status == 'submitted'
+          && data.sentAt == request.time
+          && data.signedAt is timestamp
+          && data.signedAt <= request.time + duration.value(5, 'm')
+          && fixture.status == 'scheduled'
+          && fixture.get('kickoffAt', null) != null
+          && data.signedAt >= fixture.kickoffAt
+          // After the match: 65 minutes is the shortest one (U13, 2 x 25
+          // and the break). Sooner only when it was abandoned, or when the
+          // referee has sent the report already
+          && (data.signedAt >= fixture.kickoffAt + duration.value(65, 'm')
+              || fixture.get('result', null) != null
+              || data.answers.unusual == 'abandoned')
+          && asksCommissionerReport(fixture)
+          && isCommissionerForm(data, appointed.get('officialIds', []));
+      }
+
+      match /commissionerReports/{fixtureId} {
+        allow get, list: if isFaAdmin();
+        allow get, list: if request.auth != null && resource != null
+          && resource.data.writerId == request.auth.uid;
+        // Before Send there is nothing to find
+        allow get: if resource == null && isCommissionerOf(fixtureId);
+        allow create: if request.auth != null && isCommissionerReportSent(fixtureId);
+        // Once; again only when the FA has sent it back
+        allow update: if request.auth != null
+          && resource.data.status == 'returned' && isCommissionerReportSent(fixtureId);
       }
 
       // ---------- matchStats/{fixtureId} (Season Stats 2, D) ----------
@@ -2702,14 +2793,17 @@ service cloud.firestore {
       // The club fills it in, now or later, and changes it any time (not
       // while suspended); so may the FA. Referees read it on match day: a
       // commissioner can't read teams. It holds two phone numbers, so no
-      // other club ever sees it.
+      // other club ever sees it. `ground` (4d4) is a copy of the ground's name
+      // on the team, so a commissioner knows whether the match is there.
       match /homeGrounds/{teamId} {
         allow get: if isSignedIn()
           && (isTeamAdminOf(teamId) || myRole() in ['faAdmin', 'referee']);
 
         allow create, update: if isSignedIn()
           && request.resource.data.keys().hasOnly(
-               homeGroundKeys().concat(['updatedBy', 'updatedAt']))
+               homeGroundKeys().concat(['ground', 'updatedBy', 'updatedAt']))
+          && (!('ground' in request.resource.data)
+              || request.resource.data.ground == getAfter(teamDoc(teamId)).data.get('homeGround', ''))
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt == request.time
           && isHomeGround(request.resource.data)

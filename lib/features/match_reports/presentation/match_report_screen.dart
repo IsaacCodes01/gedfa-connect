@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/routes.dart';
-import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
@@ -352,19 +351,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
                 onSign: () =>
                     setState(() => _signedAt = widget.now ?? DateTime.now()),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  "By signing you say this is your true report. After you send "
-                  "it, you can't change it unless the FA sends it back.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+              const SigningNote(),
             ],
           );
         }
@@ -465,7 +452,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
           : null,
       sheetsUnread: sheets.unread,
       top: [
-        if (sent?.returnReason case final why?) _SentBack(reason: why),
+        if (sent?.returnReason case final why?) SentBackBanner(reason: why),
         if (logRead.hasError)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -618,38 +605,5 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
       if (p + 1 > over) over = p + 1;
     }
     return over.clamp(0, clock.edges.length);
-  }
-}
-
-/// The FA's reason, on a report it sent back.
-class _SentBack extends StatelessWidget {
-  const _SentBack({required this.reason});
-
-  final String reason;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = AccentTone.gold.foreground(dark);
-    return ColoredBox(
-      color: AccentTone.gold.background(dark),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.reply_rounded, size: 20, color: ink),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'The FA sent it back: "$reason". Correct it, then sign and '
-                'send it again.',
-                style: TextStyle(fontSize: 13, height: 1.45, color: ink),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

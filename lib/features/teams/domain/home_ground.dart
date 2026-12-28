@@ -40,9 +40,9 @@ enum UsualVehicle {
 /// commissioner checks it on match day. All of it is optional; null or ''
 /// = the club hasn't said.
 ///
-/// The ground's name and directions are not here: they stay on the team
-/// (`homeGround`, `homeGroundDirections`), where the matches take the
-/// venue from.
+/// The ground's name and directions stay on the team (`homeGround`,
+/// `homeGroundDirections`), where the matches take the venue from. [name]
+/// is only a copy, for the commissioner, who can't read the team (4d4).
 class HomeGround {
   const HomeGround({
     this.pitch,
@@ -56,6 +56,7 @@ class HomeGround {
     this.medicPhone = '',
     this.securityName = '',
     this.securityPhone = '',
+    this.name = '',
   });
 
   final PitchType? pitch;
@@ -75,9 +76,12 @@ class HomeGround {
   final String securityName;
   final String securityPhone;
 
+  /// Written by the repository, never typed here; '' = saved before 4d4.
+  final String name;
+
   bool get isEmpty => toMap().isEmpty;
 
-  /// Only what the club has said.
+  /// Only what the club has said, without the [name].
   Map<String, Object> toMap() {
     String? text(String value) => value.trim().isEmpty ? null : value.trim();
     String? phone(String value) => normalizeGhanaPhone(value) ?? text(value);
@@ -111,6 +115,7 @@ class HomeGround {
           medicPhone: data['medicPhone'] as String? ?? '',
           securityName: data['securityName'] as String? ?? '',
           securityPhone: data['securityPhone'] as String? ?? '',
+          name: data['ground'] as String? ?? '',
         );
 
   /// The rows people read, in order; null = "Not said".

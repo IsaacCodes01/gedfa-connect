@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,15 +20,20 @@ import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/commissioner_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/read_only_screens.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/commissioner_card.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -43,6 +49,7 @@ import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_commissioner_reports.dart';
 import 'fake_live_logs.dart';
 import 'fake_match_reports.dart';
 
@@ -274,6 +281,8 @@ void main() {
     bool sheetsFail = false,
     List<Fixture>? season,
     FakeReports? reports,
+    FakeCommissionerReports? mine,
+    FakeLiveLogs? logs,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -292,9 +301,12 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           isOnlineProvider.overrideWith((ref) => Stream.value(true)),
-          liveLogRepositoryProvider.overrideWithValue(FakeLiveLogs()),
+          liveLogRepositoryProvider.overrideWithValue(logs ?? FakeLiveLogs()),
           matchReportRepositoryProvider.overrideWithValue(
             reports ?? FakeReports(),
+          ),
+          commissionerReportRepositoryProvider.overrideWithValue(
+            mine ?? FakeCommissionerReports(),
           ),
           minuteProvider.overrideWithValue(at),
           appUserProvider.overrideWith(
@@ -349,9 +361,7 @@ void main() {
       CommissionerReportScreen(fixtureId: 'm1', now: now);
 
   CommissionerReport saved() => CommissionerReport.fromMap(
-    jsonDecode(
-      prefs.getString(CommissionerDraftNotifier.keyFor('c1', 'm1'))!,
-    ),
+    jsonDecode(prefs.getString(CommissionerDraftNotifier.keyFor('c1', 'm1'))!),
   )!;
 
   Future<void> tapText(WidgetTester tester, String text, {int at = 0}) async {
@@ -384,35 +394,40 @@ void main() {
 
     test('everything answered', () {
       final f = _form(_full());
-      expect(
-        [for (final s in ReportSection.values) if (!f.isDone(s)) s],
-        isEmpty,
-      );
+      expect([
+        for (final s in ReportSection.values)
+          if (!f.isDone(s)) s,
+      ], isEmpty);
       expect(f.isComplete, isTrue);
       expect(f.sectionsDone, 8);
       expect(f.line(ReportSection.pitch), 'Done');
     });
 
-    test('a bad answer needs a note in every section; late and fair do not', () {
-      for (final ask in Ask.values.where((a) => a.kind == AskKind.choice)) {
-        for (final a in ask.options) {
-          final uid = _form(const CommissionerReport()).ratedUid(ask);
-          final r = _full().answer(ask, a, uid: uid);
-          if (ask == Ask.unusual || ask == Ask.vehicleType) continue;
-          expect(_form(r).isAnswered(ask), !a.isBad, reason: '$ask $a');
-          expect(
-            _form(r.note(ask, 'It was so')).isAnswered(ask),
-            isTrue,
-            reason: '$ask $a with a note',
-          );
+    test(
+      'a bad answer needs a note in every section; late and fair do not',
+      () {
+        for (final ask in Ask.values.where((a) => a.kind == AskKind.choice)) {
+          for (final a in ask.options) {
+            final uid = _form(const CommissionerReport()).ratedUid(ask);
+            final r = _full().answer(ask, a, uid: uid);
+            if (ask == Ask.unusual || ask == Ask.vehicleType) continue;
+            expect(_form(r).isAnswered(ask), !a.isBad, reason: '$ask $a');
+            expect(
+              _form(r.note(ask, 'It was so')).isAnswered(ask),
+              isTrue,
+              reason: '$ask $a with a note',
+            );
+          }
         }
-      }
-      final r = _full().answer(Ask.nets, Answer.no).note(Ask.nets, 'One torn');
-      expect(_form(r).line(ReportSection.pitch), 'Done · 1 problem');
-      // Put right again: the note goes too
-      expect(r.answer(Ask.nets, Answer.yes).notes, isEmpty);
-      expect(r.answer(Ask.nets, null).answers[Ask.nets], isNull);
-    });
+        final r = _full()
+            .answer(Ask.nets, Answer.no)
+            .note(Ask.nets, 'One torn');
+        expect(_form(r).line(ReportSection.pitch), 'Done · 1 problem');
+        // Put right again: the note goes too
+        expect(r.answer(Ask.nets, Answer.yes).notes, isEmpty);
+        expect(r.answer(Ask.nets, null).answers[Ask.nets], isNull);
+      },
+    );
 
     test('a vehicle that is there: which one, when, and if it left', () {
       final f = _full();
@@ -585,7 +600,7 @@ void main() {
       expect(facts().waiting, contains('when Kwame Addo sends'));
       final sent = _match(result: const MatchResult(score: (home: 1, away: 0)));
       expect(facts(f: sent).result, [('Score', '1–0')]);
-      expect(facts(f: sent).waiting, contains('approved'));
+      expect(facts(f: sent).waiting, contains('Getting the cards'));
       final all = facts(f: sent, referee: _referee());
       expect(all.waiting, isNull);
       expect(all.result, [
@@ -597,10 +612,7 @@ void main() {
 
     test('what Check players found', () {
       expect(facts().checkedText, "24 of 24 checked, 1 doesn't match");
-      expect(
-        facts().checkLine,
-        "Filled in by itself · 1 doesn't match",
-      );
+      expect(facts().checkLine, "Filled in by itself · 1 doesn't match");
       expect(facts().mismatches.single.$2.playerId, 'a12');
       expect(facts(failed: true).checkLine, contains("Couldn't open"));
     });
@@ -614,6 +626,10 @@ void main() {
       final park = _match(id: 'm2', venue: ' ojobi park');
       final away1 = _match(id: 'm3', venue: 'Apam Park');
       final away2 = _match(id: 'm4', venue: 'Apam Park');
+      // The club's own ground (4d4), whatever the season says
+      expect(isOwnGround(here, 'Ojobi  park ', [away1, away2]), isTrue);
+      expect(isOwnGround(here, 'Apam Park', [here, park]), isFalse);
+      expect(isOwnGround(here, '', [here, away1, away2]), isFalse);
       expect(isUsualGround(here, [here]), isTrue);
       expect(isUsualGround(here, [here, park, away1, away2]), isTrue);
       expect(isUsualGround(away1, [here, park, away1]), isFalse);
@@ -788,9 +804,7 @@ void main() {
   ) async {
     await pump(tester, report, now: _at(12, 30));
     expect(
-      find.text(
-        'It opens 2 hours before kick-off, Sat 9 Jan at 1:00 pm.',
-      ),
+      find.text('It opens 2 hours before kick-off, Sat 9 Jan at 1:00 pm.'),
       findsOneWidget,
     );
     await pump(tester, report, on: false);
@@ -803,22 +817,313 @@ void main() {
     expect(find.text('Only the commissioner'), findsOneWidget);
   });
 
-  testWidgets('everything answered: back to the match', (tester) async {
-    await pump(tester, report, draft: _full(), height: 1100);
-    expect(find.text('8 of 8 sections done'), findsOneWidget);
-    expect(find.textContaining('coming soon'), findsOneWidget);
-    expect(find.text('Back to the match'), findsOneWidget);
+  // ---------- Sign and send (4d4) ----------
+
+  group('sign and send', () {
+    final sentMatch = _match(
+      result: const MatchResult(score: (home: 1, away: 0)),
+    );
+    FilledButton button(WidgetTester t, String text) =>
+        t.widget<FilledButton>(find.widgetWithText(FilledButton, text));
+    String? stored() =>
+        prefs.getString(CommissionerDraftNotifier.keyFor('c1', 'm1'));
+    Future<void> sign(WidgetTester tester) async {
+      await tapText(tester, 'Read and sign');
+      expect(button(tester, 'Sign at the bottom first').onPressed, isNull);
+      await tapText(tester, 'Tap here to sign');
+      await tapText(tester, 'Send to GEDFA');
+    }
+
+    SentCommissionerReport there(CommissionerStatus status, {String? why}) =>
+        SentCommissionerReport(
+          report: _form(_full()).whole,
+          status: status,
+          writerName: 'Efua Quansah',
+          signedAt: _at(17, 32),
+          sentAt: _at(17, 32),
+          returnReason: why,
+          returnedAt: why == null ? null : _at(19, 0),
+          readAt: status == CommissionerStatus.read ? _at(20, 10) : null,
+          readByName: 'Ama Owusu',
+        );
+
+    test('when it can be sent', () {
+      bool can(DateTime now, {CommissionerReport? r, Fixture? f}) =>
+          CommissionerForm(
+            fixture: f ?? _match(),
+            report: r ?? _full(),
+          ).canSend(now);
+      expect(can(_at(16, 44)), isFalse);
+      expect(can(_at(16, 45)), isTrue); // 2 x 45 and the break
+      expect(can(_at(15, 30), f: sentMatch), isTrue);
+      final stopped = _full().answer(Ask.unusual, Answer.abandoned);
+      expect(can(_at(15, 30), r: stopped), isTrue);
+      expect(can(_at(14, 50), r: stopped), isFalse);
+      expect(
+        can(_at(18, 0), f: _match(status: FixtureStatus.postponed)),
+        isFalse,
+      );
+    });
+
+    test('what is signed: only what is asked, with the names and times', () {
+      final r = _full()
+          .answer(Ask.fourth, Answer.poor, uid: 'someone-before')
+          .answer(Ask.vehicle, Answer.notThere)
+          .note(Ask.vehicle, 'Never came')
+          .withPlate('GR 1234-24')
+          .withLeft(true)
+          .time(Ask.halfTime, null);
+      final w = _form(r, referee: _referee()).whole;
+      expect(w.answers.containsKey(Ask.fourth), isFalse); // not theirs
+      expect(w.answers.containsKey(Ask.vehicleType), isFalse);
+      expect((w.plate, w.left), ('', false));
+      expect(w.times[Ask.vehicleArrived], isNull);
+      expect(w.times[Ask.halfTime], _at(15, 51)); // the referee's
+      expect(w.rated[Ask.referee], 'r1');
+      expect(w.names[Ask.referee], 'Kwame Addo');
+      expect(w.names.keys.toSet(), w.rated.keys.toSet());
+      // The page is drawn from what was signed, whoever is appointed later
+      final page = CommissionerForm.signed(_match(), w);
+      expect(page.lines(ReportSection.assessment).first, (
+        title: 'Kwame Addo, Referee',
+        value: 'Very good',
+        note: null,
+        bad: false,
+      ));
+      expect(page.lines(ReportSection.assessment).length, 4);
+    });
+
+    test('the largest report fits what the rules allow', () {
+      final all = _form(
+        _full()
+            .withLeft(true)
+            .time(Ask.vehicleLeft, _at(15, 40))
+            .note(Ask.vehicleWhy, 'Hospital')
+            .time(Ask.vehicleBack, _at(16, 10)),
+      ).whole;
+      expect(all.answers.length, 26);
+      expect(all.times.length, 8);
+    });
+
+    test('GEDFA keeps real times and nothing of the phone; it comes back', () {
+      final w = _form(
+        _full(),
+      ).whole.saved(_at(17, 0)).signed(_at(17, 32), 'Efua Quansah');
+      final body = commissionerBody(w);
+      expect(body['times']['kickOff'], Timestamp.fromDate(_at(15, 0)));
+      for (final key in ['savedAt', 'signedAt', 'signedBy']) {
+        expect(body.containsKey(key), isFalse);
+      }
+      final back = sentCommissionerFrom({
+        ...body,
+        'status': 'submitted',
+        'writerName': 'Efua Quansah',
+        'signedAt': Timestamp.fromDate(_at(17, 32)),
+      })!;
+      expect(back.report.toMap(), (_form(_full()).whole).toMap());
+      expect(back.signedAt, _at(17, 32));
+      expect(back.sentAt, isNull);
+    });
+
+    testWidgets('read, sign, send; the phone keeps nothing; see it again', (
+      tester,
+    ) async {
+      final mine = FakeCommissionerReports();
+      await pump(
+        tester,
+        report,
+        draft: _full().answer(Ask.nets, Answer.no).note(Ask.nets, 'One torn'),
+        fixture: sentMatch,
+        mine: mine,
+      );
+      expect(find.text('8 of 8 sections done'), findsOneWidget);
+      await tapText(tester, 'Read and sign');
+      expect(find.text('One torn'), findsOneWidget);
+      expect(find.text('OJO 12 a player 12'), findsOneWidget);
+      // Leaving the page takes the signature back
+      await tapText(tester, 'Tap here to sign');
+      expect(button(tester, 'Send to GEDFA').onPressed, isNotNull);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('8 of 8 sections done'), findsOneWidget);
+      await sign(tester);
+      expect(mine.sent.single.names[Ask.referee], 'Kwame Addo');
+      expect(stored(), isNull);
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+      expect(find.text('Sat 9 Jan, 5:30 pm'), findsNWidgets(2));
+      await tapText(tester, 'See my report');
+      expect(find.text('Tap here to sign'), findsNothing);
+      expect(find.text('One torn'), findsOneWidget);
+      await tapText(tester, 'Back');
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+    });
+
+    testWidgets('no signal: it waits, then goes by itself', (tester) async {
+      final mine = FakeCommissionerReports()..noSignal = true;
+      await pump(tester, report, draft: _full(), mine: mine);
+      await sign(tester);
+      expect(find.text('Signed. Waiting for signal'), findsOneWidget);
+      expect(
+        find.text(
+          'It counts as in time: you signed before Sun 10 Jan, 5:00 pm',
+        ),
+        findsOneWidget,
+      );
+      expect(stored(), isNotNull);
+      mine.signalBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+      expect(stored(), isNull);
+    });
+
+    testWidgets('refused: nothing is lost, open it or try again', (
+      tester,
+    ) async {
+      final mine = FakeCommissionerReports()..refuse = true;
+      await pump(tester, report, draft: _full(), mine: mine);
+      await sign(tester);
+      expect(find.text("GEDFA didn't take it"), findsOneWidget);
+      mine.refuse = false;
+      await tapText(tester, 'Open it');
+      expect(find.text('8 of 8 sections done'), findsOneWidget);
+      expect(saved().signedAt, isNull);
+      await sign(tester);
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+    });
+
+    testWidgets('sent back: the reason, from what GEDFA has, then again', (
+      tester,
+    ) async {
+      final mine = FakeCommissionerReports(
+        there(CommissionerStatus.returned, why: 'Was the hole filled?'),
+      );
+      await pump(tester, report, now: _at(19, 30), mine: mine);
+      expect(find.textContaining('Was the hole filled?'), findsOneWidget);
+      expect(find.text('8 of 8 sections done'), findsOneWidget);
+      await sign(tester);
+      expect(mine.sent.length, 1);
+      expect(find.text('Sent to GEDFA'), findsOneWidget);
+    });
+
+    testWidgets('read by the FA', (tester) async {
+      final mine = FakeCommissionerReports(there(CommissionerStatus.read));
+      await pump(tester, report, mine: mine);
+      expect(find.text('The FA has read it'), findsOneWidget);
+      expect(find.text('Ama Owusu, Sat 9 Jan, 8:10 pm'), findsOneWidget);
+    });
+
+    testWidgets('during the match it waits', (tester) async {
+      await pump(tester, report, draft: _full(), now: _at(16, 30));
+      expect(button(tester, 'Send it after the match').onPressed, isNull);
+    });
+  });
+
+  // ---------- Only to read (4d4) ----------
+
+  group('only to read', () {
+    final sentMatch = _match(
+      result: const MatchResult(score: (home: 1, away: 0)),
+    );
+    FakeReports referee() => FakeReports(
+      SentReport(
+        report: _referee(),
+        status: ReportStatus.submitted,
+        refereeName: 'Kwame Addo',
+        signedAt: _at(17, 20),
+        sentAt: _at(17, 20),
+      ),
+      {'notes': 'For the FA only'},
+    );
+    Widget theirs(DateTime now) =>
+        RefereeReportScreen(fixtureId: 'm1', now: now);
+    Widget log(DateTime now) => ClosedLogScreen(fixtureId: 'm1', now: now);
+
+    testWidgets("the referee's report, without its notes; or not sent yet", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        theirs,
+        fixture: sentMatch,
+        reports: referee(),
+        height: 1000,
+      );
+      expect(find.text('Read only'), findsOneWidget);
+      expect(
+        find.text('You can read it, not change it. The FA is checking it.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Signed Sat 9 Jan, 5:20 pm by Kwame Addo.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('For the FA only'), findsNothing);
+      await _photo(tester, 'referee-report');
+      await pump(tester, theirs);
+      expect(find.text('Not sent yet'), findsOneWidget);
+      expect(
+        find.textContaining('Kwame Addo has until Sun 10 Jan, 5:00 pm.'),
+        findsOneWidget,
+      );
+      await pump(
+        tester,
+        theirs,
+        officials: _all.withPlace(OfficialPlace.commissioner, null),
+      );
+      expect(find.text('Only the commissioner'), findsOneWidget);
+    });
+
+    testWidgets("its times and cards come into the form at once", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        report,
+        fixture: sentMatch,
+        reports: referee(),
+        height: 1400,
+      );
+      await tapText(tester, 'The match');
+      expect(find.text("From the referee's report"), findsNWidgets(3));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'From the app');
+      expect(find.text('OJO 4: yellow, then red'), findsOneWidget);
+    });
+
+    testWidgets('the closed live log', (tester) async {
+      await pump(
+        tester,
+        log,
+        fixture: sentMatch,
+        logs: FakeLiveLogs(
+          LiveLog(
+            events: {for (final e in _referee().events) e.id: e},
+            stage: LiveStage.finished,
+            byName: 'Yaw Mensah',
+          ),
+        ),
+        height: 1000,
+      );
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.textContaining('Y. Mensah (4th official)'), findsOneWidget);
+      expect(find.text('Live, not final'), findsNothing);
+      await _photo(tester, 'closed-log');
+      await pump(tester, log, fixture: sentMatch);
+      expect(find.text('Nothing was logged'), findsOneWidget);
+    });
   });
 
   // ---------- "You are the commissioner" ----------
 
   group('one card, three jobs', () {
-    Widget card(DateTime now) => Scaffold(
+    Widget cardOf(Fixture f, DateTime now) => Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(14),
-        child: CommissionerCard(fixture: _match(), now: now, isFa: false),
+        child: CommissionerCard(fixture: f, now: now, isFa: false),
       ),
     );
+    Widget card(DateTime now) => cardOf(_match(), now);
     const none = MatchPlayerChecks(fixtureId: 'm1');
     Finder button(String text) => find.widgetWithText(FilledButton, text);
 
@@ -843,10 +1148,7 @@ void main() {
         find.text('Open now, until 5:00 pm. 0 of 24 checked'),
         findsOneWidget,
       );
-      expect(
-        find.text('Yaw Mensah, 4th official, keeps it'),
-        findsOneWidget,
-      );
+      expect(find.text('Yaw Mensah, 4th official, keeps it'), findsOneWidget);
       expect(find.text('Not here?'), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
       await _photo(tester, 'card-lock');
@@ -855,6 +1157,59 @@ void main() {
       expect(find.text('1 of 8 sections done'), findsOneWidget);
       expect(button('Continue the report'), findsOneWidget);
       await _photo(tester, 'card-after');
+    });
+
+    testWidgets('all done: See three times, and the referee\'s report', (
+      tester,
+    ) async {
+      final f = _match(result: const MatchResult(score: (home: 1, away: 0)));
+      final theirs = SentReport(
+        report: _referee(),
+        status: ReportStatus.submitted,
+        refereeName: 'Kwame Addo',
+        signedAt: _at(17, 20),
+        sentAt: _at(17, 20),
+      );
+      SentCommissionerReport mine(CommissionerStatus s) =>
+          SentCommissionerReport(
+            report: _form(_full()).whole,
+            status: s,
+            writerName: 'Efua Quansah',
+            signedAt: _at(17, 32),
+            sentAt: _at(17, 32),
+            returnReason: 'Which goal?',
+          );
+      await pump(
+        tester,
+        (now) => cardOf(f, now),
+        fixture: f,
+        reports: FakeReports(theirs),
+        mine: FakeCommissionerReports(mine(CommissionerStatus.submitted)),
+      );
+      expect(find.text('See'), findsNWidgets(3));
+      expect(find.text('Sent Sat 9 Jan, 5:32 pm'), findsOneWidget);
+      expect(
+        find.text('Kwame Addo sent it Sat 9 Jan, 5:20 pm. You can read it.'),
+        findsOneWidget,
+      );
+      expect(button('Read it'), findsOneWidget);
+      await _photo(tester, 'card-done');
+      await pump(
+        tester,
+        (now) => cardOf(f, now),
+        fixture: f,
+        reports: FakeReports(theirs),
+        mine: FakeCommissionerReports(mine(CommissionerStatus.returned)),
+      );
+      expect(find.text('The FA sent it back: "Which goal?"'), findsOneWidget);
+      expect(button('Correct the report'), findsOneWidget);
+      await pump(tester, card, draft: _full());
+      expect(button('Read and sign'), findsOneWidget);
+      expect(
+        find.text('Kwame Addo has until Sun 10 Jan, 5:00 pm.'),
+        findsOneWidget,
+      );
+      expect(button('Read it'), findsNothing);
     });
 
     testWidgets('with no 4th official the log comes first', (tester) async {
@@ -924,6 +1279,27 @@ void main() {
         }
         await tapText(tester, 'From the app');
         await _photo(tester, 'app-$name');
+
+        // Signing and after
+        final mine = FakeCommissionerReports();
+        await pump(
+          tester,
+          report,
+          width: width,
+          height: 900,
+          brightness: b,
+          draft: draft
+              .note(Ask.whyLate, 'The corner flags were missing.')
+              .withNotBack(true)
+              .note(Ask.medic, 'Nobody came.'),
+          mine: mine,
+        );
+        await tapText(tester, 'Read and sign');
+        await _photo(tester, 'paper-top-$name');
+        await tapText(tester, 'Tap here to sign');
+        await _photo(tester, 'paper-signed-$name');
+        await tapText(tester, 'Send to GEDFA');
+        await _photo(tester, 'sent-$name');
       });
     }
   }

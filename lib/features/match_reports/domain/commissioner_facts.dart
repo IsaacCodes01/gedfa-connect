@@ -25,6 +25,7 @@ class CommissionerFacts {
     this.refereeReport,
     this.isLocked = false,
     this.failed = false,
+    this.reportFailed = false,
   });
 
   final Fixture fixture;
@@ -39,8 +40,11 @@ class CommissionerFacts {
   final bool failed;
   final MatchPlayerChecks? checks;
 
-  /// Once it may be read.
+  /// As soon as the referee has sent it (4d4).
   final MatchReport? refereeReport;
+
+  /// It was sent, but couldn't be read.
+  final bool reportFailed;
 
   List<FixtureSide> get _sides => [fixture.home, fixture.away];
 
@@ -106,8 +110,8 @@ class CommissionerFacts {
       ? choice.slot.label.toLowerCase()
       : kitColorName(choice.kit.primary).toLowerCase();
 
-  /// The score as soon as the referee has sent the report; the cards and
-  /// the substitutions once the report may be read.
+  /// The score, the cards and the substitutions, as soon as the referee has
+  /// sent the report.
   List<(String, String)> get result {
     final r = fixture.result;
     if (r == null) return const [];
@@ -130,8 +134,9 @@ class CommissionerFacts {
   String? get waiting {
     if (refereeReport != null) return null;
     if (fixture.result != null) {
-      return 'The cards and substitutions come by themselves when the FA has '
-          "approved the referee's report.";
+      return reportFailed
+          ? null
+          : "Getting the cards and substitutions from the referee's report…";
     }
     final who = officials?[OfficialPlace.referee]?.name ?? 'the referee';
     return 'It comes by itself when $who sends the match report. You can fill '
@@ -242,12 +247,22 @@ String? clubSays(Ask ask, HomeGround? ground) {
   };
 }
 
-/// Is [f] on the home club's usual ground? The club's facts are about that
-/// one only (Isaac, 28 Dec 2026). An official can't read the club's page,
-/// so it goes by where the club plays its home matches this [season]: no
-/// other ground more often than this one.
+String _groundKey(String venue) =>
+    venue.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Is [f] on the home club's own ground? The club's facts are about that
+/// one only (Isaac, 28 Dec 2026). [ownGround] is its name (4d4); a club
+/// that hasn't saved its ground since then has none here, and then
+/// [isUsualGround] is the best guess.
+bool isOwnGround(Fixture f, String? ownGround, Iterable<Fixture> season) =>
+    (ownGround ?? '').trim().isEmpty
+    ? isUsualGround(f, season)
+    : _groundKey(ownGround!) == _groundKey(f.venue);
+
+/// Where the club plays its home matches this [season]: no other ground
+/// more often than this one.
 bool isUsualGround(Fixture f, Iterable<Fixture> season) {
-  String key(String venue) => venue.trim().toLowerCase();
+  const key = _groundKey;
   final counts = <String, int>{};
   for (final other in season) {
     if (other.home.id != f.home.id || other.isCancelled) continue;

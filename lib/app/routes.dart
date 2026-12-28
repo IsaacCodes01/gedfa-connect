@@ -219,6 +219,16 @@ class Routes {
   static String adminCommissionerReport(String id) =>
       '$adminFixtures/match/$id/commissioner-report';
 
+  /// Its read-only pages (4d4): the referee's report, the closed live log.
+  static String refereeRefereeReport(String id) =>
+      '$refereeMatches/match/$id/referee-report';
+  static String adminRefereeReport(String id) =>
+      '$adminFixtures/match/$id/referee-report';
+  static String refereeClosedLog(String id) =>
+      '$refereeMatches/match/$id/closed-log';
+  static String adminClosedLog(String id) =>
+      '$adminFixtures/match/$id/closed-log';
+
   /// Team: its own sheet as a PDF (3.3b), once saved.
   static String teamMatchPdf(String id) =>
       '$teamFixtures/match/$id/official-sheet';

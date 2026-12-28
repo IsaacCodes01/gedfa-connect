@@ -108,6 +108,11 @@ class FirestorePaths {
   static String matchReportNotes(String fixtureId) =>
       '$district/matchReportNotes/$fixtureId';
 
+  /// The commissioner's signed report (4d4): the FA and its writer only.
+  static const commissionerReports = '$district/commissionerReports';
+  static String commissionerReport(String fixtureId) =>
+      '$district/commissionerReports/$fixtureId';
+
   /// All team sheets (3.1c: a team lists its own).
   static const teamSheets = '$district/teamSheets';
 
