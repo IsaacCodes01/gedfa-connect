@@ -28,6 +28,7 @@ import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
@@ -672,6 +673,38 @@ void main() {
     await tap(tester, find.text("Add substitution · 80'"));
     final e = saved()!.events.firstWhere((e) => e.playerId == 'ruf2');
     expect((e.onId, e.reason, e.serious), ('ruf16', 'Head injury', true));
+  });
+
+  testWidgets('a 2nd head injury is explained as a normal substitution', (
+    tester,
+  ) async {
+    await pump(tester, draft: full);
+    await tap(tester, find.text('Sub'));
+    await tap(tester, inSheet(find.text('Ojobi Rangers')));
+    await tap(tester, player('2 Eric Tetteh'));
+    await tap(tester, player('16 Tom Addo'));
+    await tester.enterText(minuteBox(), '85');
+    await tester.pumpAndSettle();
+    expect(find.text(ReportReasons.headInjuryAgain), findsOneWidget);
+    // Before the first one (79'), it is the concussion substitute itself
+    await tester.enterText(minuteBox(), '60');
+    await tester.pumpAndSettle();
+    expect(find.text(ReportReasons.headInjuryAgain), findsNothing);
+  });
+
+  testWidgets('a coach: violent conduct only for a red card', (tester) async {
+    await pump(tester, draft: full);
+    await tap(tester, find.text("76'"));
+    await tap(tester, find.text('Correct it'));
+    final violent = inSheet(find.text('Violent or aggressive conduct'));
+    expect(violent, findsNothing);
+    await tap(tester, inSheet(find.text('Red')));
+    await tap(tester, violent);
+    await tap(tester, find.text("Save card · 76'"));
+    expect(
+      saved()!.events.firstWhere((e) => e.id == 6).reason,
+      'Violent or aggressive conduct',
+    );
   });
 
   testWidgets('an injury has its own icon, on the timeline and the shirt', (

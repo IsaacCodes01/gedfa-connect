@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.121 (SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.122 (the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1089,7 +1089,7 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 - **Scoreboard:** when the score changes, that number flips like a card on a stadium board (the old one falls, the new one lands); with reduced motion it just changes.
 - **Goal icons:** goal = the ball; penalty = a goal frame with the ball in front; own goal = a red ball; penalty missed (HT5) = the goal frame with a red cross. Assist = a slim, tilted, grey boot. An assist is asked for open play and a header only; not for a free kick, a penalty or an own goal (HT5).
 - **Added time** is recorded for each half (+2, +5), each extra-time half too; minutes like 90+4 use it.
-- **Substitution reason is optional:** Injury, Head injury (concussion) or typed. A head-injury substitution isn't one of the 5, and the other team then gets one extra, each time. **No limit** on head-injury substitutions (Isaac). A serious injury can be noted for the FA.
+- **Substitution reason is optional:** Injury, Head injury (concussion) or typed. **Concussion substitutes (Isaac, 28 Dec 2026, IFAB protocol; replaces "no limit"):** each team has **one** per match, its first head injury: it isn't one of the 5, and the other team then gets **one** extra substitution, for any reason. A team's next head injury is a normal substitution; with none left it plays on with one player fewer. A serious injury can be noted for the FA.
 - **Reasons:** every reason list (cards, substitutions, abandoned, walkover / no-show, incidents, protests, FA decisions) also takes a **typed** reason, shown the same way. A card's reason is **optional in the live log, required in the referee's report**.
 - **The minute:** − / + and a field to type into, numbers keyboard, a small + box for added time (45+2 typed in one go works too). It must be a sensible minute (1–90, to 120 in a cup's extra time).
 - **Lodging a protest (4e):** the club official and the team admin lodge it together on the admin's account, or the official gets their own login and submits, or they go to the office and the FA records it.
@@ -1149,6 +1149,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.122 (referee's report fixes): `end.times` in `matchReports` may hold `halfTime` (the first half ended); a team official's red card has the reason "Violent or aggressive conduct"; one concussion substitute per team, worked out from the events. No rules change |
 | 27 Dec 2026 | v2.121 (My team 2, B): no data or rules change. A club's own lists come from `matchStats`; the photo of the first place from its own `players`, through `photoForPicture` |
 | 27 Dec 2026 | v2.120 (My team 2, A): no data or rules change. The clean sheets column comes from `matchStats`, like the ranking |
 | 27 Dec 2026 | v2.119 (My team 2, C): no data or rules change. Photos and logos show their placeholder while they load |

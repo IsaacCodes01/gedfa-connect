@@ -34,6 +34,9 @@ enum AfterNinety {
 
 enum ReportTime {
   kickOff('Kick-off'),
+
+  /// The first half ended.
+  halfTime('Half-time'),
   secondHalf('Second half'),
   finalWhistle('Final whistle');
 
@@ -386,9 +389,9 @@ List<ReportCheck> reportChecks(
   }
 
   String subs(String id) {
-    final hurt = r.headInjuries(id);
+    final concussion = r.concussionSub(id) != null;
     return '${short(id)} ${r.subsUsed(id)} of ${r.subsAllowed(id, subsBase)}'
-        '${hurt == 0 ? '' : ' and $hurt head ${hurt == 1 ? 'injury' : 'injuries'}'}';
+        '${concussion ? ' and 1 concussion substitute' : ''}';
   }
 
   good('Substitutions: ${subs(r.homeId)}, ${subs(r.awayId)}');
@@ -408,14 +411,14 @@ List<ReportCheck> reportChecks(
     }
   }
 
-  final kick = end.times[ReportTime.kickOff];
-  final second = end.times[ReportTime.secondHalf];
   final last = end.times[ReportTime.finalWhistle];
+  // Those that are set, in the order they should happen
+  final times = [for (final t in ReportTime.values) ?end.times[t]];
   if (last == null) {
     todo('The time of the final whistle is missing', here: true);
-  } else if ((kick != null && !kick.isBefore(last)) ||
-      (second != null && !second.isBefore(last)) ||
-      (kick != null && second != null && !kick.isBefore(second))) {
+  } else if ([
+    for (var i = 1; i < times.length; i++) times[i - 1].isBefore(times[i]),
+  ].contains(false)) {
     todo('The times are not in order', here: true);
   } else {
     good('Final whistle at ${formatTime(last)}');

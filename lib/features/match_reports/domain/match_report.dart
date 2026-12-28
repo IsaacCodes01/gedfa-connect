@@ -506,21 +506,28 @@ class MatchReport {
 
   int get reasonsMissing => events.where(needsReason).length;
 
-  /// Substitutions that count (head injuries don't).
-  int subsUsed(String teamId, {int? without}) => events
-      .where(
-        (e) =>
-            e.isSub && e.teamId == teamId && !e.isHeadInjury && e.id != without,
-      )
-      .length;
+  /// The team's one concussion substitute (IFAB, additional permanent
+  /// concussion substitutions): its first head injury on the timeline. A
+  /// later head injury is a normal substitution.
+  MatchEvent? concussionSub(String teamId) =>
+      timeline.where((e) => e.teamId == teamId && e.isHeadInjury).firstOrNull;
 
-  /// [base] (League settings) plus one for each head injury of the other
-  /// team.
+  /// The substitutions of a team that count: all but the concussion
+  /// substitute.
+  List<MatchEvent> _countedSubs(String teamId) {
+    final concussion = concussionSub(teamId)?.id;
+    return [
+      for (final e in timeline)
+        if (e.isSub && e.teamId == teamId && e.id != concussion) e,
+    ];
+  }
+
+  int subsUsed(String teamId) => _countedSubs(teamId).length;
+
+  /// [base] (League settings), plus one when the other team used its
+  /// concussion substitute. Never more than one.
   int subsAllowed(String teamId, int base) =>
-      base + headInjuries(otherTeam(teamId));
-
-  int headInjuries(String teamId) =>
-      events.where((e) => e.teamId == teamId && e.isHeadInjury).length;
+      base + (concussionSub(otherTeam(teamId)) == null ? 0 : 1);
 
   /// "11 Y. Sarpong", or the coach's name: how people are written.
   String personText(
@@ -578,22 +585,25 @@ class MatchReport {
     if (state(on, inclusive: false).sentOff != null) {
       return '${who(on)} was sent off';
     }
-    if (!e.isHeadInjury) {
-      final allowed = subsAllowed(e.teamId, subsBase);
-      final before = entering
-          ? subsUsed(e.teamId, without: e.id)
-          : timeline
-                .takeWhile((o) => o.id != e.id)
-                .where(
-                  (o) => o.isSub && o.teamId == e.teamId && !o.isHeadInjury,
-                )
-                .length;
-      if (before >= allowed) {
-        return 'All $allowed substitutions are used. '
-            'Only a head injury is still allowed';
-      }
+    final allowed = subsAllowed(e.teamId, subsBase);
+    final after = withEvent(e);
+    final bool tooMany;
+    if (entering) {
+      // Only when this one adds to the count: the concussion substitute
+      // is still allowed when the others are used up
+      final used = after.subsUsed(e.teamId);
+      tooMany = used > allowed && used > withoutEvent(e.id).subsUsed(e.teamId);
+    } else {
+      tooMany =
+          after._countedSubs(e.teamId).indexWhere((o) => o.id == e.id) >=
+          allowed;
     }
-    return null;
+    if (!tooMany) return null;
+    return after.concussionSub(e.teamId) == null
+        ? 'All $allowed substitutions are used. '
+              'Only a head injury is still allowed'
+        : 'All $allowed substitutions and the concussion substitute are '
+              'used. The team plays on with one player fewer';
   }
 
   Map<String, dynamic> toMap() => {

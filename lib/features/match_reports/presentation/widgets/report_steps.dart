@@ -619,11 +619,16 @@ class _CheckFieldsState extends State<CheckFields> {
     final now = widget.end.times[t]?.toLocal();
     final picked = await showTimePicker(
       context: context,
-      helpText: t.label,
+      helpText: t == ReportTime.halfTime
+          ? 'Half-time: the first half ended'
+          : t.label,
       initialTime: TimeOfDay.fromDateTime(
         now ??
             day.add(switch (t) {
               ReportTime.kickOff => Duration.zero,
+              ReportTime.halfTime => Duration(
+                minutes: MatchClock.of(widget.fixture).half,
+              ),
               ReportTime.secondHalf => const Duration(minutes: 60),
               ReportTime.finalWhistle => Duration(
                 minutes: MatchClock.of(widget.fixture).last + 20,
@@ -654,17 +659,28 @@ class _CheckFieldsState extends State<CheckFields> {
           const _Heading('Times'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
               children: [
-                for (final t in ReportTime.values) ...[
-                  if (t != ReportTime.kickOff) const SizedBox(width: 8),
-                  Expanded(
-                    child: _TimeBox(
-                      label: t.label,
-                      time: end.times[t],
-                      onTap: () => _time(t),
-                    ),
+                // Two and two: four in a row are too narrow on a phone
+                for (final (i, pair) in const [
+                  (ReportTime.kickOff, ReportTime.halfTime),
+                  (ReportTime.secondHalf, ReportTime.finalWhistle),
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final t in [pair.$1, pair.$2]) ...[
+                        if (t == pair.$2) const SizedBox(width: 8),
+                        Expanded(
+                          child: _TimeBox(
+                            label: t.label,
+                            time: end.times[t],
+                            onTap: () => _time(t),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ],

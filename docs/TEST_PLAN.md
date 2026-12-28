@@ -477,7 +477,9 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Write the report › Goal: pick the player, type the minute; 45 or 90 opens the small + box; Add: the score flips (the old number falls, the new one lands)
 - [ ] Tap the goal › Add the assist: the scorer and players not on the pitch can't be picked; a penalty or own goal never asks for one; an own goal counts for the other team
 - [ ] Card: Add stays grey until a reason is picked or typed; a second yellow for the same player shows yellow and red
-- [ ] Sub: who goes off, who comes on; the reason may stay empty; a Head injury isn't counted and gives the other team one more
+- [ ] Sub: who goes off, who comes on; the reason may stay empty; a team's first Head injury isn't counted and gives the other team one more; its second one counts as a normal substitution, and the sheet says so
+- [ ] Notes and check › Times: Kick-off, Half-time, Second half, Final whistle; a half-time after the second half gives "The times are not in order"
+- [ ] Card for a coach: "Violent or aggressive conduct" shows for Red only
 - [ ] Half-time / Full time › Added time?: set it for each half
 - [ ] Tap any line: Correct it, or Remove; a goal by a player who is no longer on the pitch gets a red line
 - [ ] Turn the internet off with the report open, add a goal, Done for now, open it again: everything is there; "Continue the report" shows when it was saved

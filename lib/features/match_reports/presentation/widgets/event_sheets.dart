@@ -598,7 +598,9 @@ class _EventSheetState extends State<_EventSheet> {
     MatchEventType.sub => ReportReasons.substitution,
     MatchEventType.card =>
       _isOfficial
-          ? ReportReasons.teamOfficial
+          ? (_card == CardColour.red
+                ? ReportReasons.teamOfficialRed
+                : ReportReasons.teamOfficial)
           : _card == CardColour.red
           ? ReportReasons.red
           : ReportReasons.yellow,
@@ -939,11 +941,25 @@ class _EventSheetState extends State<_EventSheet> {
     );
   }
 
+  /// Another substitution before this one was the team's concussion
+  /// substitute.
+  bool get _concussionUsed {
+    final (minute, added) = _time;
+    final others = widget.editing == null
+        ? _report
+        : _report.withoutEvent(widget.editing!.id);
+    final first = others.concussionSub(_team);
+    return first != null &&
+        (minute == null || first.at <= minute * 100 + (added ?? 0));
+  }
+
   List<Widget> _reasonRows({required bool optional}) => [
     for (final r in _reasons)
       OptionRow(
         title: r,
-        help: ReportReasons.help(r),
+        help: r == ReportReasons.headInjury && _concussionUsed
+            ? ReportReasons.headInjuryAgain
+            : ReportReasons.help(r),
         selected: !_typed && _reason == r,
         onTap: () => setState(() {
           // A substitution's reason can be taken off again with a tap
@@ -992,13 +1008,13 @@ class _SubsLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = match.report;
     final other = r.otherTeam(teamId);
-    final extra = r.headInjuries(other);
+    final extra = r.concussionSub(other) != null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Text(
         '${r.subsUsed(teamId)} of ${r.subsAllowed(teamId, match.subsBase)} '
         'substitutions used'
-        '${extra == 0 ? '' : ' ($extra extra: ${match.side(other).shortName} head injury)'}',
+        '${!extra ? '' : ' (1 extra: ${match.side(other).shortName} head injury)'}',
         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
     );

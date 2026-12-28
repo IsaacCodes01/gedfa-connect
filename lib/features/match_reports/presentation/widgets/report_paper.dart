@@ -198,8 +198,9 @@ class ReportPaper extends StatelessWidget {
             const SizedBox(height: 8),
             if (end.ending != MatchEnding.noShow)
               Text(
-                'Half-time $h–$a · Kick-off ${time(ReportTime.kickOff)} · Final '
-                'whistle ${time(ReportTime.finalWhistle)}'
+                'Half-time $h–$a · Kick-off ${time(ReportTime.kickOff)}'
+                '${end.times[ReportTime.halfTime] == null ? '' : ' · First half ended ${time(ReportTime.halfTime)}'}'
+                ' · Final whistle ${time(ReportTime.finalWhistle)}'
                 '${r.addedTime.isEmpty ? '' : ' · Added ${[for (final p in r.addedTime.keys.toList()..sort()) '+${r.addedTime[p]}'].join(', ')}'}',
                 textAlign: TextAlign.center,
                 style: _soft,

@@ -27,16 +27,23 @@ abstract final class ReportReasons {
     'Irresponsible behaviour',
   ];
 
+  /// Theirs for a red card.
+  static const teamOfficialRed = [
+    'Violent or aggressive conduct',
+    ...teamOfficial,
+  ];
+
   static const secondYellow = 'Second yellow card';
 
   /// Every reason for a card that can be picked; a typed one is [other].
-  static const known = {...yellow, ...red, ...teamOfficial};
+  static const known = {...yellow, ...red, ...teamOfficialRed};
   static const other = 'Other';
 
   static const injury = 'Injury';
 
-  /// Concussion: not one of the substitutions allowed, and the other team
-  /// gets one extra each time.
+  /// Concussion (IFAB): once per team it isn't one of the substitutions
+  /// allowed, and the other team then gets one extra, for any reason. The
+  /// team's next head injury is a normal substitution.
   static const headInjury = 'Head injury';
 
   static const substitution = [injury, headInjury];
@@ -60,13 +67,20 @@ abstract final class ReportReasons {
   static const maxLength = 60;
   static const maxNotes = 1000;
 
+  static const headInjuryAgain =
+      'This team has used its one concussion substitute, so this counts as a '
+      'normal substitution. If none are left, the team plays on with one '
+      'player fewer';
+
   /// A small line under a reason that needs one.
   static String? help(String reason) => switch (reason) {
     'Unsporting behaviour' =>
       'Also a tactical foul that stops a promising attack',
     'Not respecting the distance' => 'Free kick, corner or throw-in',
     'Denying an obvious goal-scoring opportunity' => '"Last man" foul',
-    headInjury => 'Concussion. Not counted; the other team gets one extra',
+    headInjury =>
+      'Concussion. Once per team it is not counted, and the other team gets '
+          'one extra',
     _ => null,
   };
 }

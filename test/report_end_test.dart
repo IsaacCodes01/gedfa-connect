@@ -261,7 +261,10 @@ void main() {
       ]);
       expect(
         c.ok,
-        contains('Substitutions: RUF 0 of 6, OJO 0 of 5 and 1 head injury'),
+        contains(
+          'Substitutions: RUF 0 of 6, OJO 0 of 5 and 1 concussion '
+          'substitute',
+        ),
       );
     });
 
@@ -309,6 +312,22 @@ void main() {
         ),
       );
       expect(_check(r).todo, ['The times are not in order']);
+    });
+
+    test('half-time comes between kick-off and the second half', () {
+      ReportEnd at(int minutes) => ReportEnd(
+        times: {
+          ReportTime.kickOff: _day,
+          ReportTime.halfTime: _day.add(Duration(minutes: minutes)),
+          ReportTime.secondHalf: _day.add(const Duration(minutes: 60)),
+          ReportTime.finalWhistle: _day.add(const Duration(minutes: 112)),
+        },
+      );
+      expect(_check(_report([], end: at(47))).todo, isEmpty);
+      expect(_check(_report([], end: at(65))).todo, [
+        'The times are not in order',
+      ]);
+      expect(ReportEnd.fromMap(at(47).toMap()).toMap(), at(47).toMap());
     });
   });
 }

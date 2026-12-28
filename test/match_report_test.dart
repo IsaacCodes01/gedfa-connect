@@ -294,19 +294,52 @@ void main() {
       expect(_problem(r, _sub(5, 'h', 6, 17, 60)), isNull);
     });
 
-    test('each head injury gives the other team one extra, no limit', () {
+    test('one concussion substitute per team; the other gets one extra', () {
       final r = _with([
         ...five,
         _sub(10, 'a', 3, 12, 20, why: ReportReasons.headInjury),
+      ]);
+      expect((r.subsUsed('a'), r.subsAllowed('a', 5)), (0, 5));
+      expect(r.subsAllowed('h', 5), 6);
+      // The extra one is for any reason
+      expect(_problem(r, _sub(12, 'h', 9, 17, 80)), isNull);
+    });
+
+    test('the 2nd head injury counts as normal; still only one extra', () {
+      final r = _with([
+        _sub(10, 'a', 3, 12, 20, why: ReportReasons.headInjury),
         _sub(11, 'a', 4, 13, 30, why: ReportReasons.headInjury),
       ]);
-      expect(r.subsUsed('a'), 0);
-      expect(r.subsAllowed('h', 5), 7);
-      expect(_problem(r, _sub(12, 'h', 9, 17, 80)), isNull);
-      expect(
-        _problem(r, _sub(12, 'a', 5, 14, 40, why: ReportReasons.headInjury)),
-        isNull,
+      expect(r.concussionSub('a')?.id, 10);
+      expect(r.subsUsed('a'), 1);
+      expect(r.subsAllowed('h', 5), 6);
+      // An earlier one entered later becomes the concussion substitute
+      final earlier = r.withEvent(
+        _sub(12, 'a', 5, 14, 10, why: ReportReasons.headInjury),
       );
+      expect(earlier.concussionSub('a')?.id, 12);
+      expect(earlier.subsUsed('a'), 2);
+    });
+
+    test('none left: a 2nd head injury leaves the team one player short', () {
+      final again = _sub(7, 'h', 9, 18, 85, why: ReportReasons.headInjury);
+      final r = _with([
+        ...five,
+        _sub(6, 'h', 8, 17, 80, why: ReportReasons.headInjury),
+      ]);
+      expect(r.subsUsed('h'), 5);
+      expect(_problem(r, again), contains('one player fewer'));
+      final all = r.withEvent(again);
+      expect(_problem(all, again, entering: false), contains('one player'));
+      // Not the fault of the concussion substitute, nor of the five
+      for (final e in r.events) {
+        expect(_problem(all, e, entering: false), isNull);
+      }
+      // With the other team's head injury there is one left
+      final extra = r.withEvent(
+        _sub(20, 'a', 3, 12, 20, why: ReportReasons.headInjury),
+      );
+      expect(_problem(extra, again), isNull);
     });
   });
 
