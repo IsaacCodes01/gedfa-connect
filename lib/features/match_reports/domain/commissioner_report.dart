@@ -311,6 +311,17 @@ class CommissionerReport {
 /// One line of the signed page: the question, its answer, and what happened.
 typedef PaperLine = ({String title, String value, String? note, bool bad});
 
+/// One answer as the FA reads it (4d5). [tone] null = a time or a number.
+typedef ReadLine = ({
+  String title,
+  String? help,
+  String value,
+  AnswerTone? tone,
+
+  /// What happened, in pieces; the ones marked true are a warning.
+  List<(String, bool)> note,
+});
+
 /// The report next to its match: which questions there are, what they say,
 /// what is still missing and what went wrong. Nothing of this is saved.
 class CommissionerForm {
@@ -644,8 +655,7 @@ class CommissionerForm {
           bad: answer(a)?.isBad ?? false,
         ),
         _ => (
-          // The FA reads this page too
-          title: a == Ask.arrivedAt ? 'The commissioner arrived' : title(a),
+          title: _readTitle(a),
           value: a.kind == AskKind.number
               ? '${report.crowd ?? '–'}'
               : _clock(a),
@@ -677,6 +687,83 @@ class CommissionerForm {
             ),
     ],
   ];
+
+  /// "You arrived" is the writer's own word; the FA reads it too.
+  String _readTitle(Ask a) =>
+      a == Ask.arrivedAt ? 'The commissioner arrived' : title(a);
+
+  // ---------- The FA reads it (4d5, mockup FM5) ----------
+
+  /// What went wrong or came late, and always the vehicle.
+  bool _comesFirst(Ask a) =>
+      a == Ask.vehicle ||
+      (a.kind == AskKind.choice &&
+          ((answer(a)?.isBad ?? false) || answer(a) == Answer.late));
+
+  /// "Look at these first"
+  List<ReadLine> get lookFirst => [
+    for (final a in ReportSection.values.expand(asks))
+      if (_comesFirst(a)) _read(a),
+  ];
+
+  /// The rest of [section]; empty = all of it is above.
+  List<ReadLine> rest(ReportSection section) => [
+    for (final a in asks(section))
+      if (!_comesFirst(a)) _read(a),
+  ];
+
+  /// "Condition of the pitch: Poor", for the lists; empty = nothing poor.
+  List<String> get poor => [
+    for (final a in ReportSection.values.expand(asks))
+      if (answer(a) case final Answer bad when bad.isBad)
+        '${title(a).replaceAll('?', '')}: ${label(bad)}',
+  ];
+
+  ReadLine _read(Ask a) {
+    final said = note(a);
+    final given = answer(a);
+    return (
+      title: a == Ask.extra ? '' : _readTitle(a),
+      help: a.place?.label,
+      value: switch (a.kind) {
+        AskKind.note => said == null ? 'None' : '',
+        AskKind.choice => given == null ? '–' : label(given),
+        AskKind.number => '${report.crowd ?? '–'}',
+        AskKind.time => _clock(a),
+      },
+      tone: given?.tone,
+      note: [
+        if (said != null) (said, false),
+        if (a == Ask.vehicle && given == Answer.present) ..._vehicleStory,
+      ],
+    );
+  }
+
+  /// "Ambulance with crew, GR 1234-24. Arrived 2:38 pm, after the warm-up
+  /// began. Left 3:40 pm, back 4:20 pm: took a player to hospital"
+  List<(String, bool)> get _vehicleStory {
+    final plate = report.plate.trim();
+    return [
+      (
+        [
+          ?answer(Ask.vehicleType)?.label,
+          if (plate.isNotEmpty) plate,
+        ].join(', '),
+        false,
+      ),
+      ('. Arrived ${_clock(Ask.vehicleArrived)}', false),
+      if (isVehicleLate) ...[(', ', false), ('after the warm-up began', true)],
+      ('.', false),
+      if (report.left) ...[
+        (' Left ${_clock(Ask.vehicleLeft)}, ', false),
+        if (report.notBack)
+          ("didn't come back", true)
+        else
+          ('back ${_clock(Ask.vehicleBack)}', false),
+        if (note(Ask.vehicleWhy) case final why?) (': $why', false),
+      ],
+    ];
+  }
 
   String _clock(Ask ask) => time(ask) == null ? '–' : formatTime(time(ask)!);
 

@@ -193,8 +193,10 @@ class Routes {
   static String refereeMatchReport(String id) =>
       '$refereeMatches/match/$id/report';
 
-  /// The FA checks the referee's report (4c).
-  static String adminReportReview(String id) => '$adminFixtures/match/$id/report';
+  /// The FA checks the referee's report (4c) and reads the commissioner's
+  /// (4d5): two tabs; [commissioner] opens on the second.
+  static String adminReportReview(String id, {bool commissioner = false}) =>
+      '$adminFixtures/match/$id/report${commissioner ? '?tab=commissioner' : ''}';
 
   /// The FA watches a match (HT6): the live log while they play, then the
   /// referee's report in its place.

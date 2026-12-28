@@ -169,9 +169,14 @@ class MatchEditor extends ConsumerStatefulWidget {
     this.top = const [],
     this.bottom,
     this.closing,
+    this.beside = false,
   });
 
-  final PreferredSizeWidget appBar;
+  /// Null when it stands beside another page ([beside]).
+  final PreferredSizeWidget? appBar;
+
+  /// Half of a laptop's width (4d5): drawn as on a phone.
+  final bool beside;
   final ReportContext match;
   final Widget board;
 
@@ -244,7 +249,7 @@ class _MatchEditorState extends ConsumerState<MatchEditor> {
       ],
     );
 
-    if (screenSizeOf(context) == ScreenSize.expanded) {
+    if (!widget.beside && screenSizeOf(context) == ScreenSize.expanded) {
       return Scaffold(appBar: widget.appBar, body: _wide(match, timeline));
     }
     return Scaffold(

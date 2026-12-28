@@ -853,12 +853,16 @@ class ReportToWriteCard extends ConsumerWidget {
     required this.now,
     this.duty,
     this.returned,
+    this.commissioner = false,
   });
 
   final Fixture fixture;
   final DateTime now;
   final ReportDuty? duty;
   final String? returned;
+
+  /// The commissioner's report came back, not the referee's (4d5).
+  final bool commissioner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -881,7 +885,9 @@ class ReportToWriteCard extends ConsumerWidget {
       icon: Icons.history_edu_rounded,
       tone: late_ ? AccentTone.red : AccentTone.gold,
       title: back != null
-          ? 'Your match report came back'
+          ? commissioner
+                ? "Your commissioner's report came back"
+                : 'Your match report came back'
           : late_
           ? 'Your match report is late'
           : 'Match report to write',
@@ -894,7 +900,9 @@ class ReportToWriteCard extends ConsumerWidget {
         context,
         back != null ? 'Correct the report' : 'Write the report',
         Icons.history_edu_rounded,
-        Routes.refereeMatchReport(f.id),
+        commissioner
+            ? Routes.refereeCommissionerReport(f.id)
+            : Routes.refereeMatchReport(f.id),
       ),
     );
   }

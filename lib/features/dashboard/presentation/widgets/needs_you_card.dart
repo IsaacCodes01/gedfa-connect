@@ -37,11 +37,18 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
     final now = ref.watch(minuteProvider);
     final next = ref.watch(upcomingScreeningsProvider).value?.firstOrNull;
     final matches = {
-      if (waiting.reportsToReview.isNotEmpty)
+      if (waiting.reportsToReview.isNotEmpty ||
+          waiting.reportsToRead.isNotEmpty)
         for (final f in ref.watch(seasonFixturesProvider).value ?? const [])
           f.id: f,
     };
 
+    final toRead = waiting.reportsToRead;
+    final poor = [
+      for (final r in toRead)
+        if (matches[r.fixtureId] case final f?)
+          if (r.sent.form(f).poor.isNotEmpty) f,
+    ].length;
     final late_ = waiting.lateReports, review = waiting.reportsToReview;
     final oldest = review.isEmpty ? null : matches[review.first.fixtureId];
     final rows = [
@@ -76,6 +83,22 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
           count: review.length,
           route: review.length == 1
               ? Routes.adminReportReview(review.first.fixtureId)
+              : Routes.adminReports,
+        ),
+      if (toRead.isNotEmpty)
+        _Need(
+          icon: Icons.description_rounded,
+          tone: AccentTone.blue,
+          label: "Commissioner's reports to read",
+          detail: poor == 0
+              ? 'Nothing poor in ${toRead.length == 1 ? 'it' : 'them'}'
+              : '$poor ${poor == 1 ? 'has' : 'have'} something poor',
+          count: toRead.length,
+          route: toRead.length == 1
+              ? Routes.adminReportReview(
+                  toRead.first.fixtureId,
+                  commissioner: true,
+                )
               : Routes.adminReports,
         ),
       if (waiting.newTeams > 0)

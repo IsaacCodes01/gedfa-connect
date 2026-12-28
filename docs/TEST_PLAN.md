@@ -603,6 +603,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] As the referee, a 4th official and a club: nowhere is the commissioner's report to be found
 - [ ] The club opens Team profile › Home ground and saves; the commissioner of a match at that ground sees "Club says"; of a match at another ground, nothing
 
+**4d5 The FA reads it** (deploy the rules first; a commissioner's report has been sent)
+- [ ] FA Home: "Commissioner's reports to read" with "1 has something poor"; a tap opens the Commissioner tab
+- [ ] Match reports: "To read" with what is poor; a late row says "referee"
+- [ ] The Commissioner tab: Look at these first, then nine sections; the Referee tab is as before
+- [ ] Send it back to correct, with a reason: the commissioner's bell and Home say it came back; they correct, sign and send: it is in "To read" again
+- [ ] Mark as read: "Read by ..." instead of the buttons; the commissioner sees "The FA has read it"
+- [ ] An FA official who was the commissioner: no buttons on their own report, and it isn't in their list; another FA official can mark it
+- [ ] Laptop: both reports side by side, no tabs
+- [ ] A match without the switch: "Review the report", one page as before
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

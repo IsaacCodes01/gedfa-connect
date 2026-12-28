@@ -27,6 +27,7 @@ import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/commissioner_card.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/fa_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_outcome.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
@@ -188,6 +189,7 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                     if (widget.isOfficial) _MatchReportCard(fixture: f, now: now),
                     // 4c: the FA reviews; the clubs see what happened
                     if (widget.isFa) FaReportCard(fixture: f, now: now),
+                    if (widget.isFa) FaCommissionerCard(fixture: f, now: now),
                     if (!widget.isOfficial)
                       MatchOutcome(fixture: f),
                     // The live log from the bench (4a2)

@@ -182,6 +182,43 @@ class CommissionerFacts {
     );
   }
 
+  /// One club's line for the FA: "14 match, 1 doesn't, 1 absent", and who.
+  ReadLine checkRead(FixtureSide side) {
+    final c = checkOf(side);
+    final wrong = c.mismatches.length;
+    final unchecked = c.total - c.checked;
+    return (
+      title: side.name,
+      help: null,
+      value: c.total == 0
+          ? 'No sheet saved'
+          : c.checked == 0
+          ? 'Not checked'
+          : [
+              '${c.matched} match',
+              if (wrong > 0) "$wrong ${wrong == 1 ? "doesn't" : "don't"}",
+              if (c.absent > 0) '${c.absent} absent',
+              if (unchecked > 0) '$unchecked not checked',
+            ].join(', '),
+      tone: c.total == 0 || c.checked == 0
+          ? null
+          : wrong > 0
+          ? AnswerTone.bad
+          : unchecked > 0
+          ? AnswerTone.fair
+          : AnswerTone.good,
+      note: [
+        for (final (i, (line, note)) in c.mismatches.indexed)
+          (
+            '${i == 0 ? '' : '\n'}${line.number ?? ''} ${line.name}: face '
+                "doesn't match the registered player"
+                '${(note ?? '').isEmpty ? '.' : ' ("$note").'}',
+            false,
+          ),
+      ],
+    );
+  }
+
   /// Everyone whose face doesn't match, home first.
   List<(FixtureSide, CheckLine)> get mismatches => [
     for (final side in _sides)

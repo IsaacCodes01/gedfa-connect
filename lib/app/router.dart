@@ -467,6 +467,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => FaReportScreen(
                       fixtureId: state.pathParameters['id']!,
+                      commissioner:
+                          state.uri.queryParameters['tab'] == 'commissioner',
                     ),
                   ),
                   // Watch a match, then the referee's report (HT6)

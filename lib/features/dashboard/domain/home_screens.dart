@@ -117,7 +117,7 @@ final faScreens = <HomeScreen>[
     'In Fixtures',
     Icons.history_edu_rounded,
     (_) => Routes.adminReports,
-    'review late referee approve',
+    'review late referee approve commissioner read',
   ),
   HomeScreen(
     'Announcements',

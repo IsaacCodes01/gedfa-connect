@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
@@ -24,8 +25,10 @@ import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/notifications/domain/announcement.dart';
@@ -225,6 +228,7 @@ Future<GoRouter> _pump(
   _FakeOfficials? desk,
   bool sheets = true,
   Announcement? pinned = _pinned,
+  List<UnreadReport> commissionerBack = const [],
   String? picture,
 }) async {
   tester.view
@@ -266,6 +270,9 @@ Future<GoRouter> _pump(
         liveLogRepositoryProvider.overrideWithValue(FakeLiveLogs(log)),
         matchReportRepositoryProvider.overrideWithValue(
           reports ?? FakeReports(),
+        ),
+        myReturnedCommissionerReportsProvider.overrideWith(
+          (ref) => Stream.value(commissionerBack),
         ),
         officialsRepositoryProvider.overrideWithValue(desk ?? _FakeOfficials()),
         isOnlineProvider.overrideWith((ref) => Stream.value(true)),
@@ -802,6 +809,36 @@ void main() {
       expect(find.text('“Who got the red card?”'), findsOneWidget);
       expect(find.text('Correct the report'), findsOneWidget);
       expect(find.text('Sent. The FA is checking it'), findsNothing);
+      // The commissioner's came back (4d5): its own words and its own page
+      await _pump(
+        tester,
+        now,
+        season: [..._later, played, ..._old],
+        commissionerBack: [
+          (
+            fixtureId: played.id,
+            sent: SentCommissionerReport(
+              report: const CommissionerReport(),
+              status: CommissionerStatus.returned,
+              writerName: 'Kwame Addo',
+              writerId: 'r1',
+              signedAt: DateTime(2027, 1, 2, 19),
+              returnReason: 'Which goal has the hole?',
+            ),
+          ),
+        ],
+      );
+      expect(find.text("Your commissioner's report came back"), findsOneWidget);
+      expect(find.text('“Which goal has the hole?”'), findsOneWidget);
+      await tester.ensureVisible(find.text('Correct the report'));
+      await tester.tap(find.text('Correct the report'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'page ${Routes.refereeCommissionerReport(played.id)}',
+        ),
+        findsOneWidget,
+      );
     });
   });
 

@@ -5,6 +5,9 @@ import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.
 /// it back to be corrected (4d5).
 enum CommissionerStatus { submitted, returned, read }
 
+/// The FA: a report nobody has read yet.
+typedef UnreadReport = ({String fixtureId, SentCommissionerReport sent});
+
 /// `commissionerReports/{fixtureId}` (4d4): what the commissioner signed and
 /// sent. Only the FA and the writer can read it.
 class SentCommissionerReport {
@@ -13,6 +16,7 @@ class SentCommissionerReport {
     required this.status,
     required this.writerName,
     required this.signedAt,
+    this.writerId = '',
     this.sentAt,
     this.returnReason,
     this.returnedAt,
@@ -23,6 +27,9 @@ class SentCommissionerReport {
   final CommissionerReport report;
   final CommissionerStatus status;
   final String writerName;
+
+  /// Never marked as read by themselves (4d5).
+  final String writerId;
 
   /// The phone's clock: signed in time is in time, also when the signal
   /// comes later (as for the referee's report).
@@ -35,6 +42,8 @@ class SentCommissionerReport {
   final DateTime? readAt;
   final String? readByName;
 
+  /// With the FA, not read yet.
+  bool get isWaiting => status == CommissionerStatus.submitted;
   bool get isReturned => status == CommissionerStatus.returned;
   bool get isRead => status == CommissionerStatus.read;
 

@@ -1,4 +1,5 @@
 import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 
 /// What is waiting for the FA right now (the dashboard's "Needs you",
@@ -16,6 +17,7 @@ class FaWaiting {
     this.paymentAmount = 0,
     this.lateReports = const [],
     this.reportsToReview = const [],
+    this.reportsToRead = const [],
   });
 
   /// Team registration requests to review.
@@ -47,6 +49,9 @@ class FaWaiting {
   final List<ReportDuty> lateReports;
   final List<WaitingReport> reportsToReview;
 
+  /// Commissioner's reports to read (4d5).
+  final List<UnreadReport> reportsToRead;
+
   int get total =>
       newTeams +
       teamChanges +
@@ -55,11 +60,13 @@ class FaWaiting {
       payments +
       correctionsBack +
       lateReports.length +
-      reportsToReview.length;
+      reportsToReview.length +
+      reportsToRead.length;
 
   bool get isEmpty => total == 0;
 
-  /// Without the reports of [matches]: the match day list shows them.
+  /// Without the referees' reports of [matches]: the match day list shows
+  /// them. The commissioners' stay: it doesn't.
   FaWaiting without(Set<String> matches) => FaWaiting(
     newTeams: newTeams,
     teamChanges: teamChanges,
@@ -78,5 +85,6 @@ class FaWaiting {
       for (final r in reportsToReview)
         if (!matches.contains(r.fixtureId)) r,
     ],
+    reportsToRead: reportsToRead,
   );
 }

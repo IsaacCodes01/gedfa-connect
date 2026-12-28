@@ -38,6 +38,8 @@ import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
 import 'package:gedfa_connect/features/match_reports/domain/season_leaders.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_reports_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_timeline_screen.dart';
@@ -321,6 +323,22 @@ FaWaiting _waiting({bool reports = true}) => FaWaiting(
   ],
 );
 
+UnreadReport _unread(String id, {bool poor = false}) => (
+  fixtureId: id,
+  sent: SentCommissionerReport(
+    report: CommissionerReport(
+      answers: poor
+          ? const {Ask.pitch: Answer.poor, Ask.aed: Answer.notThere}
+          : const {Ask.pitch: Answer.good},
+    ),
+    status: CommissionerStatus.submitted,
+    writerName: 'Efua Quansah',
+    writerId: 'c1',
+    signedAt: DateTime(2026, 12, 27, 9),
+    sentAt: DateTime(2026, 12, 27, 9),
+  ),
+);
+
 const _stats = DashboardStats(
   teams: 10,
   bothCompetitions: 4,
@@ -487,6 +505,7 @@ Future<GoRouter> _pump(
   bool sheetsUnread = false,
   FaWaiting? waiting,
   List<WaitingReport> toReview = const [],
+  List<UnreadReport> toRead = const [],
   _Reminders? reminders,
   Map<String, LiveLog> logs = const {},
   FakeReports? reports,
@@ -574,6 +593,7 @@ Future<GoRouter> _pump(
           (ref, key) => Stream.value(_sheet(key.$1, key.$2)),
         ),
         reportsToReviewProvider.overrideWith((ref) => Stream.value(toReview)),
+        reportsToReadProvider.overrideWith((ref) => Stream.value(toRead)),
         matchReportRepositoryProvider.overrideWithValue(
           reports ?? FakeReports(),
         ),
@@ -1434,20 +1454,69 @@ void main() {
     expect(_page(router), Routes.adminReportReview('AST-BDU'));
   });
 
-  testWidgets('match reports: late first, then to review', (tester) async {
-    await _pump(
+  testWidgets('match reports: late, to review, to read', (tester) async {
+    final router = await _pump(
       tester,
       _normal,
       season: [_oldLate, _toReview],
       officials: {_oldLate.id: _crew(_oldLate), _toReview.id: _crew(_toReview)},
       toReview: [(fixtureId: _toReview.id, sentAt: DateTime(2026, 12, 27, 10))],
+      toRead: [_unread(_toReview.id, poor: true), _unread(_oldLate.id)],
       at: Routes.adminReports,
-      size: const Size(390, 700),
+      size: const Size(390, 900),
       picture: 'reports-list',
     );
     expect(_y(tester, 'Late') < _y(tester, 'To review'), isTrue);
-    expect(find.text('Kwame Addo, 40 h late'), findsOneWidget);
-    expect(find.text('Division · 1–1 · sent Sunday'), findsOneWidget);
+    expect(_y(tester, 'To review') < _y(tester, 'To read'), isTrue);
+    expect(find.text('Kwame Addo, referee, 40 h late'), findsOneWidget);
+    expect(find.text("Referee's report · 1–1 · sent Sunday"), findsOneWidget);
+    expect(find.text("Commissioner's report · nothing poor"), findsOneWidget);
+    await tester.tap(
+      find.text(
+        "Commissioner's report · AED (defibrillator): Not there, and 1 more",
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminReportReview(_toReview.id));
+    expect(router.state.uri.queryParameters['tab'], 'commissioner');
+  });
+
+  testWidgets("Home: the commissioners' reports to read", (tester) async {
+    FaWaiting only(List<UnreadReport> toRead) => FaWaiting(
+      newTeams: 0,
+      teamChanges: 0,
+      players: 0,
+      screening: 0,
+      payments: 0,
+      correctionsBack: 0,
+      reportsToRead: toRead,
+    );
+    final one = [_unread(_toReview.id, poor: true)];
+    // The match day list never hides them
+    expect(only(one).without({_toReview.id}).total, 1);
+    var router = await _pump(
+      tester,
+      _normal,
+      season: [..._season, _oldLate, _toReview],
+      waiting: only(one),
+      picture: 'to-read',
+    );
+    expect(find.text('1 has something poor'), findsOneWidget);
+    await tester.tap(find.text("Commissioner's reports to read"));
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminReportReview(_toReview.id));
+    expect(router.state.uri.queryParameters['tab'], 'commissioner');
+    router = await _pump(
+      tester,
+      _normal,
+      season: [..._season, _oldLate, _toReview],
+      waiting: only([_unread(_toReview.id), _unread(_oldLate.id)]),
+    );
+    expect(find.text('Nothing poor in them'), findsOneWidget);
+    await tester.tap(find.text("Commissioner's reports to read"));
+    await tester.pumpAndSettle();
+    expect(find.text('To read'), findsNothing); // the list is empty here
+    expect(find.text('Match reports'), findsWidgets);
   });
 
   // ---------- Every size ----------

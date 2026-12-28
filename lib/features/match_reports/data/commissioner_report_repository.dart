@@ -17,6 +17,7 @@ class CommissionerReportRepository {
   CommissionerReportRepository(this._db);
 
   final FirebaseFirestore _db;
+  static const _timeout = Duration(seconds: 15);
 
   DocumentReference<Map<String, dynamic>> _doc(String fixtureId) =>
       _db.doc(FirestorePaths.commissionerReport(fixtureId));
@@ -43,6 +44,65 @@ class CommissionerReportRepository {
     'signedAt': Timestamp.fromDate(signedAt),
     'sentAt': FieldValue.serverTimestamp(),
   });
+
+  // ---------- The FA (4d5) ----------
+
+  /// The reports nobody has read yet, the oldest first.
+  Stream<List<UnreadReport>> watchToRead(String season) => _db
+      .collection(FirestorePaths.commissionerReports)
+      .where('season', isEqualTo: season)
+      .where('status', isEqualTo: CommissionerStatus.submitted.name)
+      .snapshots()
+      .map((s) {
+        final now = DateTime.now();
+        return [
+          for (final d in s.docs)
+            (fixtureId: d.id, sent: sentCommissionerFrom(d.data())!),
+        ]..sort(
+          (a, b) => (a.sent.sentAt ?? now).compareTo(b.sent.sentAt ?? now),
+        );
+      });
+
+  /// The writer's own reports the FA sent back.
+  Stream<List<UnreadReport>> watchReturned(String uid) => _db
+      .collection(FirestorePaths.commissionerReports)
+      .where('writerId', isEqualTo: uid)
+      .where('status', isEqualTo: CommissionerStatus.returned.name)
+      .snapshots()
+      .map(
+        (s) => [
+          for (final d in s.docs)
+            (fixtureId: d.id, sent: sentCommissionerFrom(d.data())!),
+        ],
+      );
+
+  /// Read, by another FA official than the writer: then it is closed.
+  Future<void> markRead(
+    String fixtureId, {
+    required String by,
+    required String byName,
+  }) => _doc(fixtureId)
+      .update({
+        'status': CommissionerStatus.read.name,
+        'readBy': by,
+        'readByName': byName,
+        'readAt': FieldValue.serverTimestamp(),
+      })
+      .timeout(_timeout);
+
+  /// Back to the writer, with why; they sign and send it again.
+  Future<void> sendBack(
+    String fixtureId, {
+    required String reason,
+    required String by,
+  }) => _doc(fixtureId)
+      .update({
+        'status': CommissionerStatus.returned.name,
+        'returnReason': reason,
+        'returnedBy': by,
+        'returnedAt': FieldValue.serverTimestamp(),
+      })
+      .timeout(_timeout);
 }
 
 /// The answers as GEDFA keeps them: like the draft, but the times are real
@@ -76,6 +136,7 @@ SentCommissionerReport? sentCommissionerFrom(Map<String, dynamic>? m) {
         CommissionerStatus.values.asNameMap()[m['status']] ??
         CommissionerStatus.submitted,
     writerName: m['writerName'] as String? ?? '',
+    writerId: m['writerId'] as String? ?? '',
     signedAt: time('signedAt') ?? DateTime(2000),
     sentAt: time('sentAt'),
     returnReason: m['returnReason'] as String?,

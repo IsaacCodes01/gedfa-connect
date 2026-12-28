@@ -6618,7 +6618,7 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
   });
 });
 
-describe("The commissioner's report (4d4)", () => {
+describe("The commissioner's report (4d4, 4d5)", () => {
   const MIN = 60000;
   const ago = (minutes) => Timestamp.fromMillis(Date.now() - minutes * MIN);
   const at = (db, c = 'commissionerReports') => doc(db, `${D}/${c}/f1`);
@@ -6748,6 +6748,75 @@ describe("The commissioner's report (4d4)", () => {
     await assertSucceeds(getDocs(query(all(dbAs('ref3')), where('writerId', '==', 'ref3'))));
     await assertFails(getDocs(all(dbAs('ref3'))));
     await assertFails(getDocs(query(all(dbAs('ref1')), where('writerId', '==', 'ref3'))));
+  });
+
+  // ---------- The FA (4d5) ----------
+  const read = (uid = 'fa1', extra = {}) => updateDoc(at(dbAs(uid)), {
+    status: 'read', readBy: uid, readByName: 'Ama Owusu', readAt: serverTimestamp(), ...extra,
+  });
+  const sendBack = (uid = 'fa1', extra = {}) => updateDoc(at(dbAs(uid)), {
+    status: 'returned', returnReason: 'Which goal has the hole?', returnedBy: uid, returnedAt: serverTimestamp(), ...extra,
+  });
+
+  it('the FA marks it as read: then it is closed for everyone', async () => {
+    await seed();
+    await assertSucceeds(send());
+    await assertSucceeds(read());
+    await assertFails(read());
+    await assertFails(sendBack());
+    await assertFails(send('ref3', { crowd: 400 }));
+  });
+
+  it('the FA sends it back with a reason; corrected, it waits again', async () => {
+    await seed();
+    await assertSucceeds(send());
+    await assertSucceeds(sendBack());
+    await assertFails(read()); // it is with the commissioner now
+    await assertFails(sendBack());
+    await assertSucceeds(send('ref3', { crowd: 400 }));
+    const again = (await getDoc(at(dbAs('fa1')))).data();
+    assert.equal(again.status, 'submitted');
+    assert.equal(again.returnReason, undefined);
+    await assertSucceeds(read());
+  });
+
+  it("an FA official can't do it with their own report, another one can", async () => {
+    await seed({ commissioner: 'fa1' });
+    await assertSucceeds(send('fa1', { writerId: 'fa1' }));
+    await assertFails(read('fa1'));
+    await assertFails(sendBack('fa1'));
+    await testEnv.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), `${D}/users/fa9`), { role: 'faAdmin', name: 'Ama Owusu' }));
+    await assertSucceeds(read('fa9'));
+  });
+
+  it('nobody else, not in another name or at another time, and no word of the report', async () => {
+    await seed();
+    await assertFails(read()); // nothing sent yet
+    await assertSucceeds(send());
+    for (const uid of ['ref1', 'ref3', 'ref4', 'admin1']) {
+      await assertFails(read(uid));
+      await assertFails(sendBack(uid));
+    }
+    for (const wrong of [{ readBy: 'fa2' }, { readByName: '' }, { readAt: ago(5) }, { crowd: 1 }, { answers: {} }, { returnReason: 'Hm, no' }]) {
+      await assertFails(read('fa1', wrong));
+    }
+    for (const wrong of [{ returnReason: 'x' }, { returnReason: 'x'.repeat(301) }, { returnedBy: 'fa2' }, { returnedAt: ago(5) }, { notes: {} }, { signedAt: ago(1) }]) {
+      await assertFails(sendBack('fa1', wrong));
+    }
+    await assertFails(updateDoc(at(dbAs('fa1')), { status: 'submitted' }));
+  });
+
+  it('the lists: To read for the FA, sent back for the writer', async () => {
+    await seed();
+    await assertSucceeds(send());
+    const all = (db) => collection(db, `${D}/commissionerReports`);
+    const waiting = (db) => getDocs(query(all(db), where('season', '==', '2026-27'), where('status', '==', 'submitted')));
+    assert.equal((await assertSucceeds(waiting(dbAs('fa1')))).size, 1);
+    for (const uid of ['ref1', 'ref3', 'admin1']) await assertFails(waiting(dbAs(uid)));
+    await assertSucceeds(sendBack());
+    const back = (db, uid) => getDocs(query(all(db), where('writerId', '==', uid), where('status', '==', 'returned')));
+    assert.equal((await assertSucceeds(back(dbAs('ref3'), 'ref3'))).size, 1);
+    await assertFails(back(dbAs('ref1'), 'ref3'));
   });
 
   it("the commissioner reads the referee's report once sent, not its notes, and changes nothing", async () => {

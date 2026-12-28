@@ -16,8 +16,8 @@ import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 
 /// The match reports that need the FA (HT6), from the tile and the "Needs
-/// you" rows on Home: late ones first, then those to review, the oldest on
-/// top.
+/// you" rows on Home: late ones first, then those to review and the
+/// commissioners' to read (4d5), the oldest on top.
 class FaReportsScreen extends ConsumerWidget {
   const FaReportsScreen({super.key});
 
@@ -25,18 +25,20 @@ class FaReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fixtures = ref.watch(seasonFixturesProvider);
     final review = ref.watch(reportsToReviewProvider);
+    final unread = ref.watch(reportsToReadProvider);
     final late_ = ref.watch(lateReportsProvider);
     final now = ref.watch(minuteProvider);
-    final error = fixtures.error ?? review.error;
+    final error = fixtures.error ?? review.error ?? unread.error;
     final Widget body;
     if (error != null) {
       body = ErrorView(
         message: appErrorMessage(error),
         onRetry: () => ref
           ..invalidate(seasonFixturesProvider)
-          ..invalidate(reportsToReviewProvider),
+          ..invalidate(reportsToReviewProvider)
+          ..invalidate(reportsToReadProvider),
       );
-    } else if (!fixtures.hasValue || !review.hasValue) {
+    } else if (!fixtures.hasValue || !review.hasValue || !unread.hasValue) {
       body = const SkeletonList(message: 'Getting the reports…');
     } else {
       final byId = {for (final f in fixtures.value!) f.id: f};
@@ -44,13 +46,17 @@ class FaReportsScreen extends ConsumerWidget {
         for (final r in review.value!)
           if (byId[r.fixtureId] case final f?) (f, r.sentAt),
       ];
-      body = late_.isEmpty && toReview.isEmpty
+      final toRead = [
+        for (final r in unread.value!)
+          if (byId[r.fixtureId] case final f?) (f, r.sent.form(f).poor),
+      ];
+      body = late_.isEmpty && toReview.isEmpty && toRead.isEmpty
           ? const EmptyView(
               icon: Icons.fact_check_rounded,
               title: 'All caught up',
               message:
-                  'No report is late and none waits for a review. Each '
-                  "match's report is on its own page in Fixtures.",
+                  'No report is late, and none waits for you. Each '
+                  "match's reports are on its own page in Fixtures.",
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
@@ -70,8 +76,9 @@ class FaReportsScreen extends ConsumerWidget {
                           for (final d in late_)
                             _ReportRow(
                               fixture: d.fixture,
-                              line: '${d.referee.name}, ${d.left(now)}',
-                              bad: true,
+                              line:
+                                  '${d.referee.name}, referee, ${d.left(now)}',
+                              tone: AccentTone.red,
                               end: CallPersonButton(
                                 person: d.referee,
                                 small: true,
@@ -91,11 +98,36 @@ class FaReportsScreen extends ConsumerWidget {
                             _ReportRow(
                               fixture: f,
                               line: [
-                                competitionName(f),
+                                "Referee's report",
                                 if (f.result case final r?) scoreText(r.score),
                                 sentWhen(sentAt, now),
                               ].join(' · '),
                               route: Routes.adminReportReview(f.id),
+                            ),
+                        ]),
+                      ],
+                      if (toRead.isNotEmpty) ...[
+                        DashboardSectionTitle(
+                          title: 'To read',
+                          trailing: '${toRead.length}',
+                          top: late_.isEmpty && toReview.isEmpty ? 2 : 20,
+                        ),
+                        _Rows([
+                          for (final (f, poor) in toRead)
+                            _ReportRow(
+                              fixture: f,
+                              line:
+                                  "Commissioner's report · "
+                                  '${switch (poor.length) {
+                                    0 => 'nothing poor',
+                                    1 => poor.first,
+                                    final n => '${poor.first}, and ${n - 1} more',
+                                  }}',
+                              tone: poor.isEmpty ? null : AccentTone.gold,
+                              route: Routes.adminReportReview(
+                                f.id,
+                                commissioner: true,
+                              ),
                             ),
                         ]),
                       ],
@@ -108,7 +140,7 @@ class FaReportsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: GedfaAppBar(
         title: 'Match reports',
-        subtitle: 'Late, and to review',
+        subtitle: 'Late, to review and to read',
         leading: const AppBackButton(fallback: Routes.adminHome),
       ),
       body: body,
@@ -146,14 +178,16 @@ class _ReportRow extends StatelessWidget {
     required this.fixture,
     required this.line,
     required this.route,
-    this.bad = false,
+    this.tone,
     this.end,
   });
 
   final Fixture fixture;
   final String line;
   final String route;
-  final bool bad;
+
+  /// The colour of [line]; null = grey.
+  final AccentTone? tone;
   final Widget? end;
 
   @override
@@ -186,9 +220,7 @@ class _ReportRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.4,
-                      color: bad
-                          ? AccentTone.red.foreground(dark)
-                          : scheme.onSurfaceVariant,
+                      color: tone?.foreground(dark) ?? scheme.onSurfaceVariant,
                     ),
                   ),
                 ],

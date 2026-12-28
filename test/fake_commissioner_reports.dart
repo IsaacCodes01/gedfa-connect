@@ -29,6 +29,55 @@ class FakeCommissionerReports implements CommissionerReportRepository {
     ),
   );
 
+  // ---------- The FA (4d5) ----------
+  final asked = <String>[];
+
+  void _to(CommissionerStatus status, {String? by, String? reason}) => arrive(
+    SentCommissionerReport(
+      report: server!.report,
+      status: status,
+      writerName: server!.writerName,
+      writerId: server!.writerId,
+      signedAt: server!.signedAt,
+      sentAt: server!.sentAt,
+      readByName: by,
+      readAt: by == null ? null : DateTime(2027, 1, 10, 8, 10),
+      returnReason: reason,
+    ),
+  );
+
+  @override
+  Future<void> markRead(
+    String fixtureId, {
+    required String by,
+    required String byName,
+  }) async {
+    if (refuse) throw StateError('permission-denied');
+    asked.add('read');
+    _to(CommissionerStatus.read, by: byName);
+  }
+
+  @override
+  Future<void> sendBack(
+    String fixtureId, {
+    required String reason,
+    required String by,
+  }) async {
+    asked.add('back: $reason');
+    _to(CommissionerStatus.returned, reason: reason);
+  }
+
+  @override
+  Stream<List<UnreadReport>> watchToRead(String season) => Stream.value([
+    if (server?.isWaiting ?? false) (fixtureId: 'm1', sent: server!),
+  ]);
+
+  @override
+  Stream<List<UnreadReport>> watchReturned(String uid) => Stream.value([
+    if ((server?.isReturned ?? false) && server!.writerId == uid)
+      (fixtureId: 'm1', sent: server!),
+  ]);
+
   @override
   Stream<SentCommissionerReport?> watch(String fixtureId) async* {
     yield server;
@@ -51,6 +100,7 @@ class FakeCommissionerReports implements CommissionerReportRepository {
         report: report,
         status: CommissionerStatus.submitted,
         writerName: name,
+        writerId: uid,
         signedAt: signedAt,
         sentAt: noSignal ? null : signedAt,
       ),

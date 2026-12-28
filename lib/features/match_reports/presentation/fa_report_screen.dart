@@ -18,12 +18,14 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_sheets.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/fa_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
@@ -33,10 +35,20 @@ import 'package:gedfa_connect/features/match_reports/presentation/widgets/sheet_
 /// wrote. A tap corrects a detail; Approve opens it to the two clubs; or it
 /// goes back to the referee with a reason. The score itself isn't
 /// approved: everyone saw it. A correction that changes it warns first.
+///
+/// A match with a commissioner's report has two tabs, Referee and
+/// Commissioner (4d5, mockup CR5 A); on a laptop both side by side (CR7).
 class FaReportScreen extends ConsumerStatefulWidget {
-  const FaReportScreen({super.key, required this.fixtureId});
+  const FaReportScreen({
+    super.key,
+    required this.fixtureId,
+    this.commissioner = false,
+  });
 
   final String fixtureId;
+
+  /// Opens on the commissioner's report (4d5).
+  final bool commissioner;
 
   @override
   ConsumerState<FaReportScreen> createState() => _FaReportScreenState();
@@ -44,6 +56,7 @@ class FaReportScreen extends ConsumerStatefulWidget {
 
 class _FaReportScreenState extends ConsumerState<FaReportScreen> {
   bool _busy = false;
+  late bool _onCommissioner = widget.commissioner;
 
   String get _fallback => Routes.adminMatch(widget.fixtureId);
 
@@ -134,7 +147,15 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
     );
     if (done && mounted) {
       AppToast.success(context, 'Approved. The clubs can see the details.');
-      context.goBack(_fallback);
+      // The commissioner's still waits: on to that one
+      final other = ref.read(sentCommissionerReportProvider(f.id)).value;
+      if (other != null &&
+          other.isWaiting &&
+          other.writerId != ref.read(appUserProvider).value?.uid) {
+        setState(() => _onCommissioner = true);
+      } else {
+        context.goBack(_fallback);
+      }
     }
   }
 
@@ -166,17 +187,77 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
       ..watch(appUserProvider)
       ..watch(currentUserProvider);
     final fixture = ref.watch(fixtureProvider(widget.fixtureId));
+    final f = fixture.value;
+    final both = f == null
+        ? false
+        : ref.watch(hasCommissionerReportProvider(f));
+    final wide = screenSizeOf(context) == ScreenSize.expanded;
+    final bar = GedfaAppBar(
+      title: both ?? false ? 'Review the reports' : 'Review the report',
+      subtitle: f == null
+          ? null
+          : wide
+          ? '${f.home.name} v ${f.away.name} · ${f.competitionLabel} · '
+                'Matchday ${f.round}'
+          : '${f.home.shortName} v ${f.away.shortName} · Matchday ${f.round}',
+      leading: AppBackButton(fallback: _fallback),
+    );
+    if (f != null && both == null) {
+      return Scaffold(
+        appBar: bar,
+        body: const LoadingView(message: 'Opening the report…'),
+      );
+    }
+    if (f == null || !both!) return _referee(bar);
+
+    if (wide) {
+      return Scaffold(
+        appBar: bar,
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _referee(null)),
+            VerticalDivider(
+              width: 1,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            SizedBox(
+              width: 440,
+              child: CommissionerReading(fixture: f, heading: true),
+            ),
+          ],
+        ),
+      );
+    }
+    final refs = ref.watch(sentReportProvider(f.id)).value;
+    final comm = ref.watch(sentCommissionerReportProvider(f.id)).value;
+    final tabs = _TwoTabs(
+      bar: bar,
+      onSecond: _onCommissioner,
+      onChanged: (second) => setState(() => _onCommissioner = second),
+      first: (
+        'Referee',
+        waiting: refs?.status == ReportStatus.submitted,
+        done: refs?.isApproved ?? false,
+      ),
+      second: (
+        'Commissioner',
+        waiting: comm?.isWaiting ?? false,
+        done: comm?.isRead ?? false,
+      ),
+    );
+    return _onCommissioner
+        ? CommissionerReading(fixture: f, appBar: tabs)
+        : _referee(tabs);
+  }
+
+  /// The referee's report. [appBar] null = beside the commissioner's.
+  Widget _referee(PreferredSizeWidget? appBar) {
+    final fixture = ref.watch(fixtureProvider(widget.fixtureId));
     final read = ref.watch(sentReportProvider(widget.fixtureId));
     final notes = ref.watch(reportNotesProvider(widget.fixtureId));
     final f = fixture.value;
     final sent = read.value;
-    final appBar = GedfaAppBar(
-      title: 'Review the report',
-      subtitle: f == null
-          ? null
-          : '${f.home.shortName} v ${f.away.shortName} · Matchday ${f.round}',
-      leading: AppBackButton(fallback: _fallback),
-    );
     if (fixture.hasError || read.hasError || notes.hasError) {
       return Scaffold(
         appBar: appBar,
@@ -222,6 +303,7 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
 
     return MatchEditor(
       appBar: appBar,
+      beside: appBar == null,
       match: ReportContext(
         fixture: f,
         report: report,
@@ -240,7 +322,17 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
           ? null
           : '${report.end.ending.label}'
                 "${report.end.minute == null ? '' : " at ${report.end.minute}'"}",
-      top: [_FromReferee(fixture: f, sent: sent, report: report)],
+      top: [
+        if (appBar == null)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              "The referee's report",
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+        _FromReferee(fixture: f, sent: sent, report: report),
+      ],
       bottom: TextButton(
         onPressed: _busy ? null : () => _sendBack(f, sent),
         child: const Text('Send it back to the referee'),
@@ -258,6 +350,116 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
       onRemove: (e) => save(report.withoutEvent(e.id)),
       onAddedTime: (period, minutes) => save(
         report.copyWith(addedTime: {...report.addedTime, period: minutes}),
+      ),
+    );
+  }
+}
+
+typedef _Tab = (String label, {bool waiting, bool done});
+
+/// The app bar with the two tabs under it: a gold dot on a report that
+/// waits, a green tick on one that is done.
+class _TwoTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _TwoTabs({
+    required this.bar,
+    required this.first,
+    required this.second,
+    required this.onSecond,
+    required this.onChanged,
+  });
+
+  final GedfaAppBar bar;
+  final _Tab first;
+  final _Tab second;
+  final bool onSecond;
+  final ValueChanged<bool> onChanged;
+
+  static const _height = 48.0;
+
+  @override
+  Size get preferredSize => Size.fromHeight(bar.preferredSize.height + _height);
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    child: Column(
+      children: [
+        Expanded(child: bar),
+        SizedBox(
+          height: _height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _tab(context, first, !onSecond, false)),
+              Expanded(child: _tab(context, second, onSecond, true)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _tab(BuildContext context, _Tab tab, bool selected, bool isSecond) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          '${tab.$1}${tab.waiting
+              ? ', waiting'
+              : tab.done
+              ? ', done'
+              : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => onChanged(isSecond),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                width: 3,
+                color: selected ? AppColors.ghanaGold : scheme.outline,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  tab.$1,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? null : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (tab.waiting)
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(left: 8),
+                  decoration: const BoxDecoration(
+                    color: AppColors.ghanaGold,
+                    shape: BoxShape.circle,
+                  ),
+                )
+              else if (tab.done)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: AccentTone.green.foreground(dark),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

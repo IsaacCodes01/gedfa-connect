@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.127 (4d4: `commissionerReports`, `homeGrounds.ground`, the commissioner reads `matchReports` once sent; v2.126: 4d3: the commissioner's draft on the phone, no data or rules change; v2.125: 4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.128 (4d5: the FA marks a commissioner's report as read, or sends it back; v2.127: 4d4: `commissionerReports`, `homeGrounds.ground`, the commissioner reads `matchReports` once sent; v2.126: 4d3: the commissioner's draft on the phone, no data or rules change; v2.125: 4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -908,7 +908,7 @@ What the 4th official writes while the match is played. The referee's report is 
 - **The 24 hours (4b2):** until the report comes, it is due 24 h after kick-off + 2 h; after that, 24 h after the final whistle the referee wrote. Reminders (after the match, 3 h left, late) and the FA's late list are worked out from the matches and the appointments, never saved; only for matches from 25 Dec 2026. When push notifications are built, they need a scheduled function.
 - **For Phase 5** (`MatchResult`): the **league table** uses `counted` from Send: the awarded score, or the played one; a match that didn't finish counts only when the FA has awarded it. **Top scorers, player stats and suspensions from cards** use a report only when `detailsCount` (approved).
 
-### 2.15g2 `commissionerReports/{fixtureId}` — the commissioner's report (4d3, 4d4)
+### 2.15g2 `commissionerReports/{fixtureId}` — the commissioner's report (4d3 to 4d5)
 
 One per match, written once by Send.
 
@@ -916,7 +916,7 @@ One per match, written once by Send.
 | ----- | ---- | ----- |
 | `fixtureId`, `season` | string | The match |
 | `writerId`, `writerName`, `place` | string | Who signed; `place` is `commissioner` (a referee alone comes in 4d8) |
-| `status` | string | `submitted`, `returned` (sent back by the FA) or `read`; the last two are written by the FA from 4d5 |
+| `status` | string | `submitted`, `returned` (sent back by the FA) or `read` (closed); the last two are written by the FA (4d5) |
 | `answers` | map | question → answer, by name; the 21 that are always asked must be there |
 | `times` | map | question → timestamp; also those that came from the referee's report |
 | `notes` | map | question → what happened, at most 500 characters each |
@@ -924,7 +924,11 @@ One per match, written once by Send.
 | `crowd` | int | About how many people watched |
 | `plate`, `left`, `notBack` | string?, boolean? | The vehicle; only when it was there |
 | `signedAt`, `sentAt` | timestamp | The phone's clock (at most 5 minutes ahead); the server's time |
+| `readBy`, `readByName`, `readAt` | string, string, timestamp | 4d5, once `read`: the FA official and when |
+| `returnReason`, `returnedBy`, `returnedAt` | string (3–300), string, timestamp | 4d5, while `returned`; gone when it is sent again |
 
+- **The FA (4d5):** only while it is `submitted`, an FA official **other than the writer** marks it as read or sends it back with a reason (rule `isCommissionerReportByFa`); not a word of the report changes. Once read, nobody can change it. The writer is told by the bell (worked out from `returned`, never saved, like the referee's).
+- **What went wrong on top** (`CommissionerForm.lookFirst`), "nothing poor" and the players check on the FA's page are worked out, never saved. The lists for the FA leave out the official's own report.
 - **Read:** the FA and the writer. **Never** the clubs, nor the officials it rates.
 - **Written** by the match's commissioner only, once, and again only when `returned`; where the chairman's switch was on **at kick-off** (rule `asksCommissionerReport`); after the match. The app opens Send after both halves and the break; the rules never before 65 minutes from kick-off (the shortest match, U13), except when it was abandoned or the referee has already sent the match report. Only officials of this match are rated, never oneself.
 - **No signal:** the signed report waits on the phone and goes by itself; signed in time is in time. The phone's copy is deleted when the server has confirmed it.
@@ -1212,6 +1216,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.128 (4d5): `commissionerReports` gets `readBy`, `readByName`, `readAt`, or `returnReason`, `returnedBy`, `returnedAt`, written by an FA official other than the writer. **Rules changed**, 580 rules tests |
 | 28 Dec 2026 | v2.127 (4d4): new `commissionerReports/{fixtureId}` (the match's commissioner, after the match, where the switch was on at kick-off; read by the FA and the writer); the commissioner reads `matchReports` from Send, never the notes; `homeGrounds.ground`. **Rules changed**, 575 rules tests |
 | 28 Dec 2026 | v2.126 (4d3): the commissioner's report as a draft on the phone (2.15g2); no data or rules change |
 | 28 Dec 2026 | v2.125 (4d2): `homeGrounds/{teamId}` (the club, the FA; read by referees) and `teamRequests.homeGroundDetails`, both optional; rules `isHomeGround`, `homeGroundKeys` |

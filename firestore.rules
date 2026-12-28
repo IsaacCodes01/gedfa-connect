@@ -2303,7 +2303,7 @@ service cloud.firestore {
           && resource.data.status == 'returned' && isReportSent(fixtureId);
       }
 
-      // ---------- commissionerReports/{fixtureId} (4d4) ----------
+      // ---------- commissionerReports/{fixtureId} (4d4, 4d5) ----------
       // What the match commissioner signed and sent: submitted, then read
       // by the FA, or returned (sent back) and submitted again (4d5). Only
       // the FA and the writer read it: never the clubs, nor the officials
@@ -2379,6 +2379,25 @@ service cloud.firestore {
           && isCommissionerForm(data, appointed.get('officialIds', []));
       }
 
+      // The FA has read it, or sends it back with why (4d5): only while it
+      // waits, never one's own, and never a word of the report itself
+      function isCommissionerReportByFa() {
+        let data = request.resource.data;
+        let changed = data.diff(resource.data).affectedKeys();
+        return resource.data.status == 'submitted'
+          && resource.data.writerId != request.auth.uid
+          && ((data.status == 'read'
+                && changed.hasOnly(['status', 'readBy', 'readByName', 'readAt'])
+                && data.readBy == request.auth.uid
+                && isText(data.readByName, 1, 80)
+                && data.readAt == request.time)
+              || (data.status == 'returned'
+                && changed.hasOnly(['status', 'returnReason', 'returnedBy', 'returnedAt'])
+                && isText(data.returnReason, 3, 300)
+                && data.returnedBy == request.auth.uid
+                && data.returnedAt == request.time));
+      }
+
       match /commissionerReports/{fixtureId} {
         allow get, list: if isFaAdmin();
         allow get, list: if request.auth != null && resource != null
@@ -2389,6 +2408,7 @@ service cloud.firestore {
         // Once; again only when the FA has sent it back
         allow update: if request.auth != null
           && resource.data.status == 'returned' && isCommissionerReportSent(fixtureId);
+        allow update: if isFaAdmin() && isCommissionerReportByFa();
       }
 
       // ---------- matchStats/{fixtureId} (Season Stats 2, D) ----------

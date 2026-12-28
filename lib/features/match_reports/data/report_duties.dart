@@ -5,9 +5,11 @@ import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
@@ -69,6 +71,35 @@ final reportsToReviewProvider = StreamProvider<List<WaitingReport>>((ref) {
   return ref.watch(matchReportRepositoryProvider).watchToReview(Season.current);
 });
 
+/// The FA: commissioner's reports nobody has read yet (4d5). Not one's own:
+/// another FA official reads that one.
+final reportsToReadProvider = StreamProvider<List<UnreadReport>>((ref) {
+  final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+  if (uid == null || _role(ref) != UserRole.faAdmin) {
+    return Stream.value(const []);
+  }
+  return ref
+      .watch(commissionerReportRepositoryProvider)
+      .watchToRead(Season.current)
+      .map(
+        (all) => [
+          for (final r in all)
+            if (r.sent.writerId != uid) r,
+        ],
+      );
+});
+
+/// A commissioner, referee or FA official: my reports the FA sent back.
+final myReturnedCommissionerReportsProvider =
+    StreamProvider<List<UnreadReport>>((ref) {
+      final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+      if (uid == null ||
+          !const [UserRole.referee, UserRole.faAdmin].contains(_role(ref))) {
+        return Stream.value(const []);
+      }
+      return ref.watch(commissionerReportRepositoryProvider).watchReturned(uid);
+    });
+
 /// The bell's notes about reports: worked out, never saved. Their IDs stay
 /// the same, so "read" works as for every other note.
 final reportBellProvider = Provider<List<AppNotification>>((ref) {
@@ -86,6 +117,23 @@ final reportBellProvider = Provider<List<AppNotification>>((ref) {
         count: 1,
         updatedAt: r.returnedAt,
         targetId: r.report.fixtureId,
+      ),
+    for (final r
+        in ref.watch(myReturnedCommissionerReportsProvider).value ??
+            const <UnreadReport>[])
+      AppNotification(
+        id: 'commissionerReturned_${r.fixtureId}',
+        audience: 'person',
+        kind: NotificationKind.reportReturned,
+        teamId: '',
+        teamName: '',
+        names: [
+          "Your commissioner's report: \"${r.sent.returnReason}\" Correct "
+              'it, then sign it again.',
+        ],
+        count: 1,
+        updatedAt: r.sent.returnedAt,
+        targetId: r.fixtureId,
       ),
     for (final d in ref.watch(lateReportsProvider)) ?d.lateNote(now),
   ];

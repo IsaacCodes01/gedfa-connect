@@ -17,6 +17,7 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/season_sta
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/team_home_widgets.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -101,6 +102,16 @@ class _RefereeHomeScreenState extends ConsumerState<RefereeHomeScreen>
       for (final r in returned)
         if (byId[r.report.fixtureId] case final f?)
           ReportToWriteCard(fixture: f, now: now, returned: r.returnReason),
+      for (final r
+          in ref.watch(myReturnedCommissionerReportsProvider).value ??
+              const <UnreadReport>[])
+        if (byId[r.fixtureId] case final f?)
+          ReportToWriteCard(
+            fixture: f,
+            now: now,
+            returned: r.sent.returnReason,
+            commissioner: true,
+          ),
       for (final d in duties)
         ReportToWriteCard(fixture: d.fixture, now: now, duty: d),
     ];
