@@ -370,7 +370,6 @@ class LateCommissioner extends ConsumerWidget {
             call: CallOfficial(
               official: duty.person,
               label: 'Call the commissioner',
-              noPhone: commissionerNoPhone,
               late: true,
             ),
             kind: ReminderRepository.reportKind(duty),

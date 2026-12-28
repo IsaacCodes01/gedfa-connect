@@ -92,11 +92,7 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
                 )
               : Routes.adminReports,
           end: lateCom.length == 1 && lateCom.first.person.uid != uid
-              ? CallPersonButton(
-                  person: lateCom.first.person,
-                  noPhone: commissionerNoPhone,
-                  small: true,
-                )
+              ? CallPersonButton(person: lateCom.first.person, small: true)
               : null,
         ),
       if (review.isNotEmpty)

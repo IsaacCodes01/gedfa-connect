@@ -267,15 +267,11 @@ class CallOfficial extends ConsumerWidget {
     required this.official,
     required this.label,
     required this.late,
-    this.noPhone,
   });
 
   final AppointedOfficial official;
   final String label;
   final bool late;
-
-  /// Other words when there is no number.
-  final String? noPhone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -284,9 +280,8 @@ class CallOfficial extends ConsumerWidget {
     if (!read.hasValue) return const SizedBox.shrink();
     if (phone == null) {
       return Text(
-        noPhone ??
-            'No phone number yet. ${official.name} can add it in More › My '
-                'profile.',
+        'No phone number yet. ${official.name} can add it in More › My '
+        'profile.',
         style: TextStyle(
           fontSize: 12.5,
           height: 1.45,

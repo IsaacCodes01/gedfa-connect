@@ -623,6 +623,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] The commissioner sends it: every late line goes; the FA reads "Sent late."
 - [ ] An FA official as commissioner: their own bell reminds them; no Call or Remind on their own
 - [ ] A match without the switch at kick-off: nothing about a commissioner's report
+- [ ] An FA official adds a phone number in More › My profile; Call rings it when they are the late commissioner
 
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1

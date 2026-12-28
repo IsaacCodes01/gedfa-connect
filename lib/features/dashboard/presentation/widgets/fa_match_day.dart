@@ -526,17 +526,9 @@ class CallButton extends StatelessWidget {
 }
 
 class CallPersonButton extends ConsumerWidget {
-  const CallPersonButton({
-    super.key,
-    required this.person,
-    this.small = false,
-    this.noPhone,
-  });
+  const CallPersonButton({super.key, required this.person, this.small = false});
 
   final AppointedOfficial person;
-
-  /// Other words when there is no number.
-  final String? noPhone;
   final bool small;
 
   @override
@@ -544,15 +536,10 @@ class CallPersonButton extends ConsumerWidget {
     name: person.name,
     phone: ref.watch(personPhoneProvider(person.uid)).value,
     noPhone:
-        noPhone ??
         'No phone number yet. ${person.name} can add it in More › My profile.',
     small: small,
   );
 }
-
-/// A commissioner may be an FA official, whose number the app doesn't keep.
-const commissionerNoPhone =
-    'No phone number here. A referee can add one in More › My profile.';
 
 class CallClubButton extends ConsumerWidget {
   const CallClubButton({super.key, required this.team});

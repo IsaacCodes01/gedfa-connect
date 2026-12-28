@@ -72,7 +72,8 @@ class MyProfileScreen extends ConsumerWidget {
                 children: [
                   enter(const SectionTitle('Personal')),
                   enter(_NameCard(name: name)),
-                  if (appUser?.role == UserRole.referee) ...[
+                  if (appUser?.role
+                      case UserRole.referee || UserRole.faAdmin) ...[
                     const SizedBox(height: 10),
                     enter(_PhoneCard(uid: appUser!.uid, phone: appUser.phone)),
                   ],
@@ -159,9 +160,10 @@ class _GoogleNote extends StatelessWidget {
   }
 }
 
-// ── Phone (referees, 4b2) ─────────────────────────────────────────────────
+// ── Phone (referees 4b2, FA officials 4d6) ───────────────────────────────
 
-/// The number the FA calls, for example when a match report is late.
+/// The number the FA calls, for example when a report is late. An FA
+/// official can be a match's commissioner.
 class _PhoneCard extends ConsumerWidget {
   const _PhoneCard({required this.uid, required this.phone});
 

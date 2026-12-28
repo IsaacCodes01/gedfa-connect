@@ -99,9 +99,6 @@ class FaReportsScreen extends ConsumerWidget {
                                   : CallPersonButton(
                                       person: d.person,
                                       small: true,
-                                      noPhone: d.isCommissioner
-                                          ? commissionerNoPhone
-                                          : null,
                                     ),
                               route: d.isCommissioner
                                   ? Routes.adminReportReview(

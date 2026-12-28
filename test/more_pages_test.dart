@@ -167,6 +167,24 @@ void main() {
     expect(find.text('Phone, for the FA only'), findsNothing);
   });
 
+  testWidgets('an FA official adds a phone number too', (tester) async {
+    final book = _Book();
+    await _pump(
+      tester,
+      const MyProfileScreen(),
+      role: UserRole.faAdmin,
+      book: book,
+    );
+    expect(find.text('Phone, for the FA only'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '024 123 4567');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(book.saved, ['u +233241234567']);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   group('MS-a pages fit', () {
     final pages = <String, Widget>{
       'My profile': const MyProfileScreen(),

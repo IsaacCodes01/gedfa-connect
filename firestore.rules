@@ -338,9 +338,10 @@ service cloud.firestore {
           && getAfter(inviteDoc(request.resource.data.inviteId)).data.acceptedBy == uid;
 
         // 4b2: a referee types their own phone number (the FA calls when a
-        // match report is late). Only that: never the role or the team.
+        // match report is late); an FA official too (Isaac, 28 Dec 2026),
+        // who can be a commissioner. Only that: never the role or the team.
         allow update: if isOwner(uid)
-          && resource.data.role == 'referee'
+          && resource.data.role in ['referee', 'faAdmin']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone'])
           && request.resource.data.phone is string
           && request.resource.data.phone.matches('^[+]233[1-9][0-9]{8}$');

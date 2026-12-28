@@ -1124,7 +1124,10 @@ void main() {
         brightness: Brightness.dark,
       );
       expect(find.text('Call the commissioner'), findsNothing);
-      expect(find.textContaining('No phone number here.'), findsOneWidget);
+      expect(
+        find.textContaining('No phone number yet. Efua Quansah'),
+        findsOneWidget,
+      );
       expect(find.text('Remind'), findsOneWidget);
       await _photo(tester, 'fa-late-dark');
     });

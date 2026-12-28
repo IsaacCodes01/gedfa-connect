@@ -6282,6 +6282,15 @@ describe("A referee's phone number (4b2)", () => {
     await assertFails(updateDoc(me(db, 'fa1'), { phone: '+233241234567' }));
     await assertFails(updateDoc(me(dbAs('admin1'), 'admin1'), { phone: '+233241234567' }));
   });
+
+  it('an FA official types their own too, and nothing else with it', async () => {
+    const db = dbAs('fa1');
+    await assertSucceeds(updateDoc(me(db, 'fa1'), { phone: '+233241234567' }));
+    await assertFails(updateDoc(me(db, 'fa1'), { phone: '+233241234567', isChairman: true }));
+    await assertFails(updateDoc(me(db, 'fa1'), { phone: '0241234567' }));
+    await assertFails(updateDoc(me(db, 'chair'), { phone: '+233241234567' }));
+    await assertFails(updateDoc(me(db, 'ref1'), { phone: '+233241234567' }));
+  });
 });
 
 describe('Match reports: score now, details after approval (4b, 4c)', () => {
