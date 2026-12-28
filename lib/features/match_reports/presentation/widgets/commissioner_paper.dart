@@ -14,6 +14,7 @@ class CommissionerPaper extends StatelessWidget {
     required this.form,
     required this.facts,
     required this.name,
+    this.role = 'commissioner',
     this.signedAt,
     this.onSign,
   });
@@ -23,6 +24,9 @@ class CommissionerPaper extends StatelessWidget {
   /// For what Check players found.
   final CommissionerFacts facts;
   final String name;
+
+  /// 'referee' when the match had no commissioner (4d8).
+  final String role;
   final DateTime? signedAt;
 
   /// Tapping the line; null = only to look at.
@@ -40,7 +44,7 @@ class CommissionerPaper extends StatelessWidget {
           '${f.round}\n${formatShortDate(f.kickoffAt!)} '
           '${f.kickoffAt!.toLocal().year} · ${f.venue}',
       name: name,
-      role: 'commissioner',
+      role: role,
       signedAt: signedAt,
       onSign: onSign,
       children: [

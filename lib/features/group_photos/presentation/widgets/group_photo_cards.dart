@@ -199,6 +199,7 @@ class FaGroupPhotoCard extends ConsumerWidget {
     final photos = ref.watch(groupPhotosProvider(ask.id));
     final club = duty.side;
     final late_ = ask.isAsked && !ask.isDone && duty.isLate(now);
+    final asker = ref.watch(photoAskerProvider(ask));
     final wrong = ask.players.map((p) => p.label).join(', ');
     final muted = TextStyle(
       fontSize: 13,
@@ -223,11 +224,11 @@ class FaGroupPhotoCard extends ConsumerWidget {
               _Inset(
                 Text(
                   !ask.isAsked
-                      ? 'The commissioner corrected the check: every face '
+                      ? 'The $asker corrected the check: every face '
                             'matches now.'
                       : '$wrong (${club.shortName}): the '
                             '${ask.players.length == 1 ? 'face doesn\'t match the registered player' : 'faces don\'t match the registered players'}'
-                            '${ask.isDone ? '' : '. The commissioner and ${club.name} have until ${sentWhen(duty.dueAt)}.'}',
+                            '${ask.isDone ? '' : '. The $asker and ${club.name} have until ${sentWhen(duty.dueAt)}.'}',
                   style: muted,
                 ),
               )
@@ -251,7 +252,7 @@ class FaGroupPhotoCard extends ConsumerWidget {
                       uid: ask.commissionerId,
                       name: ask.commissionerName,
                     ),
-                    label: 'Call the commissioner',
+                    label: 'Call the $asker',
                     late: true,
                   ),
                 ),
@@ -276,7 +277,7 @@ class FaGroupPhotoCard extends ConsumerWidget {
                     final names => names,
                   },
                   by: p.byCommissioner
-                      ? '${p.byName}, commissioner'
+                      ? '${p.byName}, $asker'
                       : '${club.name}, team admin',
                   takenAt: p.takenAt,
                   fromGallery: p.fromGallery,

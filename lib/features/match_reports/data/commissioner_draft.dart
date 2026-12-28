@@ -98,9 +98,12 @@ final commissionerFactsProvider = Provider.autoDispose
             id: ref.watch(teamSheetProvider((fixtureId, id))),
       };
       final checks = locked ? ref.watch(playerChecksProvider(fixtureId)) : null;
+      final officials = ref.watch(matchOfficialsProvider(fixtureId)).value;
+      final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
       return CommissionerFacts(
         fixture: f,
-        officials: ref.watch(matchOfficialsProvider(fixtureId)).value,
+        officials: officials,
+        byReferee: officials?.isRefereeAlone(uid) ?? false,
         isLocked: locked,
         sheets: {
           for (final MapEntry(key: id, value: read) in sheets.entries)

@@ -94,6 +94,25 @@ class MatchOfficials {
 
   AppointedOfficial? operator [](OfficialPlace place) => places[place];
 
+  /// Who does the commissioner's jobs: the players check, the group photo
+  /// and the commissioner's report. The commissioner, or the referee when
+  /// none is appointed (4d8; Isaac, 28 Dec 2026). The rules check the same
+  /// (`commissionerDuty`).
+  ({OfficialPlace place, AppointedOfficial person})? get commissionerDuty {
+    for (final p in const [OfficialPlace.commissioner, OfficialPlace.referee]) {
+      if (places[p] case final who?) return (place: p, person: who);
+    }
+    return null;
+  }
+
+  bool doesCommissionerJobs(String? uid) =>
+      uid != null && commissionerDuty?.person.uid == uid;
+
+  /// [uid] is the referee of a match with no commissioner.
+  bool isRefereeAlone(String? uid) =>
+      doesCommissionerJobs(uid) &&
+      commissionerDuty!.place == OfficialPlace.referee;
+
   /// [uid] officiates this match, or did until after the lock.
   bool isOfficialOrFormer(String uid) =>
       placeOf(uid) != null || formerIds.contains(uid);

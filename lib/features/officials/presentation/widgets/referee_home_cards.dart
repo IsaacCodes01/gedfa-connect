@@ -804,7 +804,9 @@ class PlayingCard extends ConsumerWidget {
     final keeps = keeper == null
         ? 'Nobody keeps a live log'
         : mine
-        ? 'Log goals, cards and substitutions from the bench'
+        ? isReferee
+              ? 'Fill it in at half-time and at full time'
+              : 'Log goals, cards and substitutions from the bench'
         : '${shortName(a.officials[keeper]!.name)} keeps the live log';
 
     return MatchStateCard(

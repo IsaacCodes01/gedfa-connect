@@ -428,6 +428,26 @@ void main() {
       expect(steps[2].detail, 'You keep the live log');
       expect(steps[3].title, 'The match report');
       expect(steps[3].detail, 'Y. Darko sends the match report');
+      // A referee alone does it all (4d8)
+      final alone = matchDaySteps(
+        (
+          match: _next,
+          place: OfficialPlace.referee,
+          officials: MatchOfficials(
+            fixtureId: 'm8',
+            places: {
+              OfficialPlace.referee: _mine['m8']![OfficialPlace.referee]!,
+            },
+          ),
+        ),
+        'r1',
+        _onePm,
+      );
+      expect(
+        alone[1].detail,
+        'In 1 hour, with player IDs. You check the players',
+      );
+      expect(alone[2].detail, 'You keep the live log');
     });
 
     test('my season: the numbers add up', () {

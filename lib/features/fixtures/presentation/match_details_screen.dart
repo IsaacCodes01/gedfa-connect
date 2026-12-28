@@ -1179,6 +1179,8 @@ class _MatchReportCard extends ConsumerWidget {
     final officials = ref.watch(matchOfficialsProvider(f.id)).value;
     if (me == null ||
         officials?[OfficialPlace.referee]?.uid != me.uid ||
+        // With no commissioner it is one of the jobs in CommissionerCard
+        officials!.isRefereeAlone(me.uid) ||
         !canWriteReport(f, now)) {
       return const SizedBox.shrink();
     }
@@ -1321,6 +1323,16 @@ class _PlayersCheckResults extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final checksRead = ref.watch(playerChecksProvider(f.id));
     final checks = checksRead.value;
+    // The referee, when there is no commissioner (4d8)
+    final place =
+        (ref
+                    .watch(matchOfficialsProvider(f.id))
+                    .value
+                    ?.commissionerDuty
+                    ?.place ??
+                OfficialPlace.commissioner)
+            .label
+            .toLowerCase();
     // MD-fix: couldn't read the check or a sheet: say so, with Try again
     final failed =
         (checksRead.hasError && !checksRead.hasValue) ||
@@ -1376,7 +1388,7 @@ class _PlayersCheckResults extends ConsumerWidget {
                 [
                   sum.counts,
                   if (last != null && by != null)
-                    'by $by (commissioner), ${formatTime(last)}',
+                    'by $by ($place), ${formatTime(last)}',
                 ].join(' · '),
                 ...sum.mismatchLines,
               ].join('\n'),

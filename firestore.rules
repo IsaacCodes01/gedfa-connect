@@ -178,6 +178,15 @@ service cloud.firestore {
           && (spell.get('until', null) == null || fixture.kickoffAt < spell.until);
       }
 
+      // Who does the commissioner's jobs (the players check, the group photo,
+      // the report): the commissioner, or the referee when none is appointed
+      // (4d8; Isaac, 28 Dec 2026). [officials]: the match's places.
+      function commissionerDuty(officials) {
+        return officials.get('commissioner', null) != null
+          ? officials.commissioner.uid
+          : officials.get('referee', {}).get('uid', '');
+      }
+
       // ---- A club's juvenile age groups (HT3) ----
       // `juvenileCategories` on a registration and a team: one, two or all
       // three of U13, U15, U17. A juvenile club from before HT3 has no such
@@ -653,13 +662,14 @@ service cloud.firestore {
           && request.time >= fixture.kickoffAt + duration.value(26, 'h');
       }
 
-      // 4d6: the same for the match's commissioner, where the switch was on
+      // 4d6: the same for the match's commissioner (4d8: or the referee
+      // alone), where the switch was on
       // at kick-off, until the report is there
       function isCommissionerReminder(id, data) {
         let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
         let officials = get(fixtureOfficialDoc(data.targetId)).data.get('officials', {});
         return isRestedReminder(id, data)
-          && data.audience == 'person:' + officials.get('commissioner', {}).get('uid', '')
+          && data.audience == 'person:' + commissionerDuty(officials)
           && fixture.status == 'scheduled'
           && fixture.get('kickoffAt', null) != null
           && request.time >= fixture.kickoffAt + duration.value(26, 'h')
@@ -2018,10 +2028,11 @@ service cloud.firestore {
           && isBeforeKickoff(get(fixtureDoc(fixtureId)).data);
 
         // Isaac, 25 Dec 2026: the 4th official isn't here. The match's
-        // commissioner says so (or takes it back) from the lock, and keeps
-        // the live log instead. Nothing else changes.
+        // commissioner (4d8: or the referee, when there is none) says so, or
+        // takes it back, from the lock, and keeps the live log instead.
+        // Nothing else changes.
         allow update: if request.auth != null
-          && resource.data.officials.get('commissioner', {}).get('uid', '') == request.auth.uid
+          && commissionerDuty(resource.data.officials) == request.auth.uid
           && resource.data.officials.get('fourth', null) != null
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fourthAbsent'])
           && (!('fourthAbsent' in request.resource.data)
@@ -2037,11 +2048,12 @@ service cloud.firestore {
       // match's commissioner writes, one player per write (`changed`), from
       // the lock (1 h before kick-off) until 2 h after kick-off (Isaac,
       // 12 Nov 2026). A mismatch is recorded, not struck off the sheet.
+      // 4d8: with no commissioner the referee does it.
       function isCommissionerOf(fixtureId) {
         return request.auth != null
           && exists(fixtureOfficialDoc(fixtureId))
-          && get(fixtureOfficialDoc(fixtureId)).data.get('officials', {})
-               .get('commissioner', {}).get('uid', '') == request.auth.uid;
+          && commissionerDuty(get(fixtureOfficialDoc(fixtureId)).data
+               .get('officials', {})) == request.auth.uid;
       }
 
       // MD-fix: appointed to this match now, or taken off after the lock
@@ -2207,7 +2219,8 @@ service cloud.firestore {
       // ---------- liveLogs/{fixtureId} (4a2) ----------
       // Goals, cards, substitutions and added time, logged from the bench
       // by the match's 4th official, or by the commissioner when no 4th
-      // official is appointed (Isaac, 24 Dec 2026). The referee's report
+      // official is appointed (Isaac, 24 Dec 2026), or by the referee when
+      // there is neither (4d8). The referee's report
       // is filled from it. ONE entry per write (`changed`): an event's ID,
       // or 'period' for a half's added time and stage. From kick-off (5
       // minutes early, for a phone whose clock runs ahead); it ends with
@@ -2269,7 +2282,8 @@ service cloud.firestore {
         let officials = appointed.get('officials', {});
         // Not here (said the commissioner): the commissioner logs instead
         let place = officials.get('fourth', null) != null
-          && appointed.get('fourthAbsent', null) == null ? 'fourth' : 'commissioner';
+          && appointed.get('fourthAbsent', null) == null ? 'fourth'
+          : officials.get('commissioner', null) != null ? 'commissioner' : 'referee';
         return officials.get(place, {}).get('uid', '') == request.auth.uid
           && data.place == place
           && data.keys().hasOnly(['fixtureId', 'events', 'addedTime', 'stage', 'secondHalfAt',
@@ -2475,7 +2489,7 @@ service cloud.firestore {
         let data = request.resource.data;
         let fixture = get(fixtureDoc(fixtureId)).data;
         let appointed = get(fixtureOfficialDoc(fixtureId)).data;
-        return appointed.get('officials', {}).get('commissioner', {}).get('uid', '') == request.auth.uid
+        return commissionerDuty(appointed.get('officials', {})) == request.auth.uid
           && data.keys().hasOnly(['fixtureId', 'season', 'writerId', 'writerName', 'place',
                                   'status', 'answers', 'times', 'notes', 'rated', 'names',
                                   'crowd', 'plate', 'left', 'notBack', 'signedAt', 'sentAt'])
@@ -2483,7 +2497,9 @@ service cloud.firestore {
           && data.season == fixture.season
           && data.writerId == request.auth.uid
           && isText(data.writerName, 1, 80)
-          && data.place == 'commissioner'
+          // 4d8: a referee alone signs as the referee
+          && data.place == (appointed.officials.get('commissioner', null) != null
+                              ? 'commissioner' : 'referee')
           && data.status == 'submitted'
           && data.sentAt == request.time
           && data.signedAt is timestamp

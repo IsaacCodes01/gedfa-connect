@@ -202,8 +202,9 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen>
                   '${formatShortDate(opens)}, when the sheets lock.',
       );
     } else {
-      final commissioner = officials.value?[OfficialPlace.commissioner];
-      final isCommissioner = me != null && commissioner?.uid == me.uid;
+      // The commissioner, or a referee alone (4d8)
+      final checker = officials.value?.commissionerDuty;
+      final isCommissioner = me != null && checker?.person.uid == me.uid;
       final canRecord = isCommissioner && CheckWindow.isOpen(f, now);
       side = _side == 0 ? f.home : f.away;
       final sheet = (_side == 0 ? home : away)?.value;
@@ -228,8 +229,8 @@ class _CheckPlayersScreenState extends ConsumerState<CheckPlayersScreen>
         page: _page.clamp(0, lines.isEmpty ? 0 : lines.length - 1),
         onPage: (i) => setState(() => _page = i),
         note: !isCommissioner
-            ? 'Only the commissioner'
-                  '${commissioner == null ? '' : ' (${commissioner.name})'} '
+            ? 'Only the ${(checker?.place ?? OfficialPlace.commissioner).label.toLowerCase()}'
+                  '${checker == null ? '' : ' (${checker.person.name})'} '
                   'records the check. You can look.'
             : canRecord
             ? null

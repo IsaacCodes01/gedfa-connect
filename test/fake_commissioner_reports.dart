@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 
 /// GEDFA's side of the commissioner's reports, for tests: what came, with
 /// a signal that can go or a "no" (like `FakeReports`).
@@ -96,6 +97,7 @@ class FakeCommissionerReports implements CommissionerReportRepository {
     required DateTime signedAt,
     required String uid,
     required String name,
+    required OfficialPlace place,
   }) async {
     if (refuse) throw StateError('permission-denied');
     sent.add(report);
@@ -105,6 +107,7 @@ class FakeCommissionerReports implements CommissionerReportRepository {
         status: CommissionerStatus.submitted,
         writerName: name,
         writerId: uid,
+        place: place,
         signedAt: signedAt,
         sentAt: noSignal ? null : signedAt,
       ),

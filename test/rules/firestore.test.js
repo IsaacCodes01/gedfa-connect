@@ -6056,6 +6056,16 @@ describe('Players check (3.6b)', () => {
     await assertSucceeds(check(dbAs('ref2')));
   });
 
+  it('with no commissioner the referee does it (4d8); with one, only the commissioner', async () => {
+    await seedMatch();
+    await assertFails(check(dbAs('ref1'), { by: 'ref1' }));
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${D}/fixtureOfficials/f1`), {
+      officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' }, assistant1: { uid: 'ref2', name: 'Esi Owusu' } },
+    }));
+    await assertFails(check(dbAs('ref2')));
+    await assertSucceeds(check(dbAs('ref1'), { by: 'ref1' }));
+  });
+
   it('before anyone is checked (no document yet) the commissioner and FA may look', async () => {
     await seedMatch();
     await assertSucceeds(getDoc(ref(dbAs('ref2'))));
@@ -6179,6 +6189,24 @@ describe('Live log (4a2)', () => {
     await assertFails(log(dbAs('ref3'), card(), { by: 'ref3', place: 'fourth' }));
     await seedMatch({ officials: { referee: REF1, commissioner: { uid: 'fa1', name: 'Ama Boateng' } } });
     await assertSucceeds(log(dbAs('fa1'), card(), { by: 'fa1', place: 'commissioner' }));
+  });
+
+  it('a referee alone keeps it (4d8), and nobody else; with a commissioner or a 4th official they do not', async () => {
+    await seedMatch({ officials: { referee: REF1 } });
+    const db = dbAs('ref1');
+    await assertSucceeds(log(db, goal(), { by: 'ref1', place: 'referee' }));
+    const half = { ...head('ref1', 'referee'), changed: 'period', stage: 'halfTime', addedTime: { 0: 2 } };
+    await assertSucceeds(setDoc(ref(db), half, { mergeFields: Object.keys(half) }));
+    await assertFails(log(db, card(), { by: 'ref1', place: 'fourth' }));
+    await assertFails(log(dbAs('ref4'), card(), { by: 'ref4', place: 'referee' }));
+    await seedMatch({ officials: { referee: REF1, commissioner: REF3 } });
+    await assertFails(log(db, card(), { by: 'ref1', place: 'referee' }));
+    await seedMatch({ officials: { referee: REF1, fourth: REF2 } });
+    await assertFails(log(db, card(), { by: 'ref1', place: 'referee' }));
+    // The 4th official didn't come, and there is no commissioner
+    await assertFails(updateDoc(doc(dbAs('ref2'), `${D}/fixtureOfficials/f1`), { fourthAbsent: { by: 'ref2', at: serverTimestamp() } }));
+    await assertSucceeds(updateDoc(doc(db, `${D}/fixtureOfficials/f1`), { fourthAbsent: { by: 'ref1', at: serverTimestamp() } }));
+    await assertSucceeds(log(db, card(), { by: 'ref1', place: 'referee' }));
   });
 
   const absent = (db, by = 'ref3') => updateDoc(doc(db, `${D}/fixtureOfficials/f1`),
@@ -6791,8 +6819,11 @@ describe("The commissioner's report (4d4 to 4d6)", () => {
       await setDoc(at(db, 'fixtures'), fixtureData({ kickoffAt: ago(since), ...fixture }));
       await setDoc(at(db, 'fixtureOfficials'), {
         fixtureId: 'f1', season: '2026-27',
-        officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' }, commissioner: { uid: commissioner, name: 'Efua Quansah' } },
-        officialIds: ['ref1', commissioner], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+        officials: {
+          referee: { uid: 'ref1', name: 'Ebo Quaye' },
+          ...(commissioner ? { commissioner: { uid: commissioner, name: 'Efua Quansah' } } : {}),
+        },
+        officialIds: ['ref1', ...(commissioner ? [commissioner] : [])], updatedBy: 'fa1', updatedAt: Timestamp.now(),
       });
     });
   }
@@ -6828,6 +6859,21 @@ describe("The commissioner's report (4d4 to 4d6)", () => {
   it('an FA official who is the commissioner sends it too', async () => {
     await seed({ commissioner: 'fa1' });
     await assertSucceeds(send('fa1', { writerId: 'fa1' }));
+  });
+
+  it('a referee alone sends it too, as the referee, never rating themselves (4d8)', async () => {
+    const mine = { writerId: 'ref1', writerName: 'Ebo Quaye', place: 'referee', rated: {}, names: {} };
+    await seed({ commissioner: null });
+    await assertSucceeds(getDoc(at(dbAs('ref1')))); // nothing there yet
+    await assertFails(send('ref1', { ...mine, place: 'commissioner' }));
+    await assertFails(send('ref1', { ...mine, rated: { referee: 'ref1' }, names: { referee: 'Ebo Quaye' } }));
+    await assertFails(send('ref4', { ...mine, writerId: 'ref4' }));
+    await assertSucceeds(send('ref1', mine));
+    await assertFails(getDoc(at(dbAs('ref4'))));
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(at(c.firestore())));
+    await seed(); // a commissioner is there: theirs, not the referee's
+    await assertFails(send('ref1', mine));
+    await assertFails(send('ref3', { place: 'referee' }));
   });
 
   it('only where the switch was on at kick-off', async () => {
@@ -7009,6 +7055,12 @@ describe("The commissioner's report (4d4 to 4d6)", () => {
     await assertSucceeds(remind());
   });
 
+  it('a referee alone is the one reminded (4d8)', async () => {
+    await seed({ since: LATE, commissioner: null });
+    await assertFails(remind('fa1', { to: 'ref3' }));
+    await assertSucceeds(remind('fa1', { to: 'ref1' }));
+  });
+
   it('not where the switch was off at kick-off', async () => {
     await seed({ since: LATE, spell: null });
     await assertFails(remind());
@@ -7114,6 +7166,14 @@ describe("A player who doesn't match: the FA's note (3.6c)", () => {
     if (withNote) batch.set(noteRef(db), note(targetId), { merge: true });
     return batch.commit();
   }
+
+  it('a referee alone tells the FA too (4d8)', async () => {
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${D}/fixtureOfficials/f1`), {
+      officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' } }, officialIds: ['ref1'],
+    }));
+    await assertFails(record(dbAs('ref2')));
+    await assertSucceeds(record(dbAs('ref1'), { by: 'ref1' }));
+  });
 
   it("the commissioner's Doesn't match tells the FA in the same batch", async () => {
     await assertSucceeds(record(dbAs('ref2')));

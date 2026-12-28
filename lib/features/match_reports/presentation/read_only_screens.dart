@@ -59,7 +59,7 @@ abstract class _ReadOnlyScreen extends ConsumerWidget {
       opening: 'Opening the match…',
       fallback: fallback,
       now: now ?? ref.watch(minuteProvider),
-      isMine: (o, uid) => o[OfficialPlace.commissioner]?.uid == uid,
+      isMine: (o, uid) => o.doesCommissionerJobs(uid),
       notMine: (
         'Only the commissioner',
         "This page is for the match's commissioner.",

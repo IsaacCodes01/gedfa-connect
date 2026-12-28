@@ -24,6 +24,9 @@ import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_v
 /// happens. Saved on the phone first, sent when there is signal. The big
 /// button walks through the match: half-time (with its added time), the
 /// second half, full time.
+///
+/// A referee alone (4d8) fills it in after each half, or all of it at full
+/// time.
 class LiveLogScreen extends ConsumerStatefulWidget {
   const LiveLogScreen({
     super.key,
@@ -78,7 +81,7 @@ class _LiveLogScreenState extends ConsumerState<LiveLogScreen> {
     notMine: (
       'Only the 4th official',
       'The 4th official keeps the live log, or the commissioner when there '
-          'is none.',
+          'is none, or the referee when there is neither.',
     ),
     builder: _log,
   );
@@ -145,13 +148,16 @@ class _LiveLogScreenState extends ConsumerState<LiveLogScreen> {
           ),
       ],
       button: FilledButton(
-        onPressed: () => _next(writer(), log, clock),
+        onPressed: () => _next(writer(), log, clock, f, place),
         child: OneLine(
           Text(switch (log.stage) {
             LiveStage.first => 'Half-time',
             LiveStage.halfTime => 'Start the second half',
             LiveStage.second => 'Full time',
-            LiveStage.finished => 'Finished. The referee takes over',
+            LiveStage.finished =>
+              place == OfficialPlace.referee
+                  ? 'Finished. Check the report'
+                  : 'Finished. The referee takes over',
           }),
         ),
       ),
@@ -166,12 +172,23 @@ class _LiveLogScreenState extends ConsumerState<LiveLogScreen> {
     LiveLogWriter writer,
     LiveLog log,
     MatchClock clock,
+    Fixture f,
+    OfficialPlace place,
   ) async {
     switch (log.stage) {
       case LiveStage.halfTime:
-        writer.setPeriod(stage: LiveStage.second, secondHalfAt: _now);
+        // Filled in at full time: this is not when the second half began
+        final began =
+            place != OfficialPlace.referee ||
+            _now.isBefore(f.kickoffAt!.add(Duration(minutes: clock.half * 2)));
+        writer.setPeriod(
+          stage: LiveStage.second,
+          secondHalfAt: began ? _now : null,
+        );
       case LiveStage.finished:
-        context.goBack(_fallback);
+        place == OfficialPlace.referee
+            ? context.open(Routes.refereeMatchReport(f.id))
+            : context.goBack(_fallback);
       case LiveStage.first || LiveStage.second:
         final period = log.stage == LiveStage.first ? 0 : 1;
         final minutes = await showAddedTimeSheet(

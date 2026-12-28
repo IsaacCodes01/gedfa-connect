@@ -26,6 +26,7 @@ class CommissionerFacts {
     this.isLocked = false,
     this.failed = false,
     this.reportFailed = false,
+    this.byReferee = false,
   });
 
   final Fixture fixture;
@@ -45,6 +46,9 @@ class CommissionerFacts {
 
   /// It was sent, but couldn't be read.
   final bool reportFailed;
+
+  /// The referee fills it in themselves: no commissioner (4d8).
+  final bool byReferee;
 
   List<FixtureSide> get _sides => [fixture.home, fixture.away];
 
@@ -138,8 +142,10 @@ class CommissionerFacts {
           ? null
           : "Getting the cards and substitutions from the referee's report…";
     }
-    final who = officials?[OfficialPlace.referee]?.name ?? 'the referee';
-    return 'It comes by itself when $who sends the match report. You can fill '
+    final who = byReferee
+        ? 'you send'
+        : '${officials?[OfficialPlace.referee]?.name ?? 'the referee'} sends';
+    return 'It comes by itself when $who the match report. You can fill '
         'in everything else now.';
   }
 

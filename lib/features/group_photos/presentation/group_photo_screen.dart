@@ -181,7 +181,7 @@ class _GroupPhotoScreenState extends ConsumerState<GroupPhotoScreen> {
     ];
     final duty = PhotoDuty(f, ask);
     final me = ask.commissionerId == uid
-        ? 'You, commissioner'
+        ? 'You, ${ref.watch(photoAskerProvider(ask))}'
         : 'You, ${duty.side.name}';
     final none = sent.isEmpty && waiting.isEmpty;
     final scheme = Theme.of(context).colorScheme;

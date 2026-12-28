@@ -10,9 +10,11 @@ import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dar
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
+import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 
 /// The signed commissioner's reports (4d4). Only the match's commissioner
-/// writes one, only the FA and that person read it.
+/// (or a referee alone, 4d8) writes one, only the FA and that person read it.
 class CommissionerReportRepository {
   CommissionerReportRepository(this._db);
 
@@ -33,12 +35,13 @@ class CommissionerReportRepository {
     required DateTime signedAt,
     required String uid,
     required String name,
+    required OfficialPlace place,
   }) => _doc(fixtureId).set({
     'fixtureId': fixtureId,
     'season': season,
     'writerId': uid,
     'writerName': name,
-    'place': 'commissioner',
+    'place': place.name,
     'status': CommissionerStatus.submitted.name,
     ...commissionerBody(report),
     'signedAt': Timestamp.fromDate(signedAt),
@@ -137,6 +140,9 @@ SentCommissionerReport? sentCommissionerFrom(Map<String, dynamic>? m) {
         CommissionerStatus.submitted,
     writerName: m['writerName'] as String? ?? '',
     writerId: m['writerId'] as String? ?? '',
+    place:
+        OfficialPlace.fromString(m['place'] as String?) ??
+        OfficialPlace.commissioner,
     signedAt: time('signedAt') ?? DateTime(2000),
     sentAt: time('sentAt'),
     returnReason: m['returnReason'] as String?,
@@ -217,6 +223,10 @@ class CommissionerSender extends Notifier<bool> {
       }
       final fixture = await ref.read(fixtureProvider(fixtureId).future);
       if (fixture == null || !ref.mounted) return;
+      final officials = await ref.read(
+        matchOfficialsProvider(fixtureId).future,
+      );
+      if (!ref.mounted) return;
       await ref
           .read(commissionerReportRepositoryProvider)
           .send(
@@ -226,6 +236,8 @@ class CommissionerSender extends Notifier<bool> {
             signedAt: signed,
             uid: user.uid,
             name: draft.signedBy ?? 'Commissioner',
+            place:
+                officials.commissionerDuty?.place ?? OfficialPlace.commissioner,
           );
       if (ref.mounted) {
         _look(ref.read(sentCommissionerReportProvider(fixtureId)).value);

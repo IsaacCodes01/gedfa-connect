@@ -617,7 +617,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] The commissioner's Home after the match: "Commissioner's report to write" with "Send it by ..." and the hours left; the bell says so too
 - [ ] With an answer already given the button says "Continue the report"
 - [ ] The card on Match details: "Send it by ..." after the match, "It was due ..." after 24 hours, and the report can still be sent
-- [ ] 26 hours after kick-off, FA Home: "1 commissioner's report is late" with Call; a tap opens the Commissioner tab, with a red dot
+- [ ] 24 hours after the final whistle, FA Home: "1 commissioner's report is late" with Call; a tap opens the Commissioner tab, with a red dot
 - [ ] Match reports: the late row says "commissioner"
 - [ ] Remind: it says Reminded and rests 10 minutes; the commissioner's bell gets the note
 - [ ] The commissioner sends it: every late line goes; the FA reads "Sent late."
@@ -635,7 +635,21 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Two players: a photo of one, and the other is still asked for
 - [ ] The club sends one too: the FA sees both with the sender and the times; the club and the commissioner see only their own
 - [ ] The commissioner's form, section 2: the group photo button; the FA's page says "Group photo sent." or "No group photo yet."
-- [ ] 26 hours after kick-off with no photo: FA Home "1 group photo is late", Match reports, and Call the commissioner / Call the club on Match details; the photo can still be sent
+- [ ] 24 hours after the final whistle with no photo: FA Home "1 group photo is late", Match reports, and Call the commissioner / Call the club on Match details; the photo can still be sent
+
+**4d8 A referee alone** (deploy `firestore:rules` first; the switch on before kick-off, both sheets saved, only a referee appointed)
+- [ ] Match details, 2 hours before kick-off: "You are the only official" with four numbered jobs; only one has a blue button
+- [ ] From the lock: Check players works for the referee; "Doesn't match" asks them for the group photo
+- [ ] At half-time: Open the live log, add the first half; Start the second half
+- [ ] At full time: add the second half; the last button is "Finished. Check the report", and the match report is filled from the log
+- [ ] If you press Start the second half only at full time, the report asks for the time instead of using the wrong one
+- [ ] After sending the match report: "This match had no commissioner" with Write the commissioner's report
+- [ ] The commissioner's form has no question about the referee; signed as "referee"; sent once
+- [ ] The FA reads: "The referee wrote it: there was no commissioner."
+- [ ] The FA appoints a commissioner: the card and Check players go from the referee's page, and the commissioner has them
+- [ ] A referee with a 4th official but no commissioner: "You are the referee, with no commissioner"; the live log stays the 4th official's, with "Not here?"
+- [ ] The switch off: three jobs, no commissioner's report
+- [ ] 24 hours after the final whistle with nothing sent: the FA sees both reports late, with Call for the referee
 
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1

@@ -86,8 +86,9 @@ List<DayStep> matchDaySteps(Appointment a, String uid, DateTime now) {
         final who when who.uid == uid => 'You $you',
         final who => '${shortName(who.name)} $they',
       };
+  // A referee alone does both (4d8)
   final checks = does(
-    OfficialPlace.commissioner,
+    o.commissionerDuty?.place,
     'checks the players',
     'check the players',
   );

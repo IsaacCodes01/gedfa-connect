@@ -16,7 +16,7 @@ typedef SheetKey = (String, String);
 enum ProblemKind {
   noReferee,
 
-  /// Nobody to keep the live log: only a warning (gold), the match can be
+  /// Nobody but the referee to keep the live log (4d8): only a warning (gold), the match can be
   /// played (only the referee is required; Isaac, 11 Nov 2026).
   noBench,
   cantMakeIt,
@@ -75,7 +75,7 @@ String shortTime(Duration d) {
 List<MatchProblem> officialsProblems(Fixture f, MatchOfficials? officials) => [
   if (officials == null || !officials.hasReferee)
     MatchProblem(ProblemKind.noReferee, f)
-  else if (liveLogPlace(officials) == null)
+  else if (liveLogPlace(officials) == OfficialPlace.referee)
     MatchProblem(ProblemKind.noBench, f),
   for (final MapEntry(key: place, value: who)
       in (officials?.places ?? const {}).entries)

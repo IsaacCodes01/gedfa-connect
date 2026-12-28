@@ -100,10 +100,11 @@ class _CommissionerReportScreenState
     fallback: _fallback,
     now: widget.now ?? ref.watch(minuteProvider),
     early: CommissionerForm.opensBefore,
-    isMine: (o, uid) => o[OfficialPlace.commissioner]?.uid == uid,
+    isMine: (o, uid) => o.doesCommissionerJobs(uid),
     notMine: (
       'Only the commissioner',
-      "The match's commissioner writes this report.",
+      "The match's commissioner writes this report, or the referee when "
+          'there is none.',
     ),
     builder: _asked,
   );
@@ -179,7 +180,7 @@ class _CommissionerReportScreenState
       refereeReport: facts.refereeReport,
     );
     if (_signing && form.isComplete && form.canSend(now)) {
-      return _readAndSign(form, facts, officials[OfficialPlace.commissioner]!);
+      return _readAndSign(form, facts, officials.commissionerDuty!);
     }
     final wide = screenSizeOf(context) == ScreenSize.expanded;
     final onList = wide || (_section == null && !_fromApp);
@@ -412,7 +413,7 @@ class _CommissionerReportScreenState
   Widget _readAndSign(
     CommissionerForm form,
     CommissionerFacts facts,
-    AppointedOfficial me,
+    ({OfficialPlace place, AppointedOfficial person}) me,
   ) {
     final signedAt = _signedAt;
     return PopScope(
@@ -430,7 +431,7 @@ class _CommissionerReportScreenState
         button: FilledButton(
           onPressed: signedAt == null
               ? null
-              : () => _send(form.fixture, form.whole, me.name, signedAt),
+              : () => _send(form.fixture, form.whole, me.person.name, signedAt),
           child: OneLine(
             Text(
               signedAt == null ? 'Sign at the bottom first' : 'Send to GEDFA',
@@ -441,7 +442,8 @@ class _CommissionerReportScreenState
           CommissionerPaper(
             form: form,
             facts: facts,
-            name: me.name,
+            name: me.person.name,
+            role: me.place.label.toLowerCase(),
             signedAt: signedAt,
             onSign: () =>
                 setState(() => _signedAt = widget.now ?? DateTime.now()),
@@ -535,6 +537,12 @@ class _CommissionerReportScreenState
               form: CommissionerForm.signed(f, sent?.report ?? draft!),
               facts: facts,
               name: sent?.writerName ?? draft?.signedBy ?? '',
+              role:
+                  (sent?.place ??
+                          facts.officials?.commissionerDuty?.place ??
+                          OfficialPlace.commissioner)
+                      .label
+                      .toLowerCase(),
               signedAt: signedAt,
             )
           else

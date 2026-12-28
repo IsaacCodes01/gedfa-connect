@@ -498,7 +498,17 @@ void main() {
         const Size(360, 3200),
         Brightness.light,
         officials: {
-          id: MatchOfficials(fixtureId: id, places: {place: me}),
+          // With a commissioner: without one the referee does it all (4d8)
+          id: MatchOfficials(
+            fixtureId: id,
+            places: {
+              OfficialPlace.commissioner: const AppointedOfficial(
+                uid: 'f1',
+                name: 'Kwesi Arthur',
+              ),
+              place: me,
+            },
+          ),
         },
         log: log,
       );
@@ -731,23 +741,33 @@ void main() {
       expect(find.text('Check players'), findsOneWidget);
     });
 
-    testWidgets('the referee of the match gets no Check players', (
+    testWidgets('the referee gets Check players only with no commissioner', (
       tester,
     ) async {
-      await pump(
-        tester,
-        const MatchDetailsScreen(fixtureId: 'live', isOfficial: true),
-        const Size(360, 3600),
-        Brightness.light,
-        officials: {
-          ...mine,
-          'live': const MatchOfficials(
-            fixtureId: 'live',
-            places: {OfficialPlace.referee: me},
-          ),
-        },
-      );
-      expect(find.text('Check players'), findsNothing);
+      const other = AppointedOfficial(uid: 'f1', name: 'Kwesi Arthur');
+      for (final alone in [false, true]) {
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          const MatchDetailsScreen(fixtureId: 'live', isOfficial: true),
+          const Size(360, 3600),
+          Brightness.light,
+          officials: {
+            ...mine,
+            'live': MatchOfficials(
+              fixtureId: 'live',
+              places: {
+                OfficialPlace.referee: me,
+                if (!alone) OfficialPlace.commissioner: other,
+              },
+            ),
+          },
+        );
+        expect(
+          find.text('Check players'),
+          alone ? findsOneWidget : findsNothing,
+        );
+      }
     });
 
     for (final b in Brightness.values) {

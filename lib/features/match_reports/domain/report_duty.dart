@@ -29,10 +29,15 @@ String leftOrLate(DateTime dueAt, DateTime now) {
 class ReportDuty {
   const ReportDuty(this.fixture, {required AppointedOfficial referee})
     : person = referee,
-      place = OfficialPlace.referee;
+      place = OfficialPlace.referee,
+      isCommissioner = false;
 
-  const ReportDuty.commissioner(this.fixture, this.person)
-    : place = OfficialPlace.commissioner;
+  /// [place]: the referee, when the match has no commissioner (4d8).
+  const ReportDuty.commissioner(
+    this.fixture,
+    this.person, {
+    this.place = OfficialPlace.commissioner,
+  }) : isCommissioner = true;
 
   final Fixture fixture;
 
@@ -40,7 +45,13 @@ class ReportDuty {
   final AppointedOfficial person;
   final OfficialPlace place;
 
-  bool get isCommissioner => place == OfficialPlace.commissioner;
+  /// The commissioner's report, not the referee's match report.
+  final bool isCommissioner;
+
+  /// "referee", "commissioner"; a referee alone owes two, so it says which.
+  String get role => isCommissioner && place == OfficialPlace.referee
+      ? "referee, for the commissioner's report"
+      : place.label.toLowerCase();
 
   static const soon = Duration(hours: 3);
 
@@ -86,12 +97,12 @@ class ReportDuty {
     String? only,
   }) => [
     for (final f in fixtures)
-      if (officials[f.id]?[OfficialPlace.commissioner] case final who?
+      if (officials[f.id]?.commissionerDuty case (:final place, :final person)?
           when f.isPlayed(now) &&
               !sent.contains(f.id) &&
-              (only == null || who.uid == only) &&
+              (only == null || person.uid == only) &&
               settings.asksCommissionerReport(f.category, f.kickoffAt!))
-        ReportDuty.commissioner(f, who),
+        ReportDuty.commissioner(f, person, place: place),
   ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
 
   /// The writer's reminders so far (Isaac): after the match, with 3 hours
@@ -132,7 +143,7 @@ class ReportDuty {
               ? NotificationKind.commissionerLateFa
               : NotificationKind.reportLateFa,
           dueAt,
-          '$match, ${person.name}, ${place.label.toLowerCase()}. It was due '
+          '$match, ${person.name}, $role. It was due '
               '$dueText.',
           'fa',
         )

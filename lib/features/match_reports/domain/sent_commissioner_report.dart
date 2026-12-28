@@ -1,6 +1,7 @@
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 
 /// Where a sent commissioner's report is. The FA marks it as read, or sends
 /// it back to be corrected (4d5).
@@ -18,6 +19,7 @@ class SentCommissionerReport {
     required this.writerName,
     required this.signedAt,
     this.writerId = '',
+    this.place = OfficialPlace.commissioner,
     this.sentAt,
     this.returnReason,
     this.returnedAt,
@@ -31,6 +33,9 @@ class SentCommissionerReport {
 
   /// Never marked as read by themselves (4d5).
   final String writerId;
+
+  /// The referee, when the match had no commissioner (4d8).
+  final OfficialPlace place;
 
   /// The phone's clock: signed in time is in time, also when the signal
   /// comes later (as for the referee's report).

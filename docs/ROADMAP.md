@@ -346,7 +346,7 @@ Fixtures, appointments and the referee's screens were done in Phase 3 (3.0, 3.5)
   - [x] **C** A photo or logo is never empty while it loads; a picture to share waits for the real ones *(done 27 Dec 2026)*
   - [x] **A** Clean sheets in My team's players list and on "Our players" *(done 27 Dec 2026)*
   - [x] **B** A picture per stat for the team's own players *(done 27 Dec 2026)*
-- [ ] **4d** Commissioner's report (FA only) (mockups approved 28 Dec 2026)
+- [x] **4d** Commissioner's report (FA only) (mockups approved 28 Dec 2026; done 28 Dec 2026)
   - [x] **4d1** League settings: Division and Juvenile switches for the commissioner's report and the signed sheet photo (rules)
   - [x] **4d2** Home ground: the optional registration step, Team profile, the reminder on Home (rules)
   - [x] **4d3** The form: nine sections, a draft on the phone, the "You are the commissioner" card *(done 28 Dec 2026)*
@@ -355,7 +355,7 @@ Fixtures, appointments and the referee's screens were done in Phase 3 (3.0, 3.5)
   - [x] **4d5** The FA: two tabs, Mark as read, Send it back, To read (rules) *(done 28 Dec 2026)*
   - [x] **4d6** The 24 hours: reminders, late reports, Call and Remind (rules) *(done 28 Dec 2026)*
   - [x] **4d7** The group photo when a face doesn't match (Firestore and Storage rules) *(done 28 Dec 2026)*
-  - [ ] **4d8** A referee alone: the live log after each half, then both reports; Check players when there is no commissioner (rules)
+  - [x] **4d8** A referee alone: the live log after each half, then both reports; Check players when there is no commissioner (rules) *(done 28 Dec 2026)*
 - [ ] **4e** Protests and referee complaints: club screen, FA screen, the other club's answer, hearing, decision, appeal, fees and refund, time limits with public holidays
 - [ ] **Season records** (Isaac, 8 Nov 2026), one screen for everyone (FA and teams): standings and stats of this season and **past seasons** (top scorers, assists, clean sheets, best attack and defence …), and the **winners of every cup and Gala** by season; a cup's page shows who won it before. Mockup first
 
@@ -445,6 +445,7 @@ Work backwards from the GEDFA season start date to decide what the pilot must co
 | 12 Oct 2026 | Renamed to GEDFA Connect; dev/prod projects created |
 | 13 Oct 2026 | Phase 0 complete; added 0.8 design foundation, 1.0 emulators, 1.1a toasts/connectivity/responsive; invite-only roles (2.6); FA announcements (2.7); new Phase 5.5 League feed; navigation, connectivity and responsive standards; pre-pilot checklist |
 | 17 Oct 2026 | 1.1b, 1.2, 1.3 done; new 1.3b Competitions (Division / Juvenile, one registration per club); 1.4 split into Division first, Juvenile after GEDFA answers |
+| 28 Dec 2026 | **4d8 A referee alone**, and 4d is finished: with no commissioner the referee checks the players, takes the group photo and sends the commissioner's report too, without rating themselves; with no 4th official either, they also keep the live log, at half-time and at full time. One card on Match details shows the jobs in order, with one button at a time. The late lists, Call and Remind go to the referee then. Firestore rules changed, 597 tests |
 | 28 Dec 2026 | **4d7 The group photo**: when the commissioner records "Doesn't match", they and the player's club are asked for a photo of the referee, the opposing captain and the player, within a day of the final whistle. It waits on the phone without signal and goes by itself. The FA sees every photo with its sender on Match details, and a late one on Home and in Match reports with Call. Firestore and Storage rules changed, 592 + 6 tests |
 | 28 Dec 2026 | **A phone number for FA officials too** (Isaac): More › My profile, like the referees; so Call works when an FA official is the commissioner. Rules changed, 586 tests |
 | 28 Dec 2026 | **4d6 The 24 hours for the commissioner's report**: the same reminders as the referee's (after the match, 3 hours left, late) in the bell and on the referee's Home; the FA sees late ones on Home, in Match reports, on Match details and on the Commissioner tab (red dot), with Call and Remind. Nothing is called late when the list didn't open. An FA official isn't called or reminded about their own. Rules changed, 585 tests |

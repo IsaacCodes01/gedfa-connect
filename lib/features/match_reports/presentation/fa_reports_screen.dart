@@ -74,7 +74,7 @@ class FaReportsScreen extends ConsumerWidget {
               fixture: d.fixture,
               line:
                   '${d.person.uid == uid ? 'You' : d.person.name}, '
-                  '${d.place.label.toLowerCase()}, '
+                  '${d.role}, '
                   '${d.left(now)}',
               tone: AccentTone.red,
               end: d.person.uid == uid

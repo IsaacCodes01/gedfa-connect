@@ -181,7 +181,34 @@ void main() {
       );
       expect(owed(after(3), only: 'r1'), hasLength(1));
       expect(owed(after(3), only: 'r9'), isEmpty);
-      expect(owed(after(3), officials: {'m1': _with('m1')}), isEmpty);
+      expect(
+        owed(after(3), officials: {'m1': const MatchOfficials(fixtureId: 'm1')}),
+        isEmpty,
+      );
+    });
+
+    test('no commissioner: the referee owes it, and it says which (4d8)', () {
+      const alone = MatchOfficials(
+        fixtureId: 'm1',
+        places: {
+          OfficialPlace.referee: AppointedOfficial(uid: 'r1', name: 'Kwame A'),
+        },
+      );
+      final f = _match('m1');
+      final d = ReportDuty.commissionersOf(
+        [f],
+        {'m1': alone},
+        f.kickoffAt!.add(const Duration(hours: 27)),
+        settings: LeagueSettings(
+          commissionerSpells: {f.category: ReportSpell(from: DateTime(2026))},
+        ),
+        sent: const {},
+        only: 'r1',
+      ).single;
+      expect((d.isCommissioner, d.person.uid), (true, 'r1'));
+      expect(d.role, "referee, for the commissioner's report");
+      final note = d.lateNote(f.kickoffAt!.add(const Duration(hours: 27)))!;
+      expect(note.names.single, contains(d.role));
     });
 
     test('only where the switch was on at kick-off', () {

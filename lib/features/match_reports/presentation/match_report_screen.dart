@@ -2,6 +2,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/app/routes.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
@@ -106,19 +113,32 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && _before.isNotEmpty) _back();
         },
-        child: _report(context, f, now, officials[OfficialPlace.referee]!.name),
+        child: _report(context, f, now, officials),
       ),
     );
   }
 
-  Widget _report(BuildContext context, Fixture f, DateTime now, String myName) {
+  Widget _report(
+    BuildContext context,
+    Fixture f,
+    DateTime now,
+    MatchOfficials officials,
+  ) {
+    final me = officials[OfficialPlace.referee]!;
+    final myName = me.name;
     final draft = ref.watch(reportDraftProvider(f.id));
     final sentRead = ref.watch(sentReportProvider(f.id));
     final sent = sentRead.value;
     final signedHere = draft.report?.signedAt;
     // Signed: on its way, or with GEDFA. Locked (Isaac, 25 Dec 2026).
     if (signedHere != null || (sent != null && !sent.isReturned)) {
-      return _sent(f, draft.report, signedHere == null ? sent : null);
+      return _sent(
+        f,
+        draft.report,
+        signedHere == null ? sent : null,
+        officials,
+        now,
+      );
     }
     if (!sentRead.hasValue) {
       return Scaffold(
@@ -146,7 +166,11 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         : withNotes(sent.report, notes);
     final logRead = ref.watch(liveLogProvider(f.id));
     // A report sent back is the referee's own: the log has had its say
-    final log = switch (logRead.value) {
+    // One's own (a referee alone, 4d8): with what still waits on this phone
+    final written = isLiveLogger(officials, me.uid)
+        ? ref.watch(liveLogWriterProvider(f.id)).log
+        : logRead.value;
+    final log = switch (written) {
       final l? when !l.isEmpty && sent == null => l,
       _ => null,
     };
@@ -504,7 +528,13 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
     await ref.read(reportSenderProvider(f.id).notifier).send();
   }
 
-  Widget _sent(Fixture f, MatchReport? draft, SentReport? sent) {
+  Widget _sent(
+    Fixture f,
+    MatchReport? draft,
+    SentReport? sent,
+    MatchOfficials officials,
+    DateTime now,
+  ) {
     // Listening sends it (again), and clears the draft when GEDFA has it
     final refused = ref.watch(reportSenderProvider(f.id));
     final report = sent?.report ?? draft!;
@@ -512,6 +542,11 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         ? null
         : ref.watch(reportNotesProvider(f.id)).value;
     final (home, away) = report.score();
+    final due = SentReport.dueAt(
+      f,
+      finalWhistle: report.end.times[ReportTime.finalWhistle],
+    );
+    final next = !refused && _owesCommissioners(f, officials, now);
     return ReportStepPage(
       key: const ValueKey('sent'),
       appBar: GedfaAppBar(
@@ -556,6 +591,7 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
               ],
             )
           : FilledButton(
+              style: next ? softButtonStyle(context) : null,
               onPressed: () => context.goBack(_fallback),
               child: const Text('Back to the match'),
             ),
@@ -565,11 +601,9 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
           signedAt: sent?.signedAt ?? draft!.signedAt!,
           sent: sent,
           refused: refused,
-          dueAt: SentReport.dueAt(
-            f,
-            finalWhistle: report.end.times[ReportTime.finalWhistle],
-          ),
+          dueAt: due,
         ),
+        if (next) _AlsoCommissioners(fixture: f, due: due),
         const SizedBox(height: 8),
         ReportPaper(
           fixture: f,
@@ -579,6 +613,22 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
         ),
       ],
     );
+  }
+
+  /// No commissioner: the referee sends that report too, where the
+  /// chairman's switch was on (4d8). Not known = not said.
+  bool _owesCommissioners(Fixture f, MatchOfficials officials, DateTime now) {
+    final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+    final settings = ref.watch(leagueSettingsProvider).value;
+    if (!officials.isRefereeAlone(uid) ||
+        !(settings?.asksCommissionerReport(f.category, f.kickoffAt!) ??
+            false)) {
+      return false;
+    }
+    final there = ref.watch(sentCommissionerReportProvider(f.id));
+    return there.hasValue &&
+        there.value == null &&
+        ref.watch(commissionerDraftProvider(f.id)).report?.signedAt == null;
   }
 
   /// How many halves are over: their closing line, with the added time.
@@ -606,4 +656,47 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
     }
     return over.clamp(0, clock.edges.length);
   }
+}
+
+/// Under "Sent to GEDFA" (mockup 4d, CR4): a referee alone has one more
+/// report to write.
+class _AlsoCommissioners extends StatelessWidget {
+  const _AlsoCommissioners({required this.fixture, required this.due});
+
+  final Fixture fixture;
+  final DateTime due;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: DashboardCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'This match had no commissioner',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "So you send the commissioner's report too: "
+            '${ReportSection.counted.length} short sections. Send it by '
+            '${sentWhen(due)}.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () =>
+                context.open(Routes.refereeCommissionerReport(fixture.id)),
+            child: const OneLine(Text("Write the commissioner's report")),
+          ),
+        ],
+      ),
+    ),
+  );
 }

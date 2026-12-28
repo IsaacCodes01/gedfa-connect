@@ -37,6 +37,8 @@ import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart'
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/commissioner_report_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/live_log_screen.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/read_only_screens.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/commissioner_card.dart';
@@ -303,6 +305,7 @@ void main() {
     DateTime? now,
     MatchOfficials officials = _all,
     CommissionerReport? draft,
+    String draftOf = 'c1',
     HomeGround? ground = _ground,
     MatchPlayerChecks? checks,
     Fixture? fixture,
@@ -327,7 +330,9 @@ void main() {
     final f = fixture ?? _match();
     SharedPreferences.setMockInitialValues({
       if (draft != null)
-        CommissionerDraftNotifier.keyFor('c1', 'm1'): jsonEncode(draft.toMap()),
+        CommissionerDraftNotifier.keyFor(draftOf, 'm1'): jsonEncode(
+          draft.toMap(),
+        ),
     });
     prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(const SizedBox());
@@ -846,7 +851,7 @@ void main() {
     await pump(
       tester,
       report,
-      officials: _all.withPlace(OfficialPlace.referee, _me),
+      officials: _all.withPlace(OfficialPlace.fourth, _me),
     );
     expect(find.text('Only the commissioner'), findsOneWidget);
   });
@@ -1788,6 +1793,273 @@ void main() {
         officials: _all.withPlace(OfficialPlace.commissioner, null),
       );
       expect(find.text('You are the commissioner'), findsNothing);
+    });
+  });
+
+  // ---------- No commissioner: the referee does it all (4d8) ----------
+
+  group('a referee alone', () {
+    const me = AppUser(
+      uid: 'r1',
+      role: UserRole.referee,
+      displayName: 'Kwame Addo',
+    );
+    const only = MatchOfficials(
+      fixtureId: 'm1',
+      places: {
+        OfficialPlace.referee: AppointedOfficial(uid: 'r1', name: 'Kwame Addo'),
+      },
+    );
+    const none = MatchPlayerChecks(fixtureId: 'm1');
+    final sentMatch = _match(
+      result: const MatchResult(score: (home: 1, away: 0)),
+    );
+    FakeReports theirs() => FakeReports(
+      SentReport(
+        report: _referee(),
+        status: ReportStatus.submitted,
+        refereeName: 'Kwame Addo',
+        signedAt: _at(17, 20),
+        sentAt: _at(17, 20),
+      ),
+    );
+    LiveLog logged(LiveStage stage) => LiveLog(
+      events: {for (final e in _referee().events) e.id: e},
+      stage: stage,
+      byName: 'Kwame Addo',
+      place: OfficialPlace.referee,
+    );
+    Widget Function(DateTime) card(Fixture f) =>
+        (now) => Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: CommissionerCard(fixture: f, now: now, isFa: false),
+          ),
+        );
+    Finder button(String text) => find.widgetWithText(FilledButton, text);
+    void oneButton(String text) {
+      expect(button(text), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
+    }
+
+    testWidgets('the jobs in order, one button at a time', (tester) async {
+      Future<void> at(
+        DateTime now, {
+        MatchPlayerChecks? checks,
+        LiveLog? log,
+        Fixture? f,
+        FakeReports? reports,
+        double width = 375,
+        Brightness look = Brightness.light,
+      }) => pump(
+        tester,
+        card(f ?? _match()),
+        now: now,
+        user: me,
+        officials: only,
+        checks: checks,
+        logs: FakeLiveLogs(log),
+        fixture: f,
+        reports: reports,
+        width: width,
+        brightness: look,
+      );
+      // Long before: the FA may still appoint someone
+      await at(_at(12, 30), checks: none);
+      expect(find.byType(CommissionerCard), findsOneWidget);
+      expect(find.textContaining('You are'), findsNothing);
+      await at(_at(14, 10), checks: none);
+      expect(find.text('You are the only official'), findsOneWidget);
+      oneButton('Check players');
+      await _photo(tester, 'alone-check');
+      await at(_at(15, 50));
+      oneButton('Open the live log');
+      expect(
+        find.text('Fill it in at half-time and at full time'),
+        findsOneWidget,
+      );
+      expect(find.text('After the match'), findsOneWidget);
+      expect(find.text('Next, when the match report is sent'), findsOneWidget);
+      await _photo(tester, 'alone-half-time');
+      // Full time in the log, before 2 hours are over
+      await at(_at(16, 57), log: logged(LiveStage.finished));
+      oneButton('Check the report');
+      expect(
+        find.text('Filled from your live log. Send it by Sun 10 Jan, 5:00 pm'),
+        findsOneWidget,
+      );
+      await _photo(tester, 'alone-after');
+      await at(_at(17, 30));
+      oneButton('Write the report');
+      expect(find.textContaining('from your notes'), findsOneWidget);
+      await at(
+        _at(17, 30),
+        f: sentMatch,
+        reports: theirs(),
+        log: logged(LiveStage.finished),
+      );
+      oneButton('Write the report');
+      expect(find.text('Done'), findsNWidgets(2));
+      expect(find.text("The referee's match report"), findsNothing);
+      await _photo(tester, 'alone-sent');
+      await at(
+        _at(17, 30),
+        f: sentMatch,
+        reports: theirs(),
+        width: 320,
+        look: Brightness.dark,
+      );
+      await _photo(tester, 'alone-sent-320-dark');
+    });
+
+    testWidgets('assistants or a 4th official are there: theirs stays theirs', (
+      tester,
+    ) async {
+      final noCommissioner = _all.withPlace(OfficialPlace.commissioner, null);
+      await pump(
+        tester,
+        card(_match()),
+        now: _at(15, 10),
+        user: me,
+        officials: noCommissioner,
+      );
+      expect(
+        find.text('You are the referee, with no commissioner'),
+        findsOneWidget,
+      );
+      expect(find.text('Yaw Mensah, 4th official, keeps it'), findsOneWidget);
+      expect(find.text('Not here?'), findsOneWidget);
+      expect(button('Open the live log'), findsNothing);
+      // The switch is off: three jobs
+      await pump(
+        tester,
+        card(_match()),
+        now: _at(15, 10),
+        user: me,
+        officials: only,
+        on: false,
+      );
+      expect(find.text("Commissioner's report"), findsNothing);
+      // With a commissioner none of it is the referee's
+      await pump(tester, card(_match()), now: _at(15, 10), user: me);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Players check'), findsNothing);
+    });
+
+    testWidgets('the live log, all of it at full time, then the report', (
+      tester,
+    ) async {
+      final logs = FakeLiveLogs(logged(LiveStage.halfTime));
+      Widget screen(DateTime now) => LiveLogScreen(fixtureId: 'm1', now: now);
+      await pump(
+        tester,
+        screen,
+        user: me,
+        officials: only,
+        now: _at(16, 58),
+        logs: logs,
+      );
+      expect(find.text('Referee · Matchday 7'), findsOneWidget);
+      await tester.tap(button('Start the second half'));
+      await tester.pumpAndSettle();
+      // Not now: it began long ago, and the report asks when
+      expect(logs.server!.stage, LiveStage.second);
+      expect(logs.server!.secondHalfAt, isNull);
+      final early = FakeLiveLogs(logged(LiveStage.halfTime));
+      await pump(
+        tester,
+        screen,
+        user: me,
+        officials: only,
+        now: _at(16, 2),
+        logs: early,
+      );
+      await tester.tap(button('Start the second half'));
+      await tester.pumpAndSettle();
+      expect(early.server!.secondHalfAt, _at(16, 2));
+      await pump(
+        tester,
+        screen,
+        user: me,
+        officials: only,
+        now: _at(16, 58),
+        logs: FakeLiveLogs(logged(LiveStage.finished)),
+      );
+      expect(button('Finished. Check the report'), findsOneWidget);
+    });
+
+    testWidgets("the match report is sent: the commissioner's is next", (
+      tester,
+    ) async {
+      Widget screen(DateTime now) =>
+          MatchReportScreen(fixtureId: 'm1', now: now);
+      await pump(
+        tester,
+        screen,
+        user: me,
+        officials: only,
+        fixture: sentMatch,
+        reports: theirs(),
+        height: 900,
+      );
+      expect(find.text('This match had no commissioner'), findsOneWidget);
+      expect(
+        find.text(
+          "So you send the commissioner's report too: 8 short sections. Send "
+          'it by Sun 10 Jan, 4:56 pm.',
+        ),
+        findsOneWidget,
+      );
+      expect(button("Write the commissioner's report"), findsOneWidget);
+      await _photo(tester, 'alone-report-sent');
+      for (final (officials, on) in [(_all, true), (only, false)]) {
+        await pump(
+          tester,
+          screen,
+          user: me,
+          officials: officials,
+          on: on,
+          fixture: sentMatch,
+          reports: theirs(),
+          height: 900,
+        );
+        expect(find.text('This match had no commissioner'), findsNothing);
+      }
+    });
+
+    testWidgets('they write, sign and send it as the referee', (tester) async {
+      final desk = FakeCommissionerReports();
+      final form = CommissionerForm(
+        fixture: _match(),
+        report: const CommissionerReport(),
+        officials: only,
+        writerUid: 'r1',
+      );
+      final asked = ReportSection.values.expand(form.asks);
+      expect(asked, isNot(contains(Ask.referee)));
+      expect(asked, contains(Ask.control));
+      final full = _full();
+      await pump(
+        tester,
+        report,
+        user: me,
+        officials: only,
+        fixture: sentMatch,
+        reports: theirs(),
+        mine: desk,
+        draft: full,
+        draftOf: 'r1',
+        height: 3400,
+      );
+      await tapText(tester, 'Read and sign');
+      await tester.tap(find.text('Tap here to sign'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Kwame Addo, referee'), findsOneWidget);
+      await tapText(tester, 'Send to GEDFA');
+      expect(desk.sent, hasLength(1));
+      expect(desk.server!.place, OfficialPlace.referee);
+      expect(desk.server!.writerId, 'r1');
+      expect(desk.sent.single.rated, isEmpty);
     });
   });
 

@@ -37,7 +37,8 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 
 /// Does this match have a commissioner's report: one was sent, or one is
-/// owed (the switch was on at kick-off and a commissioner is appointed)?
+/// owed (the switch was on at kick-off, and there is a commissioner, or a
+/// referee alone)?
 /// Null = not known yet.
 final hasCommissionerReportProvider = Provider.autoDispose
     .family<bool?, Fixture>((ref, f) {
@@ -54,7 +55,7 @@ final hasCommissionerReportProvider = Provider.autoDispose
       return kickoff != null &&
           (settings.value?.asksCommissionerReport(f.category, kickoff) ??
               false) &&
-          officials.value?[OfficialPlace.commissioner] != null;
+          officials.value?.commissionerDuty != null;
     });
 
 /// The FA reads the commissioner's report (4d5, mockups CR5 A and FM5):
@@ -288,9 +289,14 @@ class _NotSent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final who = ref
         .watch(matchOfficialsProvider(fixture.id))
-        .value?[OfficialPlace.commissioner];
+        .value
+        ?.commissionerDuty;
     if (who != null) {
-      final duty = ReportDuty.commissioner(fixture, who);
+      final duty = ReportDuty.commissioner(
+        fixture,
+        who.person,
+        place: who.place,
+      );
       if (duty.isLate(ref.watch(minuteProvider))) {
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -308,7 +314,7 @@ class _NotSent extends ConsumerWidget {
       icon: Icons.fact_check_outlined,
       title: 'Waiting for the report',
       message:
-          '${who == null ? 'The commissioner' : '${who.name}, commissioner,'} '
+          '${who == null ? 'The commissioner' : '${who.person.name}, ${who.place.label.toLowerCase()},'} '
           'has until ${sentWhen(SentReport.dueAt(fixture))}.',
     );
   }
@@ -353,7 +359,7 @@ class LateCommissioner extends ConsumerWidget {
                       ),
                       TextSpan(
                         text:
-                            '${own ? 'You are the commissioner' : '${duty.person.name}, commissioner'}. '
+                            '${own ? 'You are the ${duty.place.label.toLowerCase()}' : '${duty.person.name}, ${duty.place.label.toLowerCase()}'}. '
                             'It was due ${duty.dueText}.',
                       ),
                     ],
@@ -434,7 +440,8 @@ class _Answers extends ConsumerWidget {
                   text:
                       '${late_ ? 'Signed ' : ''}${sentWhen(sent.signedAt)} by '
                       '${own ? 'you, ' : ''}${sent.writerName}.'
-                      '${own ? ' Written by an FA official.' : ''}',
+                      '${own ? ' Written by an FA official.' : ''}'
+                      '${sent.place == OfficialPlace.referee ? ' The referee wrote it: there was no commissioner.' : ''}',
                 ),
               ],
             ),
@@ -646,11 +653,11 @@ class FaCommissionerCard extends ConsumerWidget {
     final read = ref.watch(sentCommissionerReportProvider(f.id));
     final sent = read.value;
     final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
-    final who = ref
-        .watch(matchOfficialsProvider(f.id))
-        .value?[OfficialPlace.commissioner];
+    final who = ref.watch(matchOfficialsProvider(f.id)).value?.commissionerDuty;
     final waiting = sent != null && sent.isWaiting && sent.writerId != uid;
-    final duty = who == null ? null : ReportDuty.commissioner(f, who);
+    final duty = who == null
+        ? null
+        : ReportDuty.commissioner(f, who.person, place: who.place);
     final late_ = sent == null && read.hasValue && (duty?.isLate(now) ?? false);
     const label = OneLine(Text("Read the commissioner's report"));
     void open() =>
@@ -679,7 +686,7 @@ class FaCommissionerCard extends ConsumerWidget {
               Text(
                 switch (sent) {
                   null =>
-                    '${who?.name ?? 'The commissioner'} has until '
+                    '${who?.person.name ?? 'The commissioner'} has until '
                         '${sentWhen(SentReport.dueAt(f))}.',
                   SentCommissionerReport(isReturned: true) =>
                     'Sent back to ${sent.writerName}: '

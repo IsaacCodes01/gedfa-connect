@@ -52,7 +52,7 @@ void main() {
     const fourth = AppointedOfficial(uid: 'u4', name: 'Nii Boateng');
     const com = AppointedOfficial(uid: 'uc', name: 'Esi Owusu');
     const ref = AppointedOfficial(uid: 'ur', name: 'Kwame Addo');
-    test('the 4th official; the commissioner only when there is none', () {
+    test('the 4th official, else the commissioner, else the referee (4d8)', () {
       const both = MatchOfficials(
         fixtureId: 'm1',
         places: {
@@ -71,7 +71,15 @@ void main() {
         fixtureId: 'm1',
         places: {OfficialPlace.referee: ref},
       );
-      expect(isLiveLogger(alone, 'ur'), isFalse);
+      expect(isLiveLogger(alone, 'ur'), isTrue);
+      expect(liveLogPlace(alone), OfficialPlace.referee);
+      expect(alone.isRefereeAlone('ur'), isTrue);
+      expect(both.isRefereeAlone('ur'), isFalse);
+      expect(both.commissionerDuty!.person.uid, 'uc');
+      expect(
+        const MatchOfficials(fixtureId: 'm1').doesCommissionerJobs(null),
+        isFalse,
+      );
       expect(isLiveLogger(null, 'u4'), isFalse);
     });
 

@@ -15,6 +15,7 @@ import 'package:gedfa_connect/features/league/data/league_settings_repository.da
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
@@ -34,6 +35,9 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.
 ///
 /// It takes the place of the players check card (3.6b) and of the
 /// commissioner's live log card (4a2).
+///
+/// A referee with no commissioner does these jobs too, next to their own
+/// match report (4d8, mockup FM5): the same card, numbered, in order.
 class CommissionerCard extends ConsumerWidget {
   const CommissionerCard({
     super.key,
@@ -51,7 +55,14 @@ class CommissionerCard extends ConsumerWidget {
     final f = fixture;
     final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
     final officials = ref.watch(matchOfficialsProvider(f.id)).value;
-    if (uid == null || officials?[OfficialPlace.commissioner]?.uid != uid) {
+    if (uid == null ||
+        officials == null ||
+        !officials.doesCommissionerJobs(uid)) {
+      return const SizedBox.shrink();
+    }
+    final alone = officials.isRefereeAlone(uid);
+    // The FA may still appoint a commissioner: not said long before
+    if (alone && f.isScheduled && !CommissionerForm.isOpen(f, now)) {
       return const SizedBox.shrink();
     }
     final facts =
@@ -65,8 +76,9 @@ class CommissionerCard extends ConsumerWidget {
     final jobs = [
       check,
       if (f.isScheduled) ...[
-        _log(context, ref, officials!, uid),
-        ?_report(context, ref, officials, uid, facts),
+        _log(context, ref, officials, uid, alone: alone),
+        if (alone) _matchReport(context, ref, officials, uid),
+        ?_report(context, ref, officials, uid, facts, alone: alone),
       ],
     ];
     // The log can't wait; else the first that has something to do
@@ -84,15 +96,27 @@ class CommissionerCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('You are the commissioner', style: title),
+                Text(
+                  !alone
+                      ? 'You are the commissioner'
+                      : officials.count == 1
+                      ? 'You are the only official'
+                      : 'You are the referee, with no commissioner',
+                  style: title,
+                ),
                 const SizedBox(height: 12),
-                for (final job in jobs) _JobRow(job, isMain: job == main),
+                for (final (i, job) in jobs.indexed)
+                  _JobRow(
+                    job,
+                    isMain: job == main,
+                    number: alone ? i + 1 : null,
+                  ),
               ],
             ),
           ),
         ),
-        if (f.isScheduled && (f.result != null || f.isPlayed(now)))
-          _refereesReport(context, ref, officials!, title),
+        if (!alone && f.isScheduled && (f.result != null || f.isPlayed(now)))
+          _refereesReport(context, ref, officials, title),
       ],
     );
   }
@@ -199,8 +223,9 @@ class CommissionerCard extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     MatchOfficials officials,
-    String uid,
-  ) {
+    String uid, {
+    required bool alone,
+  }) {
     final f = fixture;
     final fourth = officials[OfficialPlace.fourth];
     final mine = isLiveLogger(officials, uid);
@@ -249,26 +274,44 @@ class CommissionerCard extends ConsumerWidget {
     // Asked for only once it is open: before that there is nothing
     final synced = !open || ref.watch(liveLogWriterProvider(f.id)).isSynced;
     final online = ref.watch(isOnlineProvider).value ?? true;
-    final why = fourth == null
+    // Theirs at half-time and at full time, not from the bench
+    final log = alone && open
+        ? ref.watch(liveLogWriterProvider(f.id)).log
+        : null;
+    final finished = log?.isFinished ?? false;
+    final why = alone
+        ? fourth == null
+              ? ''
+              : "${fourth.name}, 4th official, isn't here. "
+        : fourth == null
         ? 'There is no 4th official: you keep it.'
         : "${fourth.name}, 4th official, isn't here: you keep it.";
     return _Job(
       icon: Icons.schedule_rounded,
       title: 'Live log',
       detail: closed
-          ? 'You kept it'
+          ? alone
+                ? 'Done'
+                : 'You kept it'
           : !open
-          ? '$why It opens at kick-off, ${formatTime(f.kickoffAt!)}'
+          ? alone
+                ? '${why}Fill it in at half-time and at full time'
+                : '$why It opens at kick-off, ${formatTime(f.kickoffAt!)}'
           : !online || !synced
           ? 'No signal. What you log is safe on this phone and syncs by '
                 'itself later'
+          : finished
+          ? 'Done'
+          : alone
+          ? '${why}Fill it in at half-time and at full time'
           : '$why Goals, cards, substitutions and added time',
-      done: closed,
-      now: open,
+      done: closed || finished,
+      // A referee may also write the report straight from their notes
+      now: open && !(alone && (finished || f.isPlayed(now))),
       // While they play; after that the check and the report are as urgent
       first: !f.isPlayed(now),
       action: 'Open the live log',
-      link: closed
+      link: closed || finished
           ? 'See'
           : open
           ? 'Open'
@@ -309,6 +352,85 @@ class CommissionerCard extends ConsumerWidget {
       ) ??
       false;
 
+  // ---------- A referee alone: the match report (4d8) ----------
+
+  _Job _matchReport(
+    BuildContext context,
+    WidgetRef ref,
+    MatchOfficials officials,
+    String uid,
+  ) {
+    final f = fixture;
+    const icon = Icons.history_edu_rounded, title = 'Match report';
+    if (!canWriteReport(f, now)) {
+      return const _Job(icon: icon, title: title, detail: 'After the match');
+    }
+    void openIt() => context.open(Routes.refereeMatchReport(f.id));
+    final draft = ref.watch(reportDraftProvider(f.id)).report;
+    final sent = ref.watch(sentReportProvider(f.id)).value;
+    if (draft?.signedAt != null) {
+      final refused = ref.watch(reportSenderProvider(f.id));
+      return _Job(
+        icon: icon,
+        title: title,
+        detail: refused
+            ? "GEDFA didn't take it. It is safe on this phone"
+            : 'Signed. It goes to GEDFA as soon as there is signal',
+        done: !refused,
+        now: refused,
+        action: 'See what to do',
+        link: 'See',
+        onTap: openIt,
+      );
+    }
+    if (sent != null) {
+      return _Job(
+        icon: icon,
+        title: title,
+        detail: sent.isReturned
+            ? 'The FA sent it back: "${sent.returnReason}"'
+            : sent.isApproved
+            ? 'Done. The FA has approved it'
+            : 'Done',
+        done: !sent.isReturned,
+        now: sent.isReturned,
+        action: 'Correct the report',
+        link: 'See',
+        onTap: openIt,
+      );
+    }
+    final mine = isLiveLogger(officials, uid);
+    final log = mine
+        ? ref.watch(liveLogWriterProvider(f.id)).log
+        : ref.watch(liveLogProvider(f.id)).value;
+    final filled = log != null && !log.isEmpty;
+    final over = f.isPlayed(now) || (log?.isFinished ?? false);
+    final due = SentReport.dueAt(f);
+    return _Job(
+      icon: icon,
+      title: title,
+      detail: !over
+          ? 'After the match'
+          : [
+              filled
+                  ? 'Filled from ${mine ? 'your' : 'the'} live log'
+                  : 'Fill it in from your notes',
+              now.isBefore(due)
+                  ? 'Send it by ${sentWhen(due)}'
+                  : 'It was due ${sentWhen(due)}. You can still send it',
+            ].join('. '),
+      now: over,
+      action: draft != null
+          ? 'Continue the report'
+          : filled
+          ? 'Check the report'
+          : 'Write the report',
+      // Also while they play: a match may be abandoned
+      link: 'Open',
+      onTap: openIt,
+    );
+  }
+
   // ---------- 3. The report (4d3, 4d4) ----------
 
   /// Null where the chairman hasn't switched it on.
@@ -317,8 +439,9 @@ class CommissionerCard extends ConsumerWidget {
     WidgetRef ref,
     MatchOfficials? officials,
     String uid,
-    CommissionerFacts facts,
-  ) {
+    CommissionerFacts facts, {
+    required bool alone,
+  }) {
     final f = fixture;
     final kickoff = f.kickoffAt;
     final settings = ref.watch(leagueSettingsProvider).value;
@@ -327,7 +450,8 @@ class CommissionerCard extends ConsumerWidget {
         !settings.asksCommissionerReport(f.category, kickoff)) {
       return null;
     }
-    const icon = Icons.description_outlined, title = 'Your report';
+    const icon = Icons.description_outlined;
+    final title = alone ? "Commissioner's report" : 'Your report';
     if (!CommissionerForm.isOpen(f, now)) {
       return _Job(
         icon: icon,
@@ -393,21 +517,31 @@ class CommissionerCard extends ConsumerWidget {
         : now.isBefore(due)
         ? '. Send it by ${sentWhen(due)}'
         : '. It was due ${sentWhen(due)}. You can still send it';
+    // A referee alone: the match report first
+    final waits =
+        alone &&
+        !now.isBefore(kickoff) &&
+        f.result == null &&
+        ref.watch(reportDraftProvider(f.id)).report?.signedAt == null;
     final progress =
         '${form.sectionsDone} of ${ReportSection.counted.length} sections done';
     return _Job(
       icon: icon,
       title: title,
-      detail: form.isComplete
+      detail: waits && draft == null
+          ? 'Next, when the match report is sent'
+          : form.isComplete
           ? form.canSend(now)
                 ? '$progress. Read it and sign$until'
                 : '$progress. Send it after the match'
           : draft != null
           ? '$progress$until'
+          : f.isPlayed(now) && alone
+          ? until.substring(2)
           : f.isPlayed(now)
           ? 'The ground, the crowd and the officials$until'
           : 'Arrivals and the pitch can go in now',
-      now: !form.isComplete || form.canSend(now),
+      now: !waits && (!form.isComplete || form.canSend(now)),
       action: form.isComplete
           ? 'Read and sign'
           : draft == null
@@ -456,10 +590,13 @@ class _Job {
 }
 
 class _JobRow extends StatelessWidget {
-  const _JobRow(this.job, {required this.isMain});
+  const _JobRow(this.job, {required this.isMain, this.number});
 
   final _Job job;
   final bool isMain;
+
+  /// The jobs of a referee alone go in this order; null = no numbers.
+  final int? number;
 
   @override
   Widget build(BuildContext context) {
@@ -473,7 +610,9 @@ class _JobRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 28,
-            child: job.done
+            child: number != null
+                ? _StepNumber(number!, done: job.done, now: isMain)
+                : job.done
                 ? Icon(
                     Icons.check_rounded,
                     size: 22,
@@ -549,6 +688,46 @@ class _JobRow extends StatelessWidget {
             TextButton(onPressed: tap, child: Text(label)),
         ],
       ),
+    );
+  }
+}
+
+/// 1, 2, 3 in a circle (mockup FM5): green with a tick when it is done,
+/// gold for the one to do now.
+class _StepNumber extends StatelessWidget {
+  const _StepNumber(this.number, {required this.done, required this.now});
+
+  final int number;
+  final bool done;
+  final bool now;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = done
+        ? AccentTone.green
+        : now
+        ? AccentTone.gold
+        : AccentTone.grey;
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tone.background(dark),
+        shape: BoxShape.circle,
+      ),
+      child: done
+          ? Icon(Icons.check_rounded, size: 16, color: tone.foreground(dark))
+          : Text(
+              '$number',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: tone.foreground(dark),
+              ),
+            ),
     );
   }
 }

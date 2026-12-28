@@ -15,6 +15,8 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/group_photos/data/group_photo_draft.dart';
 import 'package:gedfa_connect/features/group_photos/domain/group_photo.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 
 /// The group photos when a face doesn't match (4d7).
@@ -193,6 +195,18 @@ final groupPhotosProvider = StreamProvider.family<List<GroupPhoto>, String>((
   if (user == null) return Stream.value(const []);
   return ref.watch(groupPhotoRepositoryProvider).watchPhotos(askId, user);
 });
+
+/// "commissioner", or "referee" when the match has none (4d8).
+final photoAskerProvider = Provider.autoDispose.family<String, GroupPhotoAsk>(
+  (ref, ask) =>
+      ref
+              .watch(matchOfficialsProvider(ask.fixtureId))
+              .value
+              ?.placeOf(ask.commissionerId) ==
+          OfficialPlace.referee
+      ? 'referee'
+      : 'commissioner',
+);
 
 /// What I still owe, and (the FA) what is late.
 final myPhotoDutiesProvider = Provider<List<PhotoDuty>>(
