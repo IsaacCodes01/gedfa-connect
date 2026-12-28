@@ -613,6 +613,17 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Laptop: both reports side by side, no tabs
 - [ ] A match without the switch: "Review the report", one page as before
 
+**4d6 The 24 hours** (deploy the rules first; the switch on before kick-off, a commissioner appointed, no commissioner's report sent)
+- [ ] The commissioner's Home after the match: "Commissioner's report to write" with "Send it by ..." and the hours left; the bell says so too
+- [ ] With an answer already given the button says "Continue the report"
+- [ ] The card on Match details: "Send it by ..." after the match, "It was due ..." after 24 hours, and the report can still be sent
+- [ ] 26 hours after kick-off, FA Home: "1 commissioner's report is late" with Call; a tap opens the Commissioner tab, with a red dot
+- [ ] Match reports: the late row says "commissioner"
+- [ ] Remind: it says Reminded and rests 10 minutes; the commissioner's bell gets the note
+- [ ] The commissioner sends it: every late line goes; the FA reads "Sent late."
+- [ ] An FA official as commissioner: their own bell reminds them; no Call or Remind on their own
+- [ ] A match without the switch at kick-off: nothing about a commissioner's report
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

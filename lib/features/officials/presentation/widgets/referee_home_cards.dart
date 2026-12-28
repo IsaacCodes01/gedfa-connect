@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/navy_card.
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
@@ -861,7 +862,8 @@ class ReportToWriteCard extends ConsumerWidget {
   final ReportDuty? duty;
   final String? returned;
 
-  /// The commissioner's report came back, not the referee's (4d5).
+  /// The commissioner's report came back, not the referee's (4d5). A
+  /// [duty] says it itself.
   final bool commissioner;
 
   @override
@@ -869,6 +871,10 @@ class ReportToWriteCard extends ConsumerWidget {
     final f = fixture;
     final d = duty;
     final back = returned;
+    final commissioner = this.commissioner || (d != null && d.isCommissioner);
+    final started =
+        commissioner &&
+        ref.watch(commissionerDraftProvider(f.id)).report != null;
     final late_ = d != null && d.isLate(now);
     final score = f.result == null
         ? _score(ref.watch(liveLogProvider(f.id)).value, f)
@@ -889,7 +895,11 @@ class ReportToWriteCard extends ConsumerWidget {
                 ? "Your commissioner's report came back"
                 : 'Your match report came back'
           : late_
-          ? 'Your match report is late'
+          ? commissioner
+                ? "Your commissioner's report is late"
+                : 'Your match report is late'
+          : commissioner
+          ? "Commissioner's report to write"
           : 'Match report to write',
       detail: back != null
           ? '“$back”'
@@ -898,7 +908,11 @@ class ReportToWriteCard extends ConsumerWidget {
           : 'Send it by ${due()} · ${d!.left(now)}',
       button: _go(
         context,
-        back != null ? 'Correct the report' : 'Write the report',
+        back != null
+            ? 'Correct the report'
+            : started
+            ? 'Continue the report'
+            : 'Write the report',
         Icons.history_edu_rounded,
         commissioner
             ? Routes.refereeCommissionerReport(f.id)

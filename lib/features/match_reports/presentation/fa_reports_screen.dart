@@ -7,6 +7,7 @@ import 'package:gedfa_connect/core/layout/responsive.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
 import 'package:gedfa_connect/core/widgets/gedfa_app_bar.dart';
 import 'package:gedfa_connect/core/widgets/state_views.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
@@ -14,6 +15,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
 
 /// The match reports that need the FA (HT6), from the tile and the "Needs
 /// you" rows on Home: late ones first, then those to review and the
@@ -26,7 +28,18 @@ class FaReportsScreen extends ConsumerWidget {
     final fixtures = ref.watch(seasonFixturesProvider);
     final review = ref.watch(reportsToReviewProvider);
     final unread = ref.watch(reportsToReadProvider);
-    final late_ = ref.watch(lateReportsProvider);
+    final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+    // The two reports of a match stay together, the referee's first
+    final late_ = [
+      ...ref.watch(lateReportsProvider),
+      ...ref.watch(lateCommissionerReportsProvider),
+    ];
+    int first(ReportDuty a, ReportDuty b) => a.dueAt.compareTo(b.dueAt) != 0
+        ? a.dueAt.compareTo(b.dueAt)
+        : a.fixture.id != b.fixture.id
+        ? a.fixture.id.compareTo(b.fixture.id)
+        : a.place.index.compareTo(b.place.index);
+    late_.sort(first);
     final now = ref.watch(minuteProvider);
     final error = fixtures.error ?? review.error ?? unread.error;
     final Widget body;
@@ -36,7 +49,7 @@ class FaReportsScreen extends ConsumerWidget {
         onRetry: () => ref
           ..invalidate(seasonFixturesProvider)
           ..invalidate(reportsToReviewProvider)
-          ..invalidate(reportsToReadProvider),
+          ..invalidate(seasonCommissionerReportsProvider),
       );
     } else if (!fixtures.hasValue || !review.hasValue || !unread.hasValue) {
       body = const SkeletonList(message: 'Getting the reports…');
@@ -77,13 +90,25 @@ class FaReportsScreen extends ConsumerWidget {
                             _ReportRow(
                               fixture: d.fixture,
                               line:
-                                  '${d.referee.name}, referee, ${d.left(now)}',
+                                  '${d.person.uid == uid ? 'You' : d.person.name}, '
+                                  '${d.place.label.toLowerCase()}, '
+                                  '${d.left(now)}',
                               tone: AccentTone.red,
-                              end: CallPersonButton(
-                                person: d.referee,
-                                small: true,
-                              ),
-                              route: Routes.adminMatch(d.fixture.id),
+                              end: d.person.uid == uid
+                                  ? null
+                                  : CallPersonButton(
+                                      person: d.person,
+                                      small: true,
+                                      noPhone: d.isCommissioner
+                                          ? commissionerNoPhone
+                                          : null,
+                                    ),
+                              route: d.isCommissioner
+                                  ? Routes.adminReportReview(
+                                      d.fixture.id,
+                                      commissioner: true,
+                                    )
+                                  : Routes.adminMatch(d.fixture.id),
                             ),
                         ]),
                       ],

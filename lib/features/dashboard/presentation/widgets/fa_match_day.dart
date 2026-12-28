@@ -322,7 +322,7 @@ class _ProblemButtons extends ConsumerWidget {
         ],
       ),
       ProblemKind.lockedNoSheet => CallClubButton(team: p.team!),
-      ProblemKind.noSheet => _CallAndRemind(
+      ProblemKind.noSheet => CallAndRemind(
         call: CallClubButton(team: p.team!),
         kind: NotificationKind.sheetReminder,
         reminderKey: ReminderRepository.sheetKey(f.id, p.team!.id),
@@ -330,7 +330,7 @@ class _ProblemButtons extends ConsumerWidget {
         send: () =>
             ref.read(reminderRepositoryProvider).remindSheet(f, p.team!),
       ),
-      ProblemKind.reportLate => _CallAndRemind(
+      ProblemKind.reportLate => CallAndRemind(
         call: CallPersonButton(person: p.person!),
         kind: NotificationKind.reportReminder,
         reminderKey: ReminderRepository.reportKey(f.id, p.person!.uid),
@@ -346,14 +346,16 @@ class _ProblemButtons extends ConsumerWidget {
 
 /// Call and Remind side by side, and when the last reminder was. After a
 /// reminder the button rests for 10 minutes ([reminderRest]).
-class _CallAndRemind extends ConsumerStatefulWidget {
-  const _CallAndRemind({
+class CallAndRemind extends ConsumerStatefulWidget {
+  const CallAndRemind({
+    super.key,
     required this.call,
     required this.kind,
     required this.reminderKey,
     required this.who,
     required this.send,
     this.byApp,
+    this.stacked = false,
   });
 
   final Widget call;
@@ -363,11 +365,14 @@ class _CallAndRemind extends ConsumerStatefulWidget {
   final Future<void> Function() send;
   final DateTime? byApp;
 
+  /// Call as the big button, Remind small under it (4d6).
+  final bool stacked;
+
   @override
-  ConsumerState<_CallAndRemind> createState() => _CallAndRemindState();
+  ConsumerState<CallAndRemind> createState() => CallAndRemindState();
 }
 
-class _CallAndRemindState extends ConsumerState<_CallAndRemind> {
+class CallAndRemindState extends ConsumerState<CallAndRemind> {
   bool _busy = false;
 
   Future<void> _remind() async {
@@ -394,48 +399,52 @@ class _CallAndRemindState extends ConsumerState<_CallAndRemind> {
     if (last != null && last.isAfter(now)) now = last;
     final resting = isResting(last, now);
     final scheme = Theme.of(context).colorScheme;
+    final label = _busy
+        ? 'Sending…'
+        : resting
+        ? 'Reminded'
+        : 'Remind';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: widget.call),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                style: _button(context).copyWith(
-                  // Resting: it still reads as done, not as switched off
-                  backgroundColor: resting
-                      ? WidgetStatePropertyAll(scheme.primary)
-                      : null,
-                  foregroundColor: resting
-                      ? WidgetStatePropertyAll(scheme.onPrimary)
-                      : null,
-                  iconColor: resting
-                      ? WidgetStatePropertyAll(scheme.onPrimary)
-                      : null,
-                ),
-                onPressed: resting || _busy ? null : _remind,
-                icon: Icon(
-                  resting
-                      ? Icons.task_alt_rounded
-                      : Icons.notifications_active_rounded,
-                  size: 19,
-                ),
-                label: OneLine(
-                  Text(
-                    _busy
-                        ? 'Sending…'
-                        : resting
-                        ? 'Reminded'
-                        : 'Remind',
-                    style: _label,
+        if (widget.stacked) ...[
+          widget.call,
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: resting || _busy ? null : _remind,
+            child: Text(label),
+          ),
+        ] else
+          Row(
+            children: [
+              Expanded(child: widget.call),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  style: _button(context).copyWith(
+                    // Resting: it still reads as done, not as switched off
+                    backgroundColor: resting
+                        ? WidgetStatePropertyAll(scheme.primary)
+                        : null,
+                    foregroundColor: resting
+                        ? WidgetStatePropertyAll(scheme.onPrimary)
+                        : null,
+                    iconColor: resting
+                        ? WidgetStatePropertyAll(scheme.onPrimary)
+                        : null,
                   ),
+                  onPressed: resting || _busy ? null : _remind,
+                  icon: Icon(
+                    resting
+                        ? Icons.task_alt_rounded
+                        : Icons.notifications_active_rounded,
+                    size: 19,
+                  ),
+                  label: OneLine(Text(label, style: _label)),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 7),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -517,9 +526,17 @@ class CallButton extends StatelessWidget {
 }
 
 class CallPersonButton extends ConsumerWidget {
-  const CallPersonButton({super.key, required this.person, this.small = false});
+  const CallPersonButton({
+    super.key,
+    required this.person,
+    this.small = false,
+    this.noPhone,
+  });
 
   final AppointedOfficial person;
+
+  /// Other words when there is no number.
+  final String? noPhone;
   final bool small;
 
   @override
@@ -527,10 +544,15 @@ class CallPersonButton extends ConsumerWidget {
     name: person.name,
     phone: ref.watch(personPhoneProvider(person.uid)).value,
     noPhone:
+        noPhone ??
         'No phone number yet. ${person.name} can add it in More › My profile.',
     small: small,
   );
 }
+
+/// A commissioner may be an FA official, whose number the app doesn't keep.
+const commissionerNoPhone =
+    'No phone number here. A referee can add one in More › My profile.';
 
 class CallClubButton extends ConsumerWidget {
   const CallClubButton({super.key, required this.team});

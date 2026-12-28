@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -29,6 +30,7 @@ import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.d
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_reasons.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
@@ -38,6 +40,8 @@ import 'package:gedfa_connect/features/match_reports/presentation/fa_report_scre
 import 'package:gedfa_connect/features/match_reports/presentation/read_only_screens.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/commissioner_card.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/fa_commissioner_report.dart';
+import 'package:gedfa_connect/features/notifications/data/reminder_repository.dart';
+import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/player_checks/data/player_check_repository.dart';
@@ -265,6 +269,27 @@ LeagueSettings _settings({bool on = true}) => LeagueSettings(
   },
 );
 
+class _Reminders implements ReminderRepository {
+  final sent = <String>[];
+  final _changes = StreamController<Map<String, DateTime>>.broadcast();
+
+  @override
+  Future<void> remindReport(ReportDuty duty) async {
+    final key = ReminderRepository.reportKey(duty.fixture.id, duty.person.uid);
+    sent.add('${ReminderRepository.reportKind(duty).name} $key');
+    _changes.add({key: DateTime(2027, 1, 10, 19)});
+  }
+
+  @override
+  Future<void> remindSheet(Fixture f, FixtureSide side) async {}
+
+  @override
+  Stream<Map<String, DateTime>> watchToday(NotificationKind kind) async* {
+    yield const {};
+    yield* _changes.stream;
+  }
+}
+
 void main() {
   late SharedPreferences prefs;
 
@@ -286,6 +311,8 @@ void main() {
     FakeReports? reports,
     FakeCommissionerReports? mine,
     FakeLiveLogs? logs,
+    _Reminders? reminders,
+    String? phone,
     AppUser user = const AppUser(
       uid: 'c1',
       role: UserRole.referee,
@@ -317,6 +344,10 @@ void main() {
             mine ?? FakeCommissionerReports(),
           ),
           minuteProvider.overrideWithValue(at),
+          reminderRepositoryProvider.overrideWithValue(
+            reminders ?? _Reminders(),
+          ),
+          personPhoneProvider.overrideWith((ref, uid) => Stream.value(phone)),
           appUserProvider.overrideWith((ref) => Stream.value(user)),
           currentUserProvider.overrideWith((ref) => Stream.value(null)),
           leagueSettingsProvider.overrideWith(
@@ -947,6 +978,10 @@ void main() {
       bool commissioner = true,
       bool on = true,
       Fixture? fixture,
+      DateTime? now,
+      _Reminders? reminders,
+      String? phone,
+      MatchOfficials officials = _all,
     }) async {
       final desk = FakeCommissionerReports(report);
       await pump(
@@ -960,6 +995,10 @@ void main() {
         height: height,
         brightness: brightness,
         on: on,
+        now: now,
+        reminders: reminders,
+        phone: phone,
+        officials: officials,
       );
       return desk;
     }
@@ -1043,6 +1082,117 @@ void main() {
       );
       await tapText(tester, 'Referee');
       expect(find.text("The referee hasn't sent it yet."), findsOneWidget);
+    });
+
+    // ---------- Late (4d6) ----------
+    final next = DateTime(2027, 1, 10, 19);
+
+    testWidgets('late: Call and Remind, once in 10 minutes', (tester) async {
+      final reminders = _Reminders();
+      await open(tester, now: next, reminders: reminders, phone: '0244123456');
+      expect(
+        find.textContaining('The report is late, 2 h', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Efua Quansah, commissioner. It was due Sun 10 Jan, 5:00 pm.',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Waiting for the report'), findsNothing);
+      expect(find.text('Call the commissioner'), findsOneWidget);
+      expect(find.bySemanticsLabel('Commissioner, late'), findsOneWidget);
+      await _photo(tester, 'fa-late');
+      await tapText(tester, 'Remind');
+      expect(reminders.sent, ['commissionerReminder m1 person:c1']);
+      expect(find.text('Reminded'), findsOneWidget);
+      await tester.tap(find.text('Reminded'));
+      await tester.pumpAndSettle();
+      expect(reminders.sent, hasLength(1));
+      await _photo(tester, 'fa-late-reminded');
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('late, no number; and small and dark', (tester) async {
+      await open(
+        tester,
+        now: next,
+        width: 320,
+        height: 568,
+        brightness: Brightness.dark,
+      );
+      expect(find.text('Call the commissioner'), findsNothing);
+      expect(find.textContaining('No phone number here.'), findsOneWidget);
+      expect(find.text('Remind'), findsOneWidget);
+      await _photo(tester, 'fa-late-dark');
+    });
+
+    testWidgets("late, one's own: nobody reminds themselves", (tester) async {
+      await open(
+        tester,
+        now: next,
+        phone: '0244123456',
+        officials: const MatchOfficials(
+          fixtureId: 'm1',
+          places: {
+            OfficialPlace.commissioner: AppointedOfficial(
+              uid: 'fa1',
+              name: 'Ama',
+            ),
+          },
+        ),
+      );
+      expect(
+        find.textContaining('You are the commissioner.', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Call the commissioner'), findsNothing);
+      expect(find.text('Remind'), findsNothing);
+    });
+
+    testWidgets('it came late: said, and no longer red', (tester) async {
+      final came = sent();
+      await open(
+        tester,
+        now: next,
+        report: SentCommissionerReport(
+          report: came.report,
+          status: came.status,
+          writerName: came.writerName,
+          writerId: came.writerId,
+          signedAt: DateTime(2027, 1, 10, 18, 30),
+          sentAt: DateTime(2027, 1, 10, 18, 30),
+        ),
+      );
+      expect(
+        find.textContaining(
+          'Sent late. Signed Sun 10 Jan, 6:30 pm',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Commissioner, late'), findsNothing);
+    });
+
+    testWidgets('late on Match details', (tester) async {
+      await pump(
+        tester,
+        (now) => Scaffold(
+          body: SingleChildScrollView(
+            child: FaCommissionerCard(fixture: played, now: now),
+          ),
+        ),
+        user: fa,
+        fixture: played,
+        now: next,
+        phone: '0244123456',
+      );
+      expect(find.text('Call the commissioner'), findsOneWidget);
+      expect(find.text('Remind'), findsOneWidget);
+      expect(find.textContaining('has until'), findsNothing);
+      await _photo(tester, 'fa-card-late');
     });
 
     testWidgets('not switched on: one page as before', (tester) async {
@@ -1525,9 +1675,32 @@ void main() {
       await _photo(tester, 'card-lock');
       await pump(tester, card, draft: const CommissionerReport());
       expect(find.text("24 of 24 checked, 1 doesn't match"), findsOneWidget);
-      expect(find.text('1 of 8 sections done'), findsOneWidget);
+      expect(
+        find.text('1 of 8 sections done. Send it by Sun 10 Jan, 5:00 pm'),
+        findsOneWidget,
+      );
       expect(button('Continue the report'), findsOneWidget);
       await _photo(tester, 'card-after');
+      await pump(
+        tester,
+        card,
+        draft: const CommissionerReport(),
+        now: DateTime(2027, 1, 10, 19),
+      );
+      expect(
+        find.text(
+          '1 of 8 sections done. It was due Sun 10 Jan, 5:00 pm. You can '
+          'still send it',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "Kwame Addo hasn't sent it yet. It was due Sun 10 Jan, 5:00 pm.",
+        ),
+        findsOneWidget,
+      );
+      await _photo(tester, 'card-late');
     });
 
     testWidgets('all done: See three times, and the referee\'s report', (

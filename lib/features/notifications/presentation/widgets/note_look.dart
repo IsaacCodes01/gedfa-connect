@@ -75,6 +75,11 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.reportLate => Icons.running_with_errors_rounded,
   NotificationKind.reportReturned => Icons.undo_rounded,
   NotificationKind.reportLateFa => Icons.assignment_late_rounded,
+  NotificationKind.commissionerReminder => Icons.notification_add_rounded,
+  NotificationKind.commissionerToWrite => Icons.description_rounded,
+  NotificationKind.commissionerDueSoon => Icons.hourglass_top_rounded,
+  NotificationKind.commissionerLate => Icons.timer_off_rounded,
+  NotificationKind.commissionerLateFa => Icons.content_paste_off_rounded,
 };
 
 /// Announcements from the FA (not a note kind).
@@ -302,18 +307,20 @@ const announcementIcon = Icons.campaign_rounded;
       Routes.teamSheet(n.targetId!),
       'Make team sheet',
     ),
-    NotificationKind.reportReminder => (
-      NoteLook.no,
-      officialMatchRoute(n.targetId!),
-      'Open the match',
-    ),
+    NotificationKind.reportReminder || NotificationKind.commissionerReminder =>
+      (NoteLook.no, officialMatchRoute(n.targetId!), 'Open the match'),
     // 4b2: the match, where the report is
-    NotificationKind.reportToWrite || NotificationKind.reportDueSoon => (
+    NotificationKind.reportToWrite ||
+    NotificationKind.reportDueSoon ||
+    NotificationKind.commissionerToWrite ||
+    NotificationKind.commissionerDueSoon => (
       NoteLook.ref,
       officialMatchRoute(n.targetId!),
       'Open the match',
     ),
-    NotificationKind.reportLate || NotificationKind.reportReturned => (
+    NotificationKind.reportLate ||
+    NotificationKind.commissionerLate ||
+    NotificationKind.reportReturned => (
       NoteLook.no,
       officialMatchRoute(n.targetId!),
       'Open the match',
@@ -322,6 +329,11 @@ const announcementIcon = Icons.campaign_rounded;
       NoteLook.no,
       Routes.adminMatch(n.targetId!),
       'Open the match',
+    ),
+    NotificationKind.commissionerLateFa => (
+      NoteLook.no,
+      Routes.adminReportReview(n.targetId!, commissioner: true),
+      'Open the report',
     ),
     // 3.6c: the match, where the players check shows
     NotificationKind.playerMismatch => (

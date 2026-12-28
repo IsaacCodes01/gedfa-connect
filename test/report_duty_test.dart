@@ -8,7 +8,13 @@ import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
+import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
@@ -21,6 +27,7 @@ import 'package:gedfa_connect/features/teams/domain/kit.dart';
 import 'package:gedfa_connect/features/teams/domain/kit_slot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_commissioner_reports.dart';
 import 'fake_match_reports.dart';
 
 // 4b2: the 24 hours, and who is reminded
@@ -67,6 +74,17 @@ Fixture _match(
 const _ref = AppointedOfficial(uid: 'r1', name: 'Kwame Addo');
 MatchOfficials _with(String id, [AppointedOfficial who = _ref]) =>
     MatchOfficials(fixtureId: id, places: {OfficialPlace.referee: who});
+
+const _com = AppointedOfficial(uid: 'r1', name: 'Efua Quansah');
+MatchOfficials _byCom(String id, [AppointedOfficial who = _com]) =>
+    MatchOfficials(fixtureId: id, places: {OfficialPlace.commissioner: who});
+
+/// Division only, from the morning of the match.
+final _on = LeagueSettings(
+  commissionerSpells: {
+    Competition.division: ReportSpell(from: DateTime(2027, 1, 9, 8)),
+  },
+);
 
 void main() {
   // Kick-off 3 pm, counted as over at 5 pm, due the next day at 5 pm
@@ -133,8 +151,80 @@ void main() {
     );
   });
 
+  group("the commissioner's (4d6)", () {
+    List<ReportDuty> owed(
+      DateTime now, {
+      Fixture? f,
+      String? only,
+      Set<String> sent = const {},
+      LeagueSettings? settings,
+      Map<String, MatchOfficials>? officials,
+    }) => ReportDuty.commissionersOf(
+      [f ?? _match('m1')],
+      officials ?? {'m1': _byCom('m1')},
+      now,
+      settings: settings ?? _on,
+      sent: sent,
+      only: only,
+    );
+
+    test('the same 24 hours, also when the referee has sent theirs', () {
+      expect(owed(after(1)), isEmpty);
+      expect(owed(after(3)).single.dueText, 'Sun 10 Jan, 5:00 pm');
+      const result = MatchResult(score: (home: 1, away: 0));
+      expect(owed(after(3), f: _match('m1', result: result)), hasLength(1));
+      expect(owed(after(3), sent: {'m1'}), isEmpty);
+      expect(
+        owed(after(3), f: _match('m1', status: FixtureStatus.postponed)),
+        isEmpty,
+      );
+      expect(owed(after(3), only: 'r1'), hasLength(1));
+      expect(owed(after(3), only: 'r9'), isEmpty);
+      expect(owed(after(3), officials: {'m1': _with('m1')}), isEmpty);
+    });
+
+    test('only where the switch was on at kick-off', () {
+      expect(owed(after(3), settings: const LeagueSettings()), isEmpty);
+      LeagueSettings from(DateTime day) => LeagueSettings(
+        commissionerSpells: {Competition.division: ReportSpell(from: day)},
+      );
+      // Switched on in the second half: this match owes nothing
+      expect(owed(after(3), settings: from(after(1))), isEmpty);
+      expect(owed(after(3), settings: from(_kick)), hasLength(1));
+    });
+
+    test('the reminders say which report', () {
+      final d = owed(after(3)).single;
+      expect(
+        [for (final n in d.reminders(after(26))) n.kind],
+        [
+          NotificationKind.commissionerToWrite,
+          NotificationKind.commissionerDueSoon,
+          NotificationKind.commissionerLate,
+        ],
+      );
+      expect(
+        d.reminders(after(26)).last.title,
+        "Your commissioner's report is late",
+      );
+      expect(d.lateNote(after(25)), isNull);
+      expect(
+        d.lateNote(after(27))!.body,
+        'RUF v OJO, Efua Quansah, commissioner. It was due Sun 10 Jan, '
+        '5:00 pm.',
+      );
+    });
+  });
+
   group('who gets them', () {
-    Future<ProviderContainer> app(UserRole role, DateTime now) async {
+    Future<ProviderContainer> app(
+      UserRole role,
+      DateTime now, {
+      Map<String, MatchOfficials>? officials,
+      FakeCommissionerReports? commissioner,
+      LeagueSettings settings = const LeagueSettings(),
+    }) async {
+      final all = officials ?? {'m1': _with('m1'), 'm2': _with('m2')};
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final c = ProviderContainer(
@@ -147,11 +237,11 @@ void main() {
           seasonFixturesProvider.overrideWith(
             (ref) => Stream.value([_match('m1'), _match('m2')]),
           ),
-          myAppointmentsProvider.overrideWith(
-            (ref) => Stream.value({'m1': _with('m1'), 'm2': _with('m2')}),
-          ),
-          seasonOfficialsProvider.overrideWith(
-            (ref) => Stream.value({'m1': _with('m1'), 'm2': _with('m2')}),
+          myAppointmentsProvider.overrideWith((ref) => Stream.value(all)),
+          seasonOfficialsProvider.overrideWith((ref) => Stream.value(all)),
+          leagueSettingsProvider.overrideWith((ref) => Stream.value(settings)),
+          commissionerReportRepositoryProvider.overrideWithValue(
+            commissioner ?? FakeCommissionerReports(),
           ),
           matchReportRepositoryProvider.overrideWithValue(FakeReports()),
         ],
@@ -179,6 +269,68 @@ void main() {
             ).signed(after(3), 'Kwame Addo'),
           );
       expect(c.read(myReportDutiesProvider).single.fixture.id, 'm2');
+    });
+
+    final both = {'m1': _byCom('m1'), 'm2': _byCom('m2')};
+    Set<String> bell(ProviderContainer c) => {
+      for (final n in c.read(reportBellProvider)) n.id,
+    };
+
+    test('the commissioner, until it is signed or sent', () async {
+      final desk = FakeCommissionerReports(
+        SentCommissionerReport(
+          report: const CommissionerReport(),
+          status: CommissionerStatus.submitted,
+          writerName: 'Efua Quansah',
+          writerId: 'r1',
+          signedAt: after(3),
+        ),
+      );
+      final c = await app(
+        UserRole.referee,
+        after(3),
+        officials: both,
+        settings: _on,
+        commissioner: desk, // m1 is sent
+      );
+      expect(bell(c), {'commissionerToWrite_m2'});
+      await c
+          .read(commissionerDraftProvider('m2').notifier)
+          .save(const CommissionerReport().signed(after(3), 'Efua Quansah'));
+      expect(bell(c), isEmpty);
+    });
+
+    test('an FA official as commissioner: their own reminders, and no note '
+        'about themselves', () async {
+      final c = await app(
+        UserRole.faAdmin,
+        after(27),
+        officials: {
+          'm1': _byCom('m1'),
+          'm2': _byCom('m2', const AppointedOfficial(uid: 'x', name: 'Ama')),
+        },
+        settings: _on,
+      );
+      expect(bell(c), {
+        'commissionerToWrite_m1',
+        'commissionerDueSoon_m1',
+        'commissionerLate_m1',
+        'commissionerLateFa_m2',
+      });
+      expect(c.read(lateCommissionerReportsProvider), hasLength(2));
+    });
+
+    test("the list didn't open: nobody is told a report is late", () async {
+      for (final role in [UserRole.faAdmin, UserRole.referee]) {
+        final c = await app(
+          role,
+          after(27),
+          officials: both,
+          settings: _on,
+          commissioner: FakeCommissionerReports()..listFails = true,
+        );
+        expect(bell(c), isEmpty);
+      }
     });
 
     test('the FA, only once it is late; a club never', () async {

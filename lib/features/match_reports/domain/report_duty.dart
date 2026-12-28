@@ -1,5 +1,6 @@
 import 'package:gedfa_connect/core/utils/date_format.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -11,11 +12,24 @@ final reportsSince = DateTime(2026, 12, 25);
 /// A report somebody still has to send (4b2): 24 hours after the final
 /// whistle. The match says nothing about the real whistle before the
 /// report comes, so it counts from 2 hours after kick-off.
+///
+/// The referee's match report, or the commissioner's report (4d6): the
+/// same 24 hours and the same reminders (Isaac, 28 Dec 2026).
 class ReportDuty {
-  const ReportDuty(this.fixture, {required this.referee});
+  const ReportDuty(this.fixture, {required AppointedOfficial referee})
+    : person = referee,
+      place = OfficialPlace.referee;
+
+  const ReportDuty.commissioner(this.fixture, this.person)
+    : place = OfficialPlace.commissioner;
 
   final Fixture fixture;
-  final AppointedOfficial referee;
+
+  /// Who still has to send it, and as what.
+  final AppointedOfficial person;
+  final OfficialPlace place;
+
+  bool get isCommissioner => place == OfficialPlace.commissioner;
 
   static const soon = Duration(hours: 3);
 
@@ -58,33 +72,66 @@ class ReportDuty {
         ReportDuty(f, referee: referee),
   ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
 
-  /// The referee's reminders so far (Isaac): after the match, with 3 hours
+  /// The same for the commissioners' reports: only where the chairman's
+  /// switch was on at kick-off, and not in [sent]. The referee's report
+  /// makes no difference.
+  static List<ReportDuty> commissionersOf(
+    Iterable<Fixture> fixtures,
+    Map<String, MatchOfficials> officials,
+    DateTime now, {
+    required LeagueSettings settings,
+    required Set<String> sent,
+    String? only,
+  }) => [
+    for (final f in fixtures)
+      if (officials[f.id]?[OfficialPlace.commissioner] case final who?
+          when f.isPlayed(now) &&
+              !sent.contains(f.id) &&
+              (only == null || who.uid == only) &&
+              settings.asksCommissionerReport(f.category, f.kickoffAt!))
+        ReportDuty.commissioner(f, who),
+  ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+
+  /// The writer's reminders so far (Isaac): after the match, with 3 hours
   /// left, and when it is late. They are worked out on the phone, so they
   /// are seen when the app is opened; push comes later. Once the report is
   /// sent they go.
   List<AppNotification> reminders(DateTime now) => [
     for (final (kind, at, text) in [
-      (NotificationKind.reportToWrite, endedAt, '$match: send it by $dueText.'),
       (
-        NotificationKind.reportDueSoon,
+        isCommissioner
+            ? NotificationKind.commissionerToWrite
+            : NotificationKind.reportToWrite,
+        endedAt,
+        '$match: send it by $dueText.',
+      ),
+      (
+        isCommissioner
+            ? NotificationKind.commissionerDueSoon
+            : NotificationKind.reportDueSoon,
         dueAt.subtract(soon),
         '$match: send it by ${formatTime(dueAt)}.',
       ),
       (
-        NotificationKind.reportLate,
+        isCommissioner
+            ? NotificationKind.commissionerLate
+            : NotificationKind.reportLate,
         dueAt,
         '$match was due $dueText. Send it as soon as you can.',
       ),
     ])
-      if (!now.isBefore(at)) _note(kind, at, text, 'person:${referee.uid}'),
+      if (!now.isBefore(at)) _note(kind, at, text, 'person:${person.uid}'),
   ];
 
   /// The FA's bell: this report is late.
   AppNotification? lateNote(DateTime now) => isLate(now)
       ? _note(
-          NotificationKind.reportLateFa,
+          isCommissioner
+              ? NotificationKind.commissionerLateFa
+              : NotificationKind.reportLateFa,
           dueAt,
-          '$match, ${referee.name}, referee. It was due $dueText.',
+          '$match, ${person.name}, ${place.label.toLowerCase()}. It was due '
+              '$dueText.',
           'fa',
         )
       : null;

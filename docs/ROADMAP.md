@@ -353,7 +353,7 @@ Fixtures, appointments and the referee's screens were done in Phase 3 (3.0, 3.5)
   - [x] **4d4** Read, sign and send; reading the referee's report (rules) *(done 28 Dec 2026)*
     - Also (Isaac, 28 Dec 2026): "See" on a finished live log, as a read-only page; and the ground's name saved with the club's home ground details, so "Club says" knows the real home ground instead of guessing
   - [x] **4d5** The FA: two tabs, Mark as read, Send it back, To read (rules) *(done 28 Dec 2026)*
-  - [ ] **4d6** The 24 hours: reminders, late reports, Call and Remind (rules)
+  - [x] **4d6** The 24 hours: reminders, late reports, Call and Remind (rules) *(done 28 Dec 2026)*
   - [ ] **4d7** The group photo when a face doesn't match (Firestore and Storage rules)
   - [ ] **4d8** A referee alone: the live log after each half, then both reports; Check players when there is no commissioner (rules)
 - [ ] **4e** Protests and referee complaints: club screen, FA screen, the other club's answer, hearing, decision, appeal, fees and refund, time limits with public holidays
@@ -445,6 +445,7 @@ Work backwards from the GEDFA season start date to decide what the pilot must co
 | 12 Oct 2026 | Renamed to GEDFA Connect; dev/prod projects created |
 | 13 Oct 2026 | Phase 0 complete; added 0.8 design foundation, 1.0 emulators, 1.1a toasts/connectivity/responsive; invite-only roles (2.6); FA announcements (2.7); new Phase 5.5 League feed; navigation, connectivity and responsive standards; pre-pilot checklist |
 | 17 Oct 2026 | 1.1b, 1.2, 1.3 done; new 1.3b Competitions (Division / Juvenile, one registration per club); 1.4 split into Division first, Juvenile after GEDFA answers |
+| 28 Dec 2026 | **4d6 The 24 hours for the commissioner's report**: the same reminders as the referee's (after the match, 3 hours left, late) in the bell and on the referee's Home; the FA sees late ones on Home, in Match reports, on Match details and on the Commissioner tab (red dot), with Call and Remind. Nothing is called late when the list didn't open. An FA official isn't called or reminded about their own. Rules changed, 585 tests |
 | 28 Dec 2026 | **4d5 The FA reads the commissioner's report**: tabs Referee and Commissioner (side by side on a laptop), what went wrong on top, Mark as read or Send it back with a reason, never one's own; "To read" in Match reports, a row on Home, a card on Match details; the commissioner is told by the bell and on Home. Rules changed, 580 tests |
 | 28 Dec 2026 | **4d4 Read, sign and send**: the commissioner reads the whole report on one page, signs and sends it; with no signal it goes by itself later; locked unless the FA sends it back. The referee's report (once sent) and the closed live log can be read, not changed. "Club says" knows the club's real home ground. Rules changed, 575 tests |
 | 28 Dec 2026 | **4d3 The commissioner's form**: nine sections with "Club says", the medical warnings and what the app fills in by itself; saved on the phone, no signing yet (4d4). Match details: one card "You are the commissioner" with the players check, the live log and the report. No rules change |

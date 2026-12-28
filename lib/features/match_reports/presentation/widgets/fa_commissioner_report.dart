@@ -13,16 +13,22 @@ import 'package:gedfa_connect/core/widgets/state_views.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_editor.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_outcome.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/sent_steps.dart';
+import 'package:gedfa_connect/features/notifications/data/reminder_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
@@ -270,7 +276,7 @@ class _DockNote extends StatelessWidget {
   }
 }
 
-/// Nothing has come yet: from whom, and until when.
+/// Nothing has come yet: from whom, and until when; or late (4d6).
 class _NotSent extends ConsumerWidget {
   const _NotSent({required this.fixture});
 
@@ -281,12 +287,103 @@ class _NotSent extends ConsumerWidget {
     final who = ref
         .watch(matchOfficialsProvider(fixture.id))
         .value?[OfficialPlace.commissioner];
+    if (who != null) {
+      final duty = ReportDuty.commissioner(fixture, who);
+      if (duty.isLate(ref.watch(minuteProvider))) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ResponsiveCenter(
+            maxWidth: 620,
+            child: DashboardCard(
+              padding: const EdgeInsets.all(16),
+              child: LateCommissioner(duty),
+            ),
+          ),
+        );
+      }
+    }
     return EmptyView(
       icon: Icons.fact_check_outlined,
       title: 'Waiting for the report',
       message:
           '${who == null ? 'The commissioner' : '${who.name}, commissioner,'} '
           'has until ${sentWhen(SentReport.dueAt(fixture))}.',
+    );
+  }
+}
+
+/// "The report is late, 2 h", with Call and Remind (mockup CR5, late).
+class LateCommissioner extends ConsumerWidget {
+  const LateCommissioner(this.duty, {super.key});
+
+  final ReportDuty duty;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(minuteProvider);
+    final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+    final own = duty.person.uid == uid;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = AccentTone.red.foreground(dark);
+    // "2 h late" → "2 h"
+    final much = duty.left(now).replaceFirst(' late', '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AccentTone.red.background(dark),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.schedule_rounded, size: 20, color: ink),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'The report is late, $much\n',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      TextSpan(
+                        text:
+                            '${own ? 'You are the commissioner' : '${duty.person.name}, commissioner'}. '
+                            'It was due ${duty.dueText}.',
+                      ),
+                    ],
+                  ),
+                  style: TextStyle(fontSize: 13, height: 1.45, color: ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Nobody calls or reminds themselves
+        if (!own) ...[
+          const SizedBox(height: 12),
+          CallAndRemind(
+            stacked: true,
+            call: CallOfficial(
+              official: duty.person,
+              label: 'Call the commissioner',
+              noPhone: commissionerNoPhone,
+              late: true,
+            ),
+            kind: ReminderRepository.reportKind(duty),
+            reminderKey: ReminderRepository.reportKey(
+              duty.fixture.id,
+              duty.person.uid,
+            ),
+            who: duty.person.name,
+            byApp: duty.dueAt,
+            send: () => ref.read(reminderRepositoryProvider).remindReport(duty),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -309,6 +406,10 @@ class _Answers extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = sent.form(fixture);
+    final late_ = sent.isLate(
+      fixture,
+      finalWhistle: facts?.refereeReport?.end.times[ReportTime.finalWhistle],
+    );
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -320,15 +421,17 @@ class _Answers extends ConsumerWidget {
             TextSpan(
               children: [
                 TextSpan(
-                  text: 'Signed ',
+                  text: late_ ? 'Sent late. ' : 'Signed ',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface,
+                    color: late_
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 TextSpan(
                   text:
-                      '${sentWhen(sent.signedAt)} by '
+                      '${late_ ? 'Signed ' : ''}${sentWhen(sent.signedAt)} by '
                       '${own ? 'you, ' : ''}${sent.writerName}.'
                       '${own ? ' Written by an FA official.' : ''}',
                 ),
@@ -536,6 +639,8 @@ class FaCommissionerCard extends ConsumerWidget {
         .watch(matchOfficialsProvider(f.id))
         .value?[OfficialPlace.commissioner];
     final waiting = sent != null && sent.isWaiting && sent.writerId != uid;
+    final duty = who == null ? null : ReportDuty.commissioner(f, who);
+    final late_ = sent == null && read.hasValue && (duty?.isLate(now) ?? false);
     const label = OneLine(Text("Read the commissioner's report"));
     void open() =>
         context.open(Routes.adminReportReview(f.id, commissioner: true));
@@ -550,8 +655,10 @@ class FaCommissionerCard extends ConsumerWidget {
               "The commissioner's report",
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 4),
-            if (sent == null && read.hasError)
+            SizedBox(height: late_ ? 12 : 4),
+            if (late_)
+              LateCommissioner(duty!)
+            else if (sent == null && read.hasError)
               LoadProblemLine(
                 title: "The report didn't open",
                 onRetry: () =>

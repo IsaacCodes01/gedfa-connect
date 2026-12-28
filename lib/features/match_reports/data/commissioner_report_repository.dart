@@ -47,11 +47,11 @@ class CommissionerReportRepository {
 
   // ---------- The FA (4d5) ----------
 
-  /// The reports nobody has read yet, the oldest first.
-  Stream<List<UnreadReport>> watchToRead(String season) => _db
+  /// Every report of the season, the oldest first: the ones to read, and
+  /// by their absence the late ones (4d6).
+  Stream<List<UnreadReport>> watchSeason(String season) => _db
       .collection(FirestorePaths.commissionerReports)
       .where('season', isEqualTo: season)
-      .where('status', isEqualTo: CommissionerStatus.submitted.name)
       .snapshots()
       .map((s) {
         final now = DateTime.now();
@@ -63,11 +63,11 @@ class CommissionerReportRepository {
         );
       });
 
-  /// The writer's own reports the FA sent back.
-  Stream<List<UnreadReport>> watchReturned(String uid) => _db
+  /// The writer's own reports of the season.
+  Stream<List<UnreadReport>> watchMine(String season, String uid) => _db
       .collection(FirestorePaths.commissionerReports)
+      .where('season', isEqualTo: season)
       .where('writerId', isEqualTo: uid)
-      .where('status', isEqualTo: CommissionerStatus.returned.name)
       .snapshots()
       .map(
         (s) => [

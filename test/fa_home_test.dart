@@ -26,6 +26,7 @@ import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_waiting.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/fa_dashboard_screen.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
@@ -415,7 +416,7 @@ class _Reminders implements ReminderRepository {
 
   @override
   Future<void> remindReport(ReportDuty duty) async =>
-      _send(ReminderRepository.reportKey(duty.fixture.id, duty.referee.uid));
+      _send(ReminderRepository.reportKey(duty.fixture.id, duty.person.uid));
 
   @override
   Stream<Map<String, DateTime>> watchToday(NotificationKind kind) async* {
@@ -506,6 +507,7 @@ Future<GoRouter> _pump(
   FaWaiting? waiting,
   List<WaitingReport> toReview = const [],
   List<UnreadReport> toRead = const [],
+  List<ReportDuty> lateCommissioners = const [],
   _Reminders? reminders,
   Map<String, LiveLog> logs = const {},
   FakeReports? reports,
@@ -593,7 +595,8 @@ Future<GoRouter> _pump(
           (ref, key) => Stream.value(_sheet(key.$1, key.$2)),
         ),
         reportsToReviewProvider.overrideWith((ref) => Stream.value(toReview)),
-        reportsToReadProvider.overrideWith((ref) => Stream.value(toRead)),
+        reportsToReadProvider.overrideWithValue(AsyncData(toRead)),
+        lateCommissionerReportsProvider.overrideWithValue(lateCommissioners),
         matchReportRepositoryProvider.overrideWithValue(
           reports ?? FakeReports(),
         ),
@@ -1462,6 +1465,10 @@ void main() {
       officials: {_oldLate.id: _crew(_oldLate), _toReview.id: _crew(_toReview)},
       toReview: [(fixtureId: _toReview.id, sentAt: DateTime(2026, 12, 27, 10))],
       toRead: [_unread(_toReview.id, poor: true), _unread(_oldLate.id)],
+      lateCommissioners: [
+        ReportDuty.commissioner(_oldLate, _who('c1', 'Efua Quansah')),
+        ReportDuty.commissioner(_toReview, _who('fa1', 'Isaac Otabil')),
+      ],
       at: Routes.adminReports,
       size: const Size(390, 900),
       picture: 'reports-list',
@@ -1469,6 +1476,10 @@ void main() {
     expect(_y(tester, 'Late') < _y(tester, 'To review'), isTrue);
     expect(_y(tester, 'To review') < _y(tester, 'To read'), isTrue);
     expect(find.text('Kwame Addo, referee, 40 h late'), findsOneWidget);
+    // 4d6: the commissioners' too, one's own without Call
+    expect(find.text('Efua Quansah, commissioner, 40 h late'), findsOneWidget);
+    expect(find.text('You, commissioner, 42 h late'), findsOneWidget);
+    expect(find.byType(CallPersonButton), findsNWidgets(2));
     expect(find.text("Referee's report · 1–1 · sent Sunday"), findsOneWidget);
     expect(find.text("Commissioner's report · nothing poor"), findsOneWidget);
     await tester.tap(
@@ -1479,6 +1490,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(_page(router), Routes.adminReportReview(_toReview.id));
     expect(router.state.uri.queryParameters['tab'], 'commissioner');
+  });
+
+  testWidgets("Home: a commissioner's report is late", (tester) async {
+    FaWaiting only(List<ReportDuty> late_) => FaWaiting(
+      newTeams: 0,
+      teamChanges: 0,
+      players: 0,
+      screening: 0,
+      payments: 0,
+      correctionsBack: 0,
+      lateCommissioners: late_,
+    );
+    final efua = ReportDuty.commissioner(_oldLate, _who('c1', 'Efua Quansah'));
+    // The match day list never hides it
+    expect(only([efua]).without({_oldLate.id}).total, 1);
+    var router = await _pump(
+      tester,
+      _normal,
+      season: [..._season, _oldLate, _toReview],
+      waiting: only([efua]),
+      picture: 'commissioner-late',
+    );
+    expect(find.text('NYE v AFR · Efua Quansah, 40 h late'), findsOneWidget);
+    await tester.tap(find.text("1 commissioner's report is late"));
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminReportReview(_oldLate.id));
+    expect(router.state.uri.queryParameters['tab'], 'commissioner');
+    router = await _pump(
+      tester,
+      _normal,
+      season: [..._season, _oldLate, _toReview],
+      waiting: only([
+        ReportDuty.commissioner(_toReview, _who('fa1', 'Isaac Otabil')),
+        efua,
+      ]),
+    );
+    expect(find.text('First: BDU v GUS · you, 42 h late'), findsOneWidget);
+    await tester.tap(find.text("2 commissioner's reports are late"));
+    await tester.pumpAndSettle();
+    expect(find.text('Match reports'), findsWidgets);
   });
 
   testWidgets("Home: the commissioners' reports to read", (tester) async {

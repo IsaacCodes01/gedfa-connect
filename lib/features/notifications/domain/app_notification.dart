@@ -36,6 +36,7 @@ enum NotificationKind {
   appointed,
   appointmentRemoved,
   reportReminder, // the FA's Remind: the match report is late (HT6)
+  commissionerReminder, // … the commissioner's report (4d6)
   // For the FA (written by teams, clubs, invited people)
   teamRequest,
   playersSubmitted,
@@ -57,7 +58,12 @@ enum NotificationKind {
   reportDueSoon, // 3 hours left
   reportLate,
   reportReturned, // the FA sent it back
-  reportLateFa; // the FA: a referee's report is late
+  reportLateFa, // the FA: a referee's report is late
+  // The same for the commissioner's report (4d6)
+  commissionerToWrite,
+  commissionerDueSoon,
+  commissionerLate,
+  commissionerLateFa;
 
   static NotificationKind? fromString(String? value) {
     for (final kind in values) {
@@ -246,11 +252,21 @@ class AppNotification {
         NotificationKind.reportReminder =>
           'GEDFA reminds you: your report of '
               '${splitLine(names.lastOrNull ?? 'your match').$1} is late',
+        NotificationKind.commissionerReminder =>
+          "GEDFA reminds you: your commissioner's report of "
+              '${splitLine(names.lastOrNull ?? 'your match').$1} is late',
         NotificationKind.reportToWrite => 'Write your match report',
         NotificationKind.reportDueSoon => '3 hours left for your match report',
         NotificationKind.reportLate => 'Your match report is late',
         NotificationKind.reportReturned => 'The FA sent your report back',
         NotificationKind.reportLateFa => 'A match report is late',
+        NotificationKind.commissionerToWrite =>
+          "Write your commissioner's report",
+        NotificationKind.commissionerDueSoon =>
+          "3 hours left for your commissioner's report",
+        NotificationKind.commissionerLate =>
+          "Your commissioner's report is late",
+        NotificationKind.commissionerLateFa => "A commissioner's report is late",
       };
 
   /// The short text in the bell's list ("Kojo Arthur, Nana Ofori and 2
@@ -280,6 +296,11 @@ class AppNotification {
       NotificationKind.payAccountChanged ||
       NotificationKind.sheetReminder ||
       NotificationKind.reportReminder ||
+      NotificationKind.commissionerReminder ||
+      NotificationKind.commissionerToWrite ||
+      NotificationKind.commissionerDueSoon ||
+      NotificationKind.commissionerLate ||
+      NotificationKind.commissionerLateFa ||
       NotificationKind.reportToWrite ||
       NotificationKind.reportDueSoon ||
       NotificationKind.reportLate ||
@@ -439,13 +460,18 @@ class AppNotification {
               'reports.',
             ),
       NotificationKind.sheetReminder ||
-      NotificationKind.reportReminder =>
+      NotificationKind.reportReminder ||
+      NotificationKind.commissionerReminder =>
         splitLine(this.names.lastOrNull ?? '').$2,
       NotificationKind.reportToWrite ||
       NotificationKind.reportDueSoon ||
       NotificationKind.reportLate ||
       NotificationKind.reportReturned ||
-      NotificationKind.reportLateFa => this.names.firstOrNull ?? '',
+      NotificationKind.reportLateFa ||
+      NotificationKind.commissionerToWrite ||
+      NotificationKind.commissionerDueSoon ||
+      NotificationKind.commissionerLate ||
+      NotificationKind.commissionerLateFa => this.names.firstOrNull ?? '',
     };
   }
 

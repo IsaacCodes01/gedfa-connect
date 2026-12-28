@@ -20,6 +20,7 @@ import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/sent_steps.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
@@ -126,7 +127,10 @@ class CommissionerCard extends ConsumerWidget {
                   ? 'It has been sent. You can read it.'
                   : who == null
                   ? 'No referee was appointed.'
-                  : '$who has until ${sentWhen(SentReport.dueAt(f))}.',
+                  : now.isBefore(SentReport.dueAt(f))
+                  ? '$who has until ${sentWhen(SentReport.dueAt(f))}.'
+                  : "$who hasn't sent it yet. It was due "
+                        '${sentWhen(SentReport.dueAt(f))}.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.45,
@@ -380,6 +384,15 @@ class CommissionerCard extends ConsumerWidget {
       writerUid: uid,
       refereeReport: facts.refereeReport,
     );
+    final due = SentReport.dueAt(
+      f,
+      finalWhistle: facts.refereeReport?.end.times[ReportTime.finalWhistle],
+    );
+    final until = !f.isPlayed(now)
+        ? ''
+        : now.isBefore(due)
+        ? '. Send it by ${sentWhen(due)}'
+        : '. It was due ${sentWhen(due)}. You can still send it';
     final progress =
         '${form.sectionsDone} of ${ReportSection.counted.length} sections done';
     return _Job(
@@ -387,12 +400,12 @@ class CommissionerCard extends ConsumerWidget {
       title: title,
       detail: form.isComplete
           ? form.canSend(now)
-                ? '$progress. Read it, sign and send it'
+                ? '$progress. Read it and sign$until'
                 : '$progress. Send it after the match'
           : draft != null
-          ? progress
+          ? '$progress$until'
           : f.isPlayed(now)
-          ? 'The ground, the crowd and the officials'
+          ? 'The ground, the crowd and the officials$until'
           : 'Arrivals and the pitch can go in now',
       now: !form.isComplete || form.canSend(now),
       action: form.isComplete

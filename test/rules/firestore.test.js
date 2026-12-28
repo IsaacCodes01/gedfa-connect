@@ -6618,7 +6618,7 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
   });
 });
 
-describe("The commissioner's report (4d4, 4d5)", () => {
+describe("The commissioner's report (4d4 to 4d6)", () => {
   const MIN = 60000;
   const ago = (minutes) => Timestamp.fromMillis(Date.now() - minutes * MIN);
   const at = (db, c = 'commissionerReports') => doc(db, `${D}/${c}/f1`);
@@ -6817,6 +6817,76 @@ describe("The commissioner's report (4d4, 4d5)", () => {
     const back = (db, uid) => getDocs(query(all(db), where('writerId', '==', uid), where('status', '==', 'returned')));
     assert.equal((await assertSucceeds(back(dbAs('ref3'), 'ref3'))).size, 1);
     await assertFails(back(dbAs('ref1'), 'ref3'));
+  });
+
+  // ---------- The FA's Remind (4d6) ----------
+  const remind = (uid = 'fa1', { to = 'ref3', day = '2026-12-28', id } = {}) => {
+    const db = dbAs(uid);
+    return setDoc(doc(db, `${D}/notifications/${id ?? `person-${to}_commissionerReminder_f1_${day}`}`), {
+      audience: `person:${to}`, kind: 'commissionerReminder', teamId: '', teamName: '',
+      names: arrayUnion('RUF v GST'), count: increment(1), day, updatedAt: serverTimestamp(), targetId: 'f1',
+    }, { merge: true });
+  };
+  const LATE = 27 * 60;
+
+  it('the FA reminds the commissioner of a late report, and it rests for 10 minutes', async () => {
+    await seed({ since: LATE });
+    for (const uid of ['ref1', 'ref3', 'admin1']) await assertFails(remind(uid));
+    await assertSucceeds(remind());
+    await assertFails(remind()); // too soon again
+    await assertFails(remind('fa1', { id: 'another-id' }));
+    await testEnv.withSecurityRulesDisabled((c) => updateDoc(
+      doc(c.firestore(), `${D}/notifications/person-ref3_commissionerReminder_f1_2026-12-28`), { updatedAt: ago(11) }));
+    await assertSucceeds(remind());
+  });
+
+  it('only that commissioner, only when it is late, and not once it was sent', async () => {
+    await seed({ since: LATE });
+    await assertFails(remind('fa1', { to: 'ref1' }));
+    await assertFails(remind('fa1', { to: 'ref4' }));
+    await seed({ since: 25 * 60 });
+    await assertFails(remind());
+    await seed({ since: LATE, fixture: { status: 'cancelled' } });
+    await assertFails(remind());
+    // The referee's result changes nothing: the commissioner still owes
+    await seed({ since: LATE, fixture: { result: { home: 1, away: 0, status: 'approved', ending: 'fullTime' } } });
+    await assertSucceeds(send());
+    await assertFails(remind());
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(at(c.firestore())));
+    await assertSucceeds(remind());
+  });
+
+  it('not where the switch was off at kick-off', async () => {
+    await seed({ since: LATE, spell: null });
+    await assertFails(remind());
+    await seed({ since: LATE, spell: { from: ago(60) } });
+    await assertFails(remind());
+    await seed({ since: LATE, spell: { from: ago(10000), until: ago(LATE - 60) } }); // off after it
+    await assertSucceeds(remind());
+  });
+
+  it('the FA sees when it last reminded; the commissioner reads the note; nobody else', async () => {
+    await seed({ since: LATE });
+    await assertSucceeds(remind());
+    const note = (uid) => getDoc(doc(dbAs(uid), `${D}/notifications/person-ref3_commissionerReminder_f1_2026-12-28`));
+    const list = (uid) => getDocs(query(collection(dbAs(uid), `${D}/notifications`),
+      where('kind', '==', 'commissionerReminder'), where('day', '==', '2026-12-28')));
+    assert.equal((await assertSucceeds(list('fa1'))).size, 1);
+    await assertSucceeds(note('ref3'));
+    for (const uid of ['ref1', 'admin1']) {
+      await assertFails(note(uid));
+      await assertFails(list(uid));
+    }
+  });
+
+  it('the lists behind "late": the whole season for the FA, their own for the writer', async () => {
+    await seed();
+    await assertSucceeds(send());
+    const all = (uid, ...by) => getDocs(query(collection(dbAs(uid), `${D}/commissionerReports`), ...by));
+    await assertSucceeds(all('fa1', where('season', '==', '2026-27')));
+    await assertSucceeds(all('ref3', where('season', '==', '2026-27'), where('writerId', '==', 'ref3')));
+    await assertFails(all('ref3', where('season', '==', '2026-27')));
+    await assertFails(all('ref1', where('season', '==', '2026-27')));
   });
 
   it("the commissioner reads the referee's report once sent, not its notes, and changes nothing", async () => {

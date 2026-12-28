@@ -170,6 +170,14 @@ service cloud.firestore {
         return exists(leagueDoc()) ? get(leagueDoc()).data.get(field, fallback) : fallback;
       }
 
+      // The chairman's switch was on when this match kicked off (4d1)
+      function asksCommissionerReport(fixture) {
+        let spell = leagueValue('commissionerReportSince', {}).get(fixture.category, {});
+        return spell.get('from', null) != null
+          && spell.from <= fixture.kickoffAt
+          && (spell.get('until', null) == null || fixture.kickoffAt < spell.until);
+      }
+
       // ---- A club's juvenile age groups (HT3) ----
       // `juvenileCategories` on a registration and a team: one, two or all
       // three of U13, U15, U17. A juvenile club from before HT3 has no such
@@ -552,7 +560,9 @@ service cloud.firestore {
                            // HT3: the FA changed the juvenile age groups
                            'ageGroupsChanged',
                            // HT6: the FA's Remind button
-                           'sheetReminder', 'reportReminder']
+                           'sheetReminder', 'reportReminder',
+                           // 4d6: the same for the commissioner's report
+                           'commissionerReminder']
           // What the note's button opens (3.1e1: a player; MT-h: a match,
           // whose ID can be ~80 characters)
           && isOptionalText(data, 'targetId', 160)
@@ -642,6 +652,20 @@ service cloud.firestore {
           && request.time >= fixture.kickoffAt + duration.value(26, 'h');
       }
 
+      // 4d6: the same for the match's commissioner, where the switch was on
+      // at kick-off, until the report is there
+      function isCommissionerReminder(id, data) {
+        let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
+        let officials = get(fixtureOfficialDoc(data.targetId)).data.get('officials', {});
+        return isRestedReminder(id, data)
+          && data.audience == 'person:' + officials.get('commissioner', {}).get('uid', '')
+          && fixture.status == 'scheduled'
+          && fixture.get('kickoffAt', null) != null
+          && request.time >= fixture.kickoffAt + duration.value(26, 'h')
+          && asksCommissionerReport(fixture)
+          && !exists(/databases/$(database)/documents/districts/$(districtId)/commissionerReports/$(data.targetId));
+      }
+
       function isClubMatchSoon(data) {
         let fixture = get(/databases/$(database)/documents/districts/$(districtId)/fixtures/$(data.targetId)).data;
         return fixture.teamIds.hasAny([data.teamId])
@@ -659,7 +683,8 @@ service cloud.firestore {
                    == 'team:' + get(userDoc(request.auth.uid)).data.get('teamId', ''))
           // HT6: the FA sees when it last reminded a club or a referee
           || (resource.data.kind == 'sheetReminder' && isFaAdmin())
-          || (resource.data.kind == 'reportReminder' && isFaAdmin());
+          || (resource.data.kind == 'reportReminder' && isFaAdmin())
+          || (resource.data.kind == 'commissionerReminder' && isFaAdmin());
 
         allow create, update: if isValidNotification(request.resource.data)
           && ((request.resource.data.audience == 'fa'
@@ -671,7 +696,9 @@ service cloud.firestore {
                 && isFaAdmin()
                 && (request.resource.data.kind in ['appointed', 'appointmentRemoved']
                     || (request.resource.data.kind == 'reportReminder'
-                        && isReportReminder(notificationId, request.resource.data)))));
+                        && isReportReminder(notificationId, request.resource.data))
+                    || (request.resource.data.kind == 'commissionerReminder'
+                        && isCommissionerReminder(notificationId, request.resource.data)))));
       }
 
       // readMarks/{uid}: when I last pressed "Mark all read", the notes I
@@ -2308,14 +2335,6 @@ service cloud.firestore {
       // by the FA, or returned (sent back) and submitted again (4d5). Only
       // the FA and the writer read it: never the clubs, nor the officials
       // it rates.
-
-      // The chairman's switch was on when this match kicked off (4d1)
-      function asksCommissionerReport(fixture) {
-        let spell = leagueValue('commissionerReportSince', {}).get(fixture.category, {});
-        return spell.get('from', null) != null
-          && spell.from <= fixture.kickoffAt
-          && (spell.get('until', null) == null || fixture.kickoffAt < spell.until);
-      }
 
       // Every question that is always asked has one of the known answers
       function isCommissionerForm(data, officialIds) {

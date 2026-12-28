@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_home.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
@@ -49,6 +50,8 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
         if (matches[r.fixtureId] case final f?)
           if (r.sent.form(f).poor.isNotEmpty) f,
     ].length;
+    final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+    final lateCom = waiting.lateCommissioners;
     final late_ = waiting.lateReports, review = waiting.reportsToReview;
     final oldest = review.isEmpty ? null : matches[review.first.fixtureId];
     final rows = [
@@ -61,13 +64,39 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
               : '${late_.length} match reports are late',
           detail:
               '${late_.length == 1 ? '' : 'First: '}${late_.first.match} · '
-              '${late_.first.referee.name}, ${late_.first.left(now)}',
+              '${late_.first.person.name}, ${late_.first.left(now)}',
           count: late_.length,
           route: late_.length == 1
               ? Routes.adminMatch(late_.first.fixture.id)
               : Routes.adminReports,
           end: late_.length == 1
-              ? CallPersonButton(person: late_.first.referee, small: true)
+              ? CallPersonButton(person: late_.first.person, small: true)
+              : null,
+        ),
+      if (lateCom.isNotEmpty)
+        _Need(
+          icon: Icons.content_paste_off_rounded,
+          tone: AccentTone.red,
+          label: lateCom.length == 1
+              ? "1 commissioner's report is late"
+              : "${lateCom.length} commissioner's reports are late",
+          detail:
+              '${lateCom.length == 1 ? '' : 'First: '}${lateCom.first.match} · '
+              '${lateCom.first.person.uid == uid ? 'you' : lateCom.first.person.name}, '
+              '${lateCom.first.left(now)}',
+          count: lateCom.length,
+          route: lateCom.length == 1
+              ? Routes.adminReportReview(
+                  lateCom.first.fixture.id,
+                  commissioner: true,
+                )
+              : Routes.adminReports,
+          end: lateCom.length == 1 && lateCom.first.person.uid != uid
+              ? CallPersonButton(
+                  person: lateCom.first.person,
+                  noPhone: commissionerNoPhone,
+                  small: true,
+                )
               : null,
         ),
       if (review.isNotEmpty)

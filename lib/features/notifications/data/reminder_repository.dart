@@ -28,7 +28,7 @@ DateTime? remindedOf(
     .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
 
 /// The FA's Remind button (HT6): a note in the club's bell (no team sheet
-/// yet) or the referee's (the report is late). There is one note for each
+/// yet), or the referee's or commissioner's (the report is late). There is one note for each
 /// match, club and day, so its time is the last reminder: every FA official
 /// sees it, and the rules let the next one through after 10 minutes.
 class ReminderRepository {
@@ -61,12 +61,16 @@ class ReminderRepository {
     return batch.commit().timeout(_timeout);
   }
 
+  static NotificationKind reportKind(ReportDuty duty) => duty.isCommissioner
+      ? NotificationKind.commissionerReminder
+      : NotificationKind.reportReminder;
+
   Future<void> remindReport(ReportDuty duty) {
     final batch = _db.batch();
     NotificationWriter(_db).forPersonInBatch(
       batch,
-      kind: NotificationKind.reportReminder,
-      uid: duty.referee.uid,
+      kind: reportKind(duty),
+      uid: duty.person.uid,
       groupKey: duty.fixture.id,
       targetId: duty.fixture.id,
       line:

@@ -220,7 +220,14 @@ class FaReportCard extends ConsumerWidget {
               ),
             ),
             if (result == null && appointed != null)
-              _CallReferee(referee: appointed, late: late_),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: CallOfficial(
+                  official: appointed,
+                  label: 'Call the referee',
+                  late: late_,
+                ),
+              ),
             if (toReview) ...[
               const SizedBox(height: 12),
               FilledButton(
@@ -253,28 +260,37 @@ class FaReportCard extends ConsumerWidget {
 }
 
 /// "Call the referee" (Isaac, 25 Dec 2026), or how the number gets there.
-class _CallReferee extends ConsumerWidget {
-  const _CallReferee({required this.referee, required this.late});
+/// The same for the commissioner (4d6).
+class CallOfficial extends ConsumerWidget {
+  const CallOfficial({
+    super.key,
+    required this.official,
+    required this.label,
+    required this.late,
+    this.noPhone,
+  });
 
-  final AppointedOfficial referee;
+  final AppointedOfficial official;
+  final String label;
   final bool late;
+
+  /// Other words when there is no number.
+  final String? noPhone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final read = ref.watch(personPhoneProvider(referee.uid));
+    final read = ref.watch(personPhoneProvider(official.uid));
     final phone = read.value;
     if (!read.hasValue) return const SizedBox.shrink();
     if (phone == null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          'No phone number yet. ${referee.name} can add it in More › My '
-          'profile.',
-          style: TextStyle(
-            fontSize: 12.5,
-            height: 1.45,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+      return Text(
+        noPhone ??
+            'No phone number yet. ${official.name} can add it in More › My '
+                'profile.',
+        style: TextStyle(
+          fontSize: 12.5,
+          height: 1.45,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       );
     }
@@ -282,19 +298,16 @@ class _CallReferee extends ConsumerWidget {
     void call() {
       callPhone(phone).then((ok) {
         if (!ok && context.mounted) {
-          AppToast.info(context, 'Call ${referee.name}: $phone');
+          AppToast.info(context, 'Call ${official.name}: $phone');
         }
       });
     }
 
-    const label = OneLine(Text('Call the referee'));
+    final label = OneLine(Text(this.label));
     const icon = Icon(Icons.call_rounded, size: 20);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: late
-          ? FilledButton.icon(onPressed: call, icon: icon, label: label)
-          : FilledButton.tonalIcon(onPressed: call, icon: icon, label: label),
-    );
+    return late
+        ? FilledButton.icon(onPressed: call, icon: icon, label: label)
+        : FilledButton.tonalIcon(onPressed: call, icon: icon, label: label);
   }
 }
 

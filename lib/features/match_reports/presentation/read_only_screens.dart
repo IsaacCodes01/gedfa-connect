@@ -129,11 +129,16 @@ class RefereeReportScreen extends _ReadOnlyScreen {
     final sent = read.value;
     if (sent == null) {
       final who = officials[OfficialPlace.referee]?.name;
+      final due = SentReport.dueAt(f);
       return EmptyView(
         icon: Icons.description_outlined,
         title: 'Not sent yet',
         message:
-            '${who == null ? 'No referee is appointed.' : '$who has until ${sentWhen(SentReport.dueAt(f))}.'}'
+            '${who == null
+                ? 'No referee is appointed.'
+                : ref.watch(minuteProvider).isBefore(due)
+                ? '$who has until ${sentWhen(due)}.'
+                : 'It was due ${sentWhen(due)}, from $who.'}'
             " You don't need it for your own report.",
       );
     }

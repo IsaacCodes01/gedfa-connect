@@ -20,6 +20,7 @@ import 'package:gedfa_connect/features/league/data/league_settings_repository.da
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_end.dart';
@@ -230,7 +231,9 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
       );
     }
     final refs = ref.watch(sentReportProvider(f.id)).value;
-    final comm = ref.watch(sentCommissionerReportProvider(f.id)).value;
+    final commRead = ref.watch(sentCommissionerReportProvider(f.id));
+    final comm = commRead.value;
+    final isLate = !ref.watch(minuteProvider).isBefore(SentReport.dueAt(f));
     final tabs = _TwoTabs(
       bar: bar,
       onSecond: _onCommissioner,
@@ -239,11 +242,13 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
         'Referee',
         waiting: refs?.status == ReportStatus.submitted,
         done: refs?.isApproved ?? false,
+        late: f.result == null && isLate,
       ),
       second: (
         'Commissioner',
         waiting: comm?.isWaiting ?? false,
         done: comm?.isRead ?? false,
+        late: commRead.hasValue && comm == null && isLate,
       ),
     );
     return _onCommissioner
@@ -355,10 +360,10 @@ class _FaReportScreenState extends ConsumerState<FaReportScreen> {
   }
 }
 
-typedef _Tab = (String label, {bool waiting, bool done});
+typedef _Tab = (String label, {bool waiting, bool done, bool late});
 
 /// The app bar with the two tabs under it: a gold dot on a report that
-/// waits, a green tick on one that is done.
+/// waits, a red one when it is late, a green tick on one that is done.
 class _TwoTabs extends StatelessWidget implements PreferredSizeWidget {
   const _TwoTabs({
     required this.bar,
@@ -406,7 +411,9 @@ class _TwoTabs extends StatelessWidget implements PreferredSizeWidget {
       button: true,
       selected: selected,
       label:
-          '${tab.$1}${tab.waiting
+          '${tab.$1}${tab.late
+              ? ', late'
+              : tab.waiting
               ? ', waiting'
               : tab.done
               ? ', done'
@@ -438,13 +445,15 @@ class _TwoTabs extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ),
-              if (tab.waiting)
+              if (tab.waiting || tab.late)
                 Container(
                   width: 8,
                   height: 8,
                   margin: const EdgeInsets.only(left: 8),
-                  decoration: const BoxDecoration(
-                    color: AppColors.ghanaGold,
+                  decoration: BoxDecoration(
+                    color: tab.late
+                        ? AccentTone.red.foreground(dark)
+                        : AppColors.ghanaGold,
                     shape: BoxShape.circle,
                   ),
                 )

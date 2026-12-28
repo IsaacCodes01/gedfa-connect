@@ -16,6 +16,7 @@ class FaWaiting {
     this.paymentTeams = 0,
     this.paymentAmount = 0,
     this.lateReports = const [],
+    this.lateCommissioners = const [],
     this.reportsToReview = const [],
     this.reportsToRead = const [],
   });
@@ -47,6 +48,9 @@ class FaWaiting {
 
   /// Match reports that are late, and those to review (4b2, 4c).
   final List<ReportDuty> lateReports;
+
+  /// Commissioner's reports that are late (4d6).
+  final List<ReportDuty> lateCommissioners;
   final List<WaitingReport> reportsToReview;
 
   /// Commissioner's reports to read (4d5).
@@ -60,6 +64,7 @@ class FaWaiting {
       payments +
       correctionsBack +
       lateReports.length +
+      lateCommissioners.length +
       reportsToReview.length +
       reportsToRead.length;
 
@@ -86,5 +91,6 @@ class FaWaiting {
         if (!matches.contains(r.fixtureId)) r,
     ],
     reportsToRead: reportsToRead,
+    lateCommissioners: lateCommissioners,
   );
 }

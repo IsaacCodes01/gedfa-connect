@@ -12,6 +12,9 @@ class FakeCommissionerReports implements CommissionerReportRepository {
   SentCommissionerReport? server;
   bool refuse = false;
 
+  /// The lists of reports don't open.
+  bool listFails = false;
+
   /// With no signal Firestore shows the report at once, without a time.
   bool noSignal = false;
   final sent = <CommissionerReport>[];
@@ -68,15 +71,16 @@ class FakeCommissionerReports implements CommissionerReportRepository {
   }
 
   @override
-  Stream<List<UnreadReport>> watchToRead(String season) => Stream.value([
-    if (server?.isWaiting ?? false) (fixtureId: 'm1', sent: server!),
-  ]);
+  Stream<List<UnreadReport>> watchSeason(String season) => listFails
+      ? Stream.error(StateError('permission-denied'))
+      : Stream.value([if (server != null) (fixtureId: 'm1', sent: server!)]);
 
   @override
-  Stream<List<UnreadReport>> watchReturned(String uid) => Stream.value([
-    if ((server?.isReturned ?? false) && server!.writerId == uid)
-      (fixtureId: 'm1', sent: server!),
-  ]);
+  Stream<List<UnreadReport>> watchMine(String season, String uid) => listFails
+      ? Stream.error(StateError('permission-denied'))
+      : Stream.value([
+          if (server?.writerId == uid) (fixtureId: 'm1', sent: server!),
+        ]);
 
   @override
   Stream<SentCommissionerReport?> watch(String fixtureId) async* {

@@ -309,7 +309,7 @@ class DayMatch {
               ProblemKind.reportLate,
               f,
               place: OfficialPlace.referee,
-              person: duty.referee,
+              person: duty.person,
             ),
         ],
         officials: officials,

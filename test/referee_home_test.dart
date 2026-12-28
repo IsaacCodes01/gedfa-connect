@@ -1,6 +1,7 @@
 // HT2: the referee's Home in every state (mockup ht-home-screens.html,
 // Referee), and the clubs' news when an official changes.
 // To look at the screens: REFEREE_HOME_OUT=folder flutter test this file
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -22,6 +23,7 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
@@ -229,13 +231,18 @@ Future<GoRouter> _pump(
   bool sheets = true,
   Announcement? pinned = _pinned,
   List<UnreadReport> commissionerBack = const [],
+  bool commissionerOn = false,
+  CommissionerReport? draft,
   String? picture,
 }) async {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    if (draft != null)
+      CommissionerDraftNotifier.keyFor('r1', 'm8'): jsonEncode(draft.toMap()),
+  });
   final prefs = await SharedPreferences.getInstance();
   final router = GoRouter(
     initialLocation: '/referee/home',
@@ -271,7 +278,7 @@ Future<GoRouter> _pump(
         matchReportRepositoryProvider.overrideWithValue(
           reports ?? FakeReports(),
         ),
-        myReturnedCommissionerReportsProvider.overrideWith(
+        myCommissionerReportsProvider.overrideWith(
           (ref) => Stream.value(commissionerBack),
         ),
         officialsRepositoryProvider.overrideWithValue(desk ?? _FakeOfficials()),
@@ -287,7 +294,14 @@ Future<GoRouter> _pump(
         ),
         currentUserProvider.overrideWith((ref) => Stream.value(null)),
         leagueSettingsProvider.overrideWith(
-          (ref) => Stream.value(const LeagueSettings()),
+          (ref) => Stream.value(
+            LeagueSettings(
+              commissionerSpells: {
+                if (commissionerOn)
+                  Competition.division: ReportSpell(from: DateTime(2026, 12)),
+              },
+            ),
+          ),
         ),
         seasonFixturesProvider.overrideWith(
           (ref) => Stream.value(season ?? [..._later, _next, ..._old]),
@@ -762,6 +776,50 @@ void main() {
       expect(_y(tester, 'Needs you'), lessThan(_y(tester, 'Next appointment')));
       await _pump(tester, DateTime(2027, 1, 3, 19), picture: 'late');
       expect(find.text('Your match report is late'), findsOneWidget);
+    });
+
+    testWidgets("the commissioner's report: to write, 3 h left, late", (
+      tester,
+    ) async {
+      const mine = {
+        'm8': MatchOfficials(
+          fixtureId: 'm8',
+          places: {
+            OfficialPlace.commissioner: AppointedOfficial(
+              uid: 'r1',
+              name: 'Kwame Addo',
+            ),
+          },
+        ),
+      };
+      Future<void> at(DateTime now, {String? picture, bool on = true}) => _pump(
+        tester,
+        now,
+        mine: mine,
+        commissionerOn: on,
+        draft: now.day == 2 ? null : const CommissionerReport(),
+        picture: picture,
+      );
+      final evening = DateTime(2027, 1, 2, 20);
+      await at(evening, picture: 'commissioner-to-write');
+      expect(find.text("Commissioner's report to write"), findsOneWidget);
+      expect(find.text('Send it by Sun 5:00 pm · 21 h left'), findsOneWidget);
+      expect(find.text('Write the report'), findsOneWidget);
+      expect(find.text('Match report to write'), findsNothing);
+      await at(DateTime(2027, 1, 3, 14));
+      expect(find.text('Send it by Sun 5:00 pm · 3 h left'), findsOneWidget);
+      await at(DateTime(2027, 1, 3, 19), picture: 'commissioner-late');
+      expect(find.text("Your commissioner's report is late"), findsOneWidget);
+      await tester.ensureVisible(find.text('Continue the report'));
+      await tester.tap(find.text('Continue the report'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('page ${Routes.refereeCommissionerReport('m8')}'),
+        findsOneWidget,
+      );
+      // Switched off: nothing to write
+      await at(evening, on: false);
+      expect(find.text("Commissioner's report to write"), findsNothing);
     });
 
     testWidgets('sent, then sent back with the reason', (tester) async {

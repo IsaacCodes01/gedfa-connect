@@ -69,6 +69,7 @@ final faWaitingProvider = Provider<AsyncValue<FaWaiting>>((ref) {
           .length,
       // They come when they are ready; the rest never waits for them
       lateReports: ref.watch(lateReportsProvider),
+      lateCommissioners: ref.watch(lateCommissionerReportsProvider),
       reportsToReview: ref.watch(reportsToReviewProvider).value ?? const [],
       reportsToRead: ref.watch(reportsToReadProvider).value ?? const [],
     ),
