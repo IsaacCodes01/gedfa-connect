@@ -35,6 +35,7 @@ import 'package:gedfa_connect/features/match_reports/presentation/live_log_scree
 import 'package:gedfa_connect/features/match_reports/presentation/match_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/event_icons.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/flip_score_board.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_timeline.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/report_paper.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -405,6 +406,8 @@ void main() {
         expect(find.text("90+4'"), findsOneWidget);
         expect(find.text('+2 added'), findsOneWidget);
         expect(find.text('Full time 3–1'), findsOneWidget);
+        // A faint line at the end of each half
+        expect(find.byType(HalfLine), findsNWidgets(2));
         await shot(tester, 'report_${size.width.toInt()}_${b.name}');
       });
     }

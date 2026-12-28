@@ -77,7 +77,7 @@ class MatchTimeline extends StatelessWidget {
                     ),
                 if (p < periods) _periodEnd(p),
               ],
-              if (closing != null) _Mark(text: closing!),
+              if (closing != null) _Mark(text: closing!, divides: true),
             ],
           ),
         ),
@@ -96,6 +96,7 @@ class MatchTimeline extends StatelessWidget {
           ? null
           : 'Added time?',
       missing: added == null,
+      divides: true,
       onTap: onAddedTime == null ? null : () => onAddedTime!(p),
     );
   }
@@ -106,12 +107,17 @@ class _Mark extends StatelessWidget {
     required this.text,
     this.added,
     this.missing = false,
+    this.divides = false,
     this.onTap,
   });
 
   final String text;
   final String? added;
   final bool missing;
+
+  /// The end of a half: a faint line to both sides, its ends turned up
+  /// towards the half it closes (Isaac, 28 Dec 2026).
+  final bool divides;
   final VoidCallback? onTap;
 
   @override
@@ -132,29 +138,59 @@ class _Mark extends StatelessWidget {
       onTap: onTap,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 36 : 48),
-        child: Center(
-          child: Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              children: [
-                Text(text, style: style),
-                if (added != null)
-                  Container(
-                    decoration: onTap == null
-                        ? null
-                        : BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(color: colour, width: 1.5),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (divides)
+              const Positioned.fill(left: 8, right: 8, child: HalfLine()),
+            Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              padding: EdgeInsets.symmetric(
+                horizontal: divides ? 14 : 10,
+                vertical: 3,
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(text, style: style),
+                  if (added != null)
+                    Container(
+                      decoration: onTap == null
+                          ? null
+                          : BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: colour, width: 1.5),
+                              ),
                             ),
-                          ),
-                    child: Text(added, style: style.copyWith(color: colour)),
-                  ),
-              ],
+                      child: Text(added, style: style.copyWith(color: colour)),
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The line that separates the halves; the words sit on top of it.
+class HalfLine extends StatelessWidget {
+  const HalfLine({super.key});
+
+  static const _tick = 7.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = BorderSide(color: Theme.of(context).colorScheme.outline);
+    return Center(
+      child: Container(
+        height: _tick,
+        // The line itself runs through the middle of the words
+        margin: const EdgeInsets.only(bottom: _tick),
+        decoration: BoxDecoration(
+          border: Border(left: side, right: side, bottom: side),
         ),
       ),
     );

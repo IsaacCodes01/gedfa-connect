@@ -480,7 +480,7 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Sub: who goes off, who comes on; the reason may stay empty; a team's first Head injury isn't counted and gives the other team one more; its second one counts as a normal substitution, and the sheet says so
 - [ ] Notes and check › Times: Kick-off, Half-time, Second half, Final whistle; a half-time after the second half gives "The times are not in order"
 - [ ] Card for a coach: "Violent or aggressive conduct" shows for Red only
-- [ ] Half-time / Full time › Added time?: set it for each half
+- [ ] Half-time / Full time › Added time?: set it for each half; a faint line to both sides closes each half, also on the live timeline and the approved one
 - [ ] Tap any line: Correct it, or Remove; a goal by a player who is no longer on the pitch gets a red line
 - [ ] Turn the internet off with the report open, add a goal, Done for now, open it again: everything is there; "Continue the report" shows when it was saved
 - [ ] A U15 match: the minutes stop at 80, added time after 40 and 80 (U13: 25 and 50)

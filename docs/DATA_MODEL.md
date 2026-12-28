@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.122 (the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.123 (4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -1094,6 +1094,15 @@ Feed rules: never include dates of birth; player photos only if agreed with GEDF
 - **The minute:** − / + and a field to type into, numbers keyboard, a small + box for added time (45+2 typed in one go works too). It must be a sensible minute (1–90, to 120 in a cup's extra time).
 - **Lodging a protest (4e):** the club official and the team admin lodge it together on the admin's account, or the official gets their own login and submits, or they go to the office and the FA records it.
 
+**Answered by Isaac (27 and 28 Dec 2026), the commissioner's report (4d):**
+1. **The form:** nine sections, opened from a list (option A), from **2 hours before kick-off**; Send after the match; the same **24 hours** and reminders as the referee's report. Signed and sent like it (4b). Only the FA and the writer read it, never the clubs or the rated officials. The commissioner may read the referee's report once it is sent.
+2. **Ratings** Very good / Good / Fair / Poor for every appointed official, and for the control and organisation of the match. Never for the writer.
+3. **The FA** marks it as read, or sends it back to be corrected until it is marked as read. An FA official can't mark their own.
+4. **Nobody else there:** no commissioner = the referee sends this report too; no 4th official and no commissioner = the referee keeps the live log too, after each half or at full time. When the others are appointed, everyone does their own job.
+5. **The player ID is the licence.** Section 2 is "Player check": the results of Check players by themselves. Only "Face doesn't match the registered player" asks for a **group photo** (referee, opposing captain, the player), sent to the FA within 1 day of the final whistle by the commissioner or by that player's club. Recorded, not struck off; the match goes on and the FA decides (a club may also protest, 4e).
+6. **Home ground** (pitch, rooms, medical person, security contact): optional; never blocks a registration or an approval ("Skip for now"). The club and the FA change it any time. Until it is filled in, the team's Home shows a reminder that can be hidden for 7 days. The form shows "Club says: ..." or "Club hasn't said"; nothing for a match at another ground.
+7. **League settings** (chairman): the commissioner's report and the signed sheet photo each have a Division and a Juvenile switch, off to start with. The referee's report is always on. The report is owed when the switch was on at kick-off.
+
 **Answered by Isaac (12 Nov 2026), match officials (3.5, mockup `3.5-match-officials.html`, approved):** (1) the clubs see who the officials are **24 hours before** kick-off (not before); (2) only the **referee** is required, the other places may stay "Not appointed"; (3) officials don't confirm: they are told, and press **Can't make it** (with a reason) if they can't come (3.5b); (4) one person may have **two matches the same day**, with a warning when kick-offs are less than 3 hours apart.
 
 **Answered by Isaac (26 Dec 2026), age groups (HT3):** "before the season is published" goes for **each age group by itself**: once the U13 season is published nobody joins or leaves U13, but a club can still add or drop U15 until U15's season is published. The Division's season doesn't matter. The same for a club's request and for a change the FA makes itself.
@@ -1149,6 +1158,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.123: Isaac's answers for 4d in Section 7 (the commissioner's report, the group photo, Home ground, a referee alone); no data or rules change yet |
 | 28 Dec 2026 | v2.122 (referee's report fixes): `end.times` in `matchReports` may hold `halfTime` (the first half ended); a team official's red card has the reason "Violent or aggressive conduct"; one concussion substitute per team, worked out from the events. No rules change |
 | 27 Dec 2026 | v2.121 (My team 2, B): no data or rules change. A club's own lists come from `matchStats`; the photo of the first place from its own `players`, through `photoForPicture` |
 | 27 Dec 2026 | v2.120 (My team 2, A): no data or rules change. The clean sheets column comes from `matchStats`, like the ranking |
