@@ -515,7 +515,9 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Abandoned match: no score counts until the FA awards one
 
 **4b3 The signed sheet photo** (deploy the Firestore and Storage rules first)
-- [ ] League settings › Match reports: the chairman switches "Require a signed sheet photo" on and saves; another FA official can't
+- [ ] League settings › Match reports › Signed sheet photo: the chairman switches the Division on and saves; another FA official can't
+- [ ] 4d1: a Juvenile match doesn't ask for the photo while only the Division is on
+- [ ] 4d1: Commissioner's report › Division, Juvenile: the line under the title says "On for the Division only", "On for both" or "Off for both"; Save; Recent changes says "Commissioner's report, Division: off → on"
 - [ ] Referee › Sign and send: first "Sheet photo"; take one; Take it again works; Next: sign; send
 - [ ] Internet off after the photo: sign and send: "Signed. Waiting for signal"; internet on: both go
 - [ ] FA › Review the report › See the signed sheet photo: zoom in, the signatures can be read

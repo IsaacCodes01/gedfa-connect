@@ -1391,7 +1391,7 @@ void main() {
   });
 
   group('4b3: the signed sheet photo', () {
-    const asked = LeagueSettings(requireSheetPhoto: true);
+    const asked = LeagueSettings(sheetPhotoOn: {Competition.division});
     Future<void> photograph(WidgetTester tester) async {
       await toCheck(tester);
       await tap(tester, find.text('Sign and send'));

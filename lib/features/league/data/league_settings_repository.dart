@@ -8,6 +8,7 @@ import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
+import 'package:gedfa_connect/features/teams/domain/competition.dart';
 
 const _timeout = Duration(seconds: 15);
 
@@ -53,12 +54,27 @@ class LeagueSettingsRepository {
     if (changes.isEmpty) return Future.value();
     final name = _nameOf(by);
     final values = after.toMap();
+    // 4d1: these switches are saved as the moments they were turned on and
+    // off (the server's clock), so a match knows what was true at kick-off
+    final since = {
+      for (final c in Competition.values)
+        if (changes[LeagueSettings.commissionerField(c)] case final change?)
+          c.name: change.to == true
+              ? {
+                  'from': FieldValue.serverTimestamp(),
+                  'until': FieldValue.delete(),
+                }
+              : {'until': FieldValue.serverTimestamp()},
+    };
+    final moments = Competition.values.map(LeagueSettings.commissionerField);
 
     final batch = _db.batch()
       ..set(
         _ref,
         {
-          for (final field in changes.keys) field: values[field],
+          for (final field in changes.keys)
+            if (!moments.contains(field)) field: values[field],
+          if (since.isNotEmpty) 'commissionerReportSince': since,
           'updatedBy': by.uid,
           'updatedAt': FieldValue.serverTimestamp(),
         },

@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -68,6 +72,21 @@ Player _child(String id, AgeGroup group, String team) => Player(
   jerseyNo: 10,
   status: ApprovalStatus.pending,
 );
+
+// To look at the switches: FA_MORE_OUT=folder flutter test this file
+final _out = Platform.environment['FA_MORE_OUT'];
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  if (_out == null) return;
+  final box = tester.renderObject<RenderRepaintBoundary>(
+    find.byType(RepaintBoundary).first,
+  );
+  await tester.runAsync(() async {
+    final image = await box.toImage(pixelRatio: 2);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$_out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -320,20 +339,46 @@ void main() {
     expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
   });
 
-  testWidgets('4b3: the signed sheet photo, the chairman only, off at first', (
+  testWidgets('4d1: match report switches, the chairman only, off at first', (
     tester,
   ) async {
     for (final chairman in [true, false]) {
       await tester.pumpWidget(const SizedBox());
       await _pump(tester, const LeagueSettingsScreen(), chairman: chairman);
-      final row = find.text('Require a signed sheet photo');
-      await tester.scrollUntilVisible(row, 200);
-      await tester.ensureVisible(row);
+      final note = find.textContaining('the referee sends it.');
+      await tester.scrollUntilVisible(note, 200);
+      await tester.ensureVisible(find.text("Commissioner's report"));
       await tester.pumpAndSettle();
-      expect(find.text('Off'), findsOneWidget);
-      await tester.tap(row);
-      await tester.pump();
-      expect(find.text('On'), chairman ? findsOneWidget : findsNothing);
+      expect(find.text('Off for both'), findsNWidgets(2));
+      final rows = find.byType(SwitchListTile);
+      expect(rows, findsNWidgets(4));
+      Future<void> flip(int row) async {
+        await tester.ensureVisible(rows.at(row));
+        await tester.pumpAndSettle();
+        await tester.tap(rows.at(row));
+        await tester.pumpAndSettle();
+      }
+
+      await flip(0);
+      if (!chairman) {
+        expect(find.text('Off for both'), findsNWidgets(2));
+        expect(find.text('No changes'), findsOneWidget);
+        continue;
+      }
+      expect(find.text('On for the Division only'), findsOneWidget);
+      await flip(1);
+      expect(find.text('On for both'), findsOneWidget);
+      await flip(3);
+      expect(find.text('On for the Juvenile only'), findsOneWidget);
+      await tester.ensureVisible(find.text("Commissioner's report"));
+      await tester.pumpAndSettle();
+      await _shot(tester, 'switches');
+      expect(find.text('Save changes'), findsOneWidget);
+      await flip(0);
+      await flip(1);
+      await flip(3);
+      expect(find.text('Off for both'), findsNWidgets(2));
+      expect(find.text('No changes'), findsOneWidget);
     }
   });
 

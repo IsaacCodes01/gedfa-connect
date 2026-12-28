@@ -377,7 +377,11 @@ class _MatchReportScreenState extends ConsumerState<MatchReportScreen> {
                 : () {
                     saveEnd(end); // the times that were filled in
                     // 4b3: the chairman may ask for the signed paper too
-                    _go(settings.requireSheetPhoto ? _Step.photo : _Step.sign);
+                    _go(
+                      settings.sheetPhotoOn.contains(f.category)
+                          ? _Step.photo
+                          : _Step.sign,
+                    );
                   },
             child: OneLine(
               Text(switch (todo) {

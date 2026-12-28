@@ -1121,6 +1121,41 @@ describe('League settings', () => {
     await assertSucceeds(saveLeague(dbAs('chair'), { requireSheetPhoto: true }, 'chair'));
   });
 
+  it('only the chairman sets the photo switch of each competition (4d1)', async () => {
+    for (const field of ['sheetPhotoDivision', 'sheetPhotoJuvenile']) {
+      await assertFails(saveLeague(dbAs('fa1'), { [field]: true }, 'fa1'));
+      await assertFails(saveLeague(dbAs('admin1'), { [field]: true }, 'admin1'));
+      await assertFails(saveLeague(dbAs('chair'), { [field]: 'yes' }, 'chair'));
+      await assertSucceeds(saveLeague(dbAs('chair'), { [field]: true }, 'chair'));
+    }
+  });
+
+  it("the commissioner's report (4d1): on, off and on again, at the server's time", async () => {
+    const since = (value) => ({ commissionerReportSince: value });
+    const now = serverTimestamp();
+    const old = Timestamp.fromMillis(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const chair = dbAs('chair');
+    await assertFails(saveLeague(dbAs('fa1'), since({ division: { from: now } }), 'fa1'));
+    await assertFails(saveLeague(dbAs('admin1'), since({ division: { from: now } }), 'admin1'));
+    await assertFails(saveLeague(chair, since({ division: { from: old } }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: true }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: {} }), 'chair'));
+    await assertFails(saveLeague(chair, since({ cup: { from: now } }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: { until: now } }), 'chair')); // never on
+    await assertSucceeds(saveLeague(chair, since({ division: { from: now } }), 'chair'));
+    // On already: the moment stays, and it can't be wiped
+    await assertFails(saveLeague(chair, since({ division: { from: now } }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: { from: old, until: now } }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: { until: old } }), 'chair'));
+    await assertFails(saveLeague(chair, since({ division: deleteField() }), 'chair'));
+    await assertFails(saveLeague(dbAs('fa1'), since({ division: { until: now } }), 'fa1'));
+    // Any FA official still changes the rest; the Juvenile goes by itself
+    await assertSucceeds(saveLeague(dbAs('fa1'), { maxSquadSize: 28 }, 'fa1'));
+    await assertSucceeds(saveLeague(chair, since({ juvenile: { from: now } }), 'chair'));
+    await assertSucceeds(saveLeague(chair, since({ division: { until: now } }), 'chair'));
+    await assertSucceeds(saveLeague(chair, since({ division: { from: now, until: deleteField() } }), 'chair'));
+  });
+
   it('a team admin cannot change them', async () => {
     await assertFails(saveLeague(dbAs('admin1'), { playerRegistrationOpen: true }, 'admin1'));
   });
@@ -6324,6 +6359,22 @@ describe('Match reports: score now, details after approval (4b, 4c)', () => {
     await assertSucceeds(send(db, { notes: { sheetPhotoUrl: url } }));
     await assertSucceeds(approve(dbAs('fa1')));
     await assertFails(getDoc(at(dbAs('admin1'), 'matchReportNotes'))); // never a club
+  });
+
+  it('4d1: each competition has its own photo switch; the old one counts until it is set', async () => {
+    const other = { sheetPhotoDivision: false, sheetPhotoJuvenile: true };
+    await seed();
+    await seedLeague({ sheetPhotoDivision: true, sheetPhotoJuvenile: false });
+    await assertFails(send(dbAs('ref1')));
+    await seedLeague({ requireSheetPhoto: true, sheetPhotoJuvenile: false });
+    await assertFails(send(dbAs('ref1')));
+    await seedLeague({ requireSheetPhoto: true, ...other });
+    await assertSucceeds(send(dbAs('ref1'))); // a Division match
+    await seed({ fixture: { category: 'juvenile' } });
+    await testEnv.withSecurityRulesDisabled((c) => deleteDoc(at(c.firestore(), 'matchReports')));
+    await assertFails(send(dbAs('ref1')));
+    await seedLeague({ requireSheetPhoto: true, sheetPhotoJuvenile: false });
+    await assertSucceeds(send(dbAs('ref1')));
   });
 
   it('4b3: switched off (or never set), it goes without one', async () => {

@@ -347,14 +347,14 @@ Fixtures, appointments and the referee's screens were done in Phase 3 (3.0, 3.5)
   - [x] **A** Clean sheets in My team's players list and on "Our players" *(done 27 Dec 2026)*
   - [x] **B** A picture per stat for the team's own players *(done 27 Dec 2026)*
 - [ ] **4d** Commissioner's report (FA only) (mockups approved 28 Dec 2026)
-  - [ ] **4d1** League settings: Division and Juvenile switches for the commissioner's report and the signed sheet photo (rules)
+  - [x] **4d1** League settings: Division and Juvenile switches for the commissioner's report and the signed sheet photo (rules)
   - [ ] **4d2** Home ground: the optional registration step, Team profile, the reminder on Home (rules)
   - [ ] **4d3** The form: nine sections, a draft on the phone, the "You are the commissioner" card
   - [ ] **4d4** Read, sign and send; reading the referee's report (rules)
   - [ ] **4d5** The FA: two tabs, Mark as read, Send it back, To read (rules)
   - [ ] **4d6** The 24 hours: reminders, late reports, Call and Remind (rules)
   - [ ] **4d7** The group photo when a face doesn't match (Firestore and Storage rules)
-  - [ ] **4d8** A referee alone: the live log after each half, then both reports (rules)
+  - [ ] **4d8** A referee alone: the live log after each half, then both reports; Check players when there is no commissioner (rules)
 - [ ] **4e** Protests and referee complaints: club screen, FA screen, the other club's answer, hearing, decision, appeal, fees and refund, time limits with public holidays
 - [ ] **Season records** (Isaac, 8 Nov 2026), one screen for everyone (FA and teams): standings and stats of this season and **past seasons** (top scorers, assists, clean sheets, best attack and defence …), and the **winners of every cup and Gala** by season; a cup's page shows who won it before. Mockup first
 
@@ -444,6 +444,7 @@ Work backwards from the GEDFA season start date to decide what the pilot must co
 | 12 Oct 2026 | Renamed to GEDFA Connect; dev/prod projects created |
 | 13 Oct 2026 | Phase 0 complete; added 0.8 design foundation, 1.0 emulators, 1.1a toasts/connectivity/responsive; invite-only roles (2.6); FA announcements (2.7); new Phase 5.5 League feed; navigation, connectivity and responsive standards; pre-pilot checklist |
 | 17 Oct 2026 | 1.1b, 1.2, 1.3 done; new 1.3b Competitions (Division / Juvenile, one registration per club); 1.4 split into Division first, Juvenile after GEDFA answers |
+| 28 Dec 2026 | **4d1 League settings switches**: the commissioner's report and the signed sheet photo, each for the Division and the Juvenile, chairman only, off at first. A match owes the report when the switch was on at its kick-off. Rules changed: Isaac deploys to dev |
 | 28 Dec 2026 | **4d planned** (Isaac approved the mockups `4d-commissioner-report.html` and `4d-commissioner-form.html`): the commissioner's nine-section form, the group photo when a face doesn't match, the optional Home ground, a referee alone. Built in small steps, see 4d. Timeline: a faint line closes each half |
 | 28 Dec 2026 | **Referee's report fixes** (Isaac): one concussion substitute per team, then the other team gets one extra (IFAB); Half-time in the times; "Violent or aggressive conduct" for a team official's red card. No rules change |
 | 21 Dec 2026 | Plan (Isaac): **MT** modern tabs next, in a new conversation with a new mockup file `modern-tabs.html`: FA Fixtures, Players, Teams, the "No pending requests" picture, Competitions; team Squad, Fixtures (Coming up vs Played clearly different), Profiles (+ search icon); `football-club.png` replaces the team shield everywhere. Homes and referee screens stay. Then 3.3c, then the bank pictures |

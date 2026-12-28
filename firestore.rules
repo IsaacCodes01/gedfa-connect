@@ -747,6 +747,29 @@ service cloud.firestore {
           && isText(account.branch, 2, 60);
       }
 
+      // 4d1: one commissioner's report switch. Left as it was, turned on
+      // now, or turned off now: always the server's time, never a time the
+      // chairman types, and the moment it was turned on stays.
+      function isReportSpell(before, after) {
+        return after == before
+          || (after is map
+            && ((after.keys().hasOnly(['from']) && after.from == request.time
+                  && (before == null || 'until' in before))
+              || (before != null && !('until' in before)
+                  && after.keys().hasOnly(['from', 'until'])
+                  && after.get('from', null) == before.from
+                  && after.get('until', null) == request.time)));
+      }
+
+      function isValidReportSince(data) {
+        let before = resource == null ? {} : resource.data.get('commissionerReportSince', {});
+        let after = data.get('commissionerReportSince', {});
+        return after is map
+          && after.keys().hasOnly(['division', 'juvenile'])
+          && isReportSpell(before.get('division', null), after.get('division', null))
+          && isReportSpell(before.get('juvenile', null), after.get('juvenile', null));
+      }
+
       function isValidLeagueSettings(data) {
         return data.keys().hasOnly([
             'teamRegistrationOpen', 'playerRegistrationOpen',
@@ -754,9 +777,14 @@ service cloud.firestore {
             'season', 'fee', 'momoNumber', 'payAccount', 'updatedBy', 'updatedAt',
             'contactPhone', 'contactWhatsApp', 'contactEmail', 'officePlace',
             'officeDirections', 'officeDays', 'officeOpens', 'officeCloses',
-            'requireSheetPhoto'
+            // requireSheetPhoto: one switch for both, from before 4d1
+            'requireSheetPhoto', 'sheetPhotoDivision', 'sheetPhotoJuvenile',
+            'commissionerReportSince'
           ])
           && isOptionalBool(data, 'requireSheetPhoto')
+          && isOptionalBool(data, 'sheetPhotoDivision')
+          && isOptionalBool(data, 'sheetPhotoJuvenile')
+          && isValidReportSince(data)
           && isValidContacts(data)
           && isOptionalBool(data, 'teamRegistrationOpen')
           && isOptionalBool(data, 'playerRegistrationOpen')
@@ -777,7 +805,8 @@ service cloud.firestore {
       function touchesChairmanFields() {
         let fields = ['season', 'fee', 'momoNumber', 'payAccount', 'contactPhone',
           'contactWhatsApp', 'contactEmail', 'officePlace', 'officeDirections',
-          'officeDays', 'officeOpens', 'officeCloses', 'requireSheetPhoto'];
+          'officeDays', 'officeOpens', 'officeCloses', 'requireSheetPhoto',
+          'sheetPhotoDivision', 'sheetPhotoJuvenile', 'commissionerReportSince'];
         return resource == null
           ? request.resource.data.keys().hasAny(fields)
           : request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
@@ -2151,6 +2180,14 @@ service cloud.firestore {
           && data.ending in ['fullTime', 'abandoned', 'noShow', 'walkover'];
       }
 
+      // 4b3, 4d1: the chairman's switch for this match's competition. The old
+      // switch for both counts until the new one is set.
+      function needsSheetPhoto(category) {
+        return leagueValue(
+          category == 'juvenile' ? 'sheetPhotoJuvenile' : 'sheetPhotoDivision',
+          leagueValue('requireSheetPhoto', false)) == true;
+      }
+
       function isReportSent(fixtureId) {
         let data = request.resource.data;
         let fixture = get(fixtureDoc(fixtureId)).data;
@@ -2180,7 +2217,7 @@ service cloud.firestore {
           && getAfter(matchReportNotesDoc(fixtureId)).data.updatedAt == request.time
           // 4b3: the chairman's switch asks for a photo of the signed sheet
           && (getAfter(matchReportNotesDoc(fixtureId)).data.get('sheetPhotoUrl', '') != ''
-              || leagueValue('requireSheetPhoto', false) != true);
+              || !needsSheetPhoto(fixture.category));
       }
 
       function isReportByFa(fixtureId) {

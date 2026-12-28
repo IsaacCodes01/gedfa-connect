@@ -28,6 +28,7 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/more_widget
 import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.dart';
 import 'package:gedfa_connect/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:gedfa_connect/features/teams/data/age_groups_repository.dart';
+import 'package:gedfa_connect/features/teams/domain/competition.dart';
 
 /// Board L1: FA › More › League settings. Registration switches (any FA
 /// official), squad numbers, and the season, fee and GEDFA's payment
@@ -359,27 +360,44 @@ class _LeagueSettingsScreenState extends ConsumerState<LeagueSettingsScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        // 4b3 (mockup SR5)
+                        // 4d1 (mockup 4d, "League settings, chairman only")
                         const SectionTitle('Match reports'),
                         SoftCard(
-                          header: const _ChairmanBand(),
                           children: [
-                            _Switch(
-                              icon: Icons.photo_camera_rounded,
-                              color: AppColors.deepBlue,
-                              title: 'Require a signed sheet photo',
-                              on: s.requireSheetPhoto,
-                              words: const ('On', 'Off'),
-                              onText:
-                                  'The referee adds a photo of the signed '
-                                  'paper before sending',
-                              offText: 'The signature in the app is enough',
+                            _SwitchPair(
+                              title: "Commissioner's report",
+                              on: s.commissionerOn,
                               onChanged: isChairman
-                                  ? (v) =>
-                                        change(s.copyWith(requireSheetPhoto: v))
+                                  ? (v) => change(s.copyWith(commissionerOn: v))
+                                  : null,
+                            ),
+                            _SwitchPair(
+                              title: 'Signed sheet photo',
+                              note:
+                                  'The referee adds a photo of the signed '
+                                  'paper.',
+                              on: s.sheetPhotoOn,
+                              onChanged: isChairman
+                                  ? (v) => change(s.copyWith(sheetPhotoOn: v))
                                   : null,
                             ),
                           ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                          child: Text(
+                            'Only the chairman can change these. Switching '
+                            "the commissioner's report on counts for matches "
+                            'that kick off after that. When a match has no '
+                            'commissioner, the referee sends it.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.45,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 18),
                         const SectionTitle('Season and fee'),
@@ -643,7 +661,6 @@ class _Switch extends StatelessWidget {
     required this.onText,
     required this.offText,
     required this.onChanged,
-    this.words = const ('Open', 'Closed'),
   });
 
   final IconData icon;
@@ -653,11 +670,7 @@ class _Switch extends StatelessWidget {
   final String onText;
   final String offText;
 
-  /// Null: only to look at (not the chairman).
-  final ValueChanged<bool>? onChanged;
-
-  /// The pill's word when on, and when off.
-  final (String, String) words;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -670,8 +683,8 @@ class _Switch extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             on
-                ? TonePill(words.$1, PillTone.green, dot: true)
-                : TonePill(words.$2, PillTone.grey),
+                ? const TonePill('Open', PillTone.green, dot: true)
+                : const TonePill('Closed', PillTone.grey),
             const SizedBox(height: 2),
             Text(
               on ? onText : offText,
@@ -683,7 +696,86 @@ class _Switch extends StatelessWidget {
           ],
         ),
         trailing: Switch(value: on, onChanged: onChanged),
-        onTap: onChanged == null ? null : () => onChanged!(!on),
+        onTap: () => onChanged(!on),
+      ),
+    );
+  }
+}
+
+/// 4d1: one thing with a switch for the Division and one for the Juvenile,
+/// and a line that says who it is on for.
+class _SwitchPair extends StatelessWidget {
+  const _SwitchPair({
+    required this.title,
+    required this.on,
+    required this.onChanged,
+    this.note,
+  });
+
+  final String title;
+  final String? note;
+  final Set<Competition> on;
+
+  /// Null: only to look at (not the chairman).
+  final ValueChanged<Set<Competition>>? onChanged;
+
+  String get _says => switch (on.length) {
+    0 => 'Off for both',
+    1 => 'On for the ${on.single.label} only',
+    _ => 'On for both',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final small = TextStyle(
+      fontSize: 12,
+      height: 1.4,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (note != null) Text(note!, style: small),
+                Text(_says, style: small),
+              ],
+            ),
+          ),
+          for (final c in Competition.values)
+            // "Commissioner's report, Division" for a screen reader
+            Semantics(
+              label: title,
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                visualDensity: VisualDensity.compact,
+                title: Text(
+                  c.label,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                value: on.contains(c),
+                onChanged: onChanged == null
+                    ? null
+                    : (v) => onChanged!(v ? {...on, c} : on.difference({c})),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -1,7 +1,36 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/features/league/domain/pay_account.dart';
 import 'package:gedfa_connect/features/settings/domain/help_contact.dart';
+import 'package:gedfa_connect/features/teams/domain/competition.dart';
+
+/// 4d1: when the chairman switched the commissioner's report on, and off
+/// again. Both are the server's time.
+class ReportSpell {
+  const ReportSpell({this.from, this.until, this.on = true});
+
+  final DateTime? from;
+  final DateTime? until;
+
+  /// The switch as it is now.
+  final bool on;
+
+  /// Was the switch on at [moment]? A match keeps what was true at its
+  /// kick-off, whatever the chairman changes later (Isaac, 28 Dec 2026).
+  bool coversAt(DateTime moment) =>
+      from != null &&
+      !moment.isBefore(from!) &&
+      (until == null ? on : moment.isBefore(until!));
+
+  static ReportSpell? fromMap(Object? data) => data is! Map
+      ? null
+      : ReportSpell(
+          from: (data['from'] as Timestamp?)?.toDate(),
+          until: (data['until'] as Timestamp?)?.toDate(),
+          on: !data.containsKey('until'),
+        );
+}
 
 /// `settings/league`: the FA's switches and numbers (2.13d).
 /// Missing values use the defaults below, so the app works before the FA
@@ -26,7 +55,9 @@ class LeagueSettings {
     this.officeDays = const [],
     this.officeOpens = 8 * 60,
     this.officeCloses = 17 * 60,
-    this.requireSheetPhoto = false,
+    this.commissionerOn = const {},
+    this.commissionerSpells = const {},
+    this.sheetPhotoOn = const {},
   });
 
   /// New clubs can send a registration.
@@ -86,10 +117,34 @@ class LeagueSettings {
   final int officeOpens;
   final int officeCloses;
 
-  /// Chairman only (4b3): a referee must add a photo of the signed team
-  /// sheet before sending the match report. Off: the signature in the app
-  /// is enough (Isaac, 24 Dec 2026).
-  final bool requireSheetPhoto;
+  /// Chairman only (4d1): where the commissioner's report is switched on.
+  /// This is the switch; which matches owe one is [asksCommissionerReport].
+  final Set<Competition> commissionerOn;
+
+  /// When each of those switches was turned on and off, as saved
+  /// (`commissionerReportSince`). Written by the repository with the
+  /// server's time, never by [copyWith].
+  final Map<Competition, ReportSpell> commissionerSpells;
+
+  /// Chairman only (4b3, 4d1): where a referee must add a photo of the
+  /// signed team sheet before sending the match report. Off: the signature
+  /// in the app is enough (Isaac, 24 Dec 2026).
+  final Set<Competition> sheetPhotoOn;
+
+  /// Does a match of [category] that kicks off at [kickoffAt] need a
+  /// commissioner's report?
+  bool asksCommissionerReport(Competition category, DateTime kickoffAt) =>
+      commissionerSpells[category]?.coversAt(kickoffAt) ?? false;
+
+  /// The switches as [toMap] and the history name them.
+  static String commissionerField(Competition c) => switch (c) {
+    Competition.division => 'commissionerReportDivision',
+    Competition.juvenile => 'commissionerReportJuvenile',
+  };
+  static String sheetPhotoField(Competition c) => switch (c) {
+    Competition.division => 'sheetPhotoDivision',
+    Competition.juvenile => 'sheetPhotoJuvenile',
+  };
 
   /// The fields only the chairman may change.
   static const chairmanOnly = {
@@ -105,7 +160,10 @@ class LeagueSettings {
     'officeDays',
     'officeOpens',
     'officeCloses',
-    'requireSheetPhoto',
+    'commissionerReportDivision',
+    'commissionerReportJuvenile',
+    'sheetPhotoDivision',
+    'sheetPhotoJuvenile',
   };
 
   /// Readable names, for the history and the bell.
@@ -128,6 +186,11 @@ class LeagueSettings {
     'officeDays': 'Office days',
     'officeOpens': 'Opens',
     'officeCloses': 'Closes',
+    'commissionerReportDivision': "Commissioner's report, Division",
+    'commissionerReportJuvenile': "Commissioner's report, Juvenile",
+    'sheetPhotoDivision': 'Signed sheet photo, Division',
+    'sheetPhotoJuvenile': 'Signed sheet photo, Juvenile',
+    // Before 4d1 one switch for both; still in the old history
     'requireSheetPhoto': 'Signed sheet photo',
   };
 
@@ -149,7 +212,10 @@ class LeagueSettings {
     'officeDays': officeDays,
     'officeOpens': officeOpens,
     'officeCloses': officeCloses,
-    'requireSheetPhoto': requireSheetPhoto,
+    for (final c in Competition.values) ...{
+      commissionerField(c): commissionerOn.contains(c),
+      sheetPhotoField(c): sheetPhotoOn.contains(c),
+    },
   };
 
   /// The fields that differ from [before], as `{field: (from, to)}`.
@@ -185,7 +251,8 @@ class LeagueSettings {
     List<int>? officeDays,
     int? officeOpens,
     int? officeCloses,
-    bool? requireSheetPhoto,
+    Set<Competition>? commissionerOn,
+    Set<Competition>? sheetPhotoOn,
   }) => LeagueSettings(
     teamRegistrationOpen: teamRegistrationOpen ?? this.teamRegistrationOpen,
     playerRegistrationOpen:
@@ -205,7 +272,9 @@ class LeagueSettings {
     officeDays: officeDays ?? this.officeDays,
     officeOpens: officeOpens ?? this.officeOpens,
     officeCloses: officeCloses ?? this.officeCloses,
-    requireSheetPhoto: requireSheetPhoto ?? this.requireSheetPhoto,
+    commissionerOn: commissionerOn ?? this.commissionerOn,
+    commissionerSpells: commissionerSpells,
+    sheetPhotoOn: sheetPhotoOn ?? this.sheetPhotoOn,
     payAccount: payAccount,
   );
 
@@ -213,6 +282,11 @@ class LeagueSettings {
     const d = LeagueSettings();
     int number(String key, int fallback) =>
         (data?[key] as num?)?.toInt() ?? fallback;
+    final since = data?['commissionerReportSince'] as Map?;
+    final spells = {
+      for (final c in Competition.values)
+        c: ?ReportSpell.fromMap(since?[c.name]),
+    };
     return LeagueSettings(
       teamRegistrationOpen:
           data?['teamRegistrationOpen'] as bool? ?? d.teamRegistrationOpen,
@@ -237,14 +311,28 @@ class LeagueSettings {
       ]..sort(),
       officeOpens: number('officeOpens', d.officeOpens),
       officeCloses: number('officeCloses', d.officeCloses),
-      requireSheetPhoto: data?['requireSheetPhoto'] as bool? ?? false,
+      commissionerSpells: spells,
+      commissionerOn: {
+        for (final e in spells.entries)
+          if (e.value.on) e.key,
+      },
+      sheetPhotoOn: {
+        for (final c in Competition.values)
+          // The one switch from before 4d1 counts for both until each is set
+          if ((data?[sheetPhotoField(c)] ?? data?['requireSheetPhoto']) == true)
+            c,
+      },
     );
   }
 }
 
 /// "Open" / "Closed", "30", "GH₵ 1,000": a value as people read it.
 String settingText(String field, Object value) => switch (value) {
-  bool on when field == 'requireSheetPhoto' => on ? 'on' : 'off',
+  bool on
+      when field == 'requireSheetPhoto' ||
+          field.startsWith('sheetPhoto') ||
+          field.startsWith('commissionerReport') =>
+    on ? 'on' : 'off',
   bool open => open ? 'open' : 'closed',
   // BK: the payment account ("GCB Bank · 1441 0001 2345 6")
   Map<dynamic, dynamic> map => PayAccount.fromMap(map)?.shortText ?? 'not set',
