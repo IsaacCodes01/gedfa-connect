@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gedfa_connect/app/routes.dart';
+import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
+import 'package:gedfa_connect/core/errors/app_error_messages.dart';
+import 'package:gedfa_connect/core/utils/date_format.dart';
+import 'package:gedfa_connect/core/widgets/app_toast.dart';
+import 'package:gedfa_connect/core/widgets/back_to_home.dart';
+import 'package:gedfa_connect/core/widgets/one_line.dart';
+import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
+import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
+import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
+import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
+import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
+import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
+import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
+import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
+import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
+import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
+import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
+
+/// "You are the commissioner" on Match details (mockup 4d, CR3 B): one
+/// card with the three jobs, what is done and what is left. The one to do
+/// now has the big button; the others a small link.
+///
+/// It takes the place of the players check card (3.6b) and of the
+/// commissioner's live log card (4a2).
+class CommissionerCard extends ConsumerWidget {
+  const CommissionerCard({
+    super.key,
+    required this.fixture,
+    required this.now,
+    required this.isFa,
+  });
+
+  final Fixture fixture;
+  final DateTime now;
+  final bool isFa;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = fixture;
+    final uid = ref.watch(appUserProvider.select((a) => a.value?.uid));
+    final officials = ref.watch(matchOfficialsProvider(f.id)).value;
+    if (uid == null || officials?[OfficialPlace.commissioner]?.uid != uid) {
+      return const SizedBox.shrink();
+    }
+    final facts =
+        ref.watch(commissionerFactsProvider(f.id)) ??
+        CommissionerFacts(fixture: f, officials: officials);
+    final check = _check(context, facts);
+    // Called off: only the check that was made, to look at
+    if (!f.isScheduled && !f.lockedViewsOpen(now)) {
+      return const SizedBox.shrink();
+    }
+    final jobs = [
+      check,
+      if (f.isScheduled) ...[
+        _log(context, ref, officials!, uid),
+        ?_report(context, ref, officials, uid, facts),
+      ],
+    ];
+    // The log can't wait; else the first that has something to do
+    final main =
+        jobs.where((j) => j.now && j.first).firstOrNull ??
+        jobs.where((j) => j.now).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: DashboardCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'You are the commissioner',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            for (final job in jobs) _JobRow(job, isMain: job == main),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------- 1. Check players (3.6b) ----------
+
+  _Job _check(BuildContext context, CommissionerFacts facts) {
+    final f = fixture;
+    final opens = CheckWindow.opensAt(f);
+    if (opens == null || now.isBefore(opens)) {
+      return _Job(
+        icon: Icons.how_to_reg_outlined,
+        title: 'Players check',
+        detail: opens == null
+            ? 'Opens 1 hour before kick-off'
+            : 'Opens at ${formatTime(opens)}, when the sheets lock',
+      );
+    }
+    final open = CheckWindow.isOpen(f, now);
+    final (done, total) = facts.checked;
+    final all = total > 0 && done == total;
+    return _Job(
+      icon: Icons.how_to_reg_outlined,
+      title: 'Players check',
+      detail: facts.failed
+          ? "Couldn't open the sheets. Check the internet"
+          : all
+          ? facts.checkedText
+          : open
+          ? 'Open now, until ${formatTime(CheckWindow.closesAt(f)!)}. '
+                '${facts.checkedText}'
+          : 'Closed. ${facts.checkedText}',
+      done: all,
+      now: open && !all,
+      action: open && !all ? 'Check players' : 'See',
+      link: open && !all ? 'Check' : 'See',
+      onTap: () => context.open(
+        isFa ? Routes.adminMatchCheck(f.id) : Routes.refereeMatchCheck(f.id),
+      ),
+    );
+  }
+
+  // ---------- 2. The live log (4a2) ----------
+
+  _Job _log(
+    BuildContext context,
+    WidgetRef ref,
+    MatchOfficials officials,
+    String uid,
+  ) {
+    final f = fixture;
+    final fourth = officials[OfficialPlace.fourth];
+    final mine = isLiveLogger(officials, uid);
+    final closed = f.result != null; // the referee has sent the report
+    final may = !closed && f.lockedViewsOpen(now);
+
+    Future<void> setAbsent(bool absent) async {
+      try {
+        await ref
+            .read(officialsRepositoryProvider)
+            .setFourthAbsent(f.id, absent: absent, by: uid);
+      } catch (error) {
+        if (context.mounted) AppToast.error(context, appErrorMessage(error));
+      }
+    }
+
+    if (!mine) {
+      return _Job(
+        icon: Icons.schedule_rounded,
+        title: 'Live log',
+        detail:
+            '${fourth?.name ?? 'The 4th official'}, 4th official, '
+            '${closed ? 'kept' : 'keeps'} it',
+        done: closed,
+        link: may ? 'Not here?' : null,
+        onTap: !may || fourth == null
+            ? null
+            : () async {
+                if (await _askAbsent(context, fourth.name)) {
+                  await setAbsent(true);
+                }
+              },
+      );
+    }
+
+    final open = !closed && canWriteReport(f, now);
+    // Asked for only once it is open: before that there is nothing
+    final synced = !open || ref.watch(liveLogWriterProvider(f.id)).isSynced;
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    final why = fourth == null
+        ? 'There is no 4th official: you keep it.'
+        : "${fourth.name}, 4th official, isn't here: you keep it.";
+    return _Job(
+      icon: Icons.schedule_rounded,
+      title: 'Live log',
+      detail: closed
+          ? 'You kept it'
+          : !open
+          ? '$why It opens at kick-off, ${formatTime(f.kickoffAt!)}'
+          : !online || !synced
+          ? 'No signal. What you log is safe on this phone and syncs by '
+                'itself later'
+          : '$why Goals, cards, substitutions and added time',
+      done: closed,
+      now: open,
+      // While they play; after that the check and the report are as urgent
+      first: !f.isPlayed(now),
+      action: 'Open the live log',
+      link: open ? 'Open' : null,
+      onTap: !open
+          ? null
+          : () => context.open(
+              isFa ? Routes.adminLiveLog(f.id) : Routes.refereeLiveLog(f.id),
+            ),
+      other: may && fourth != null
+          ? ('The 4th official has arrived', () => setAbsent(false))
+          : null,
+    );
+  }
+
+  Future<bool> _askAbsent(BuildContext context, String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text("The 4th official isn't here?"),
+          content: Text(
+            'You keep the live log instead of $name. If they arrive, you can '
+            'give it back.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('I keep the log'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  // ---------- 3. The report (4d3) ----------
+
+  /// Null where the chairman hasn't switched it on.
+  _Job? _report(
+    BuildContext context,
+    WidgetRef ref,
+    MatchOfficials? officials,
+    String uid,
+    CommissionerFacts facts,
+  ) {
+    final f = fixture;
+    final kickoff = f.kickoffAt;
+    final settings = ref.watch(leagueSettingsProvider).value;
+    if (kickoff == null ||
+        settings == null ||
+        !settings.asksCommissionerReport(f.category, kickoff)) {
+      return null;
+    }
+    const icon = Icons.description_outlined, title = 'Your report';
+    if (!CommissionerForm.isOpen(f, now)) {
+      return _Job(
+        icon: icon,
+        title: title,
+        detail:
+            'Opens 2 hours before kick-off, '
+            '${formatTime(CommissionerForm.opensAt(f)!)}',
+      );
+    }
+    final draft = ref.watch(commissionerDraftProvider(f.id)).report;
+    final form = CommissionerForm(
+      fixture: f,
+      officials: officials,
+      report: draft ?? const CommissionerReport(),
+      writerUid: uid,
+      refereeReport: facts.refereeReport,
+    );
+    final progress =
+        '${form.sectionsDone} of ${ReportSection.counted.length} sections done';
+    return _Job(
+      icon: icon,
+      title: title,
+      detail: form.isComplete
+          ? '$progress. Signing and sending come soon'
+          : draft != null
+          ? progress
+          : f.isPlayed(now)
+          ? 'The ground, the crowd and the officials'
+          : 'Arrivals and the pitch can go in now',
+      done: form.isComplete,
+      now: !form.isComplete,
+      action: draft == null ? 'Write the report' : 'Continue the report',
+      link: form.isComplete
+          ? 'See'
+          : draft == null
+          ? 'Start'
+          : 'Continue',
+      onTap: () => context.open(
+        isFa
+            ? Routes.adminCommissionerReport(f.id)
+            : Routes.refereeCommissionerReport(f.id),
+      ),
+    );
+  }
+}
+
+class _Job {
+  const _Job({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    this.done = false,
+    this.now = false,
+    this.first = false,
+    this.action = '',
+    this.link,
+    this.onTap,
+    this.other,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool done;
+
+  /// Something to do now, and before the others.
+  final bool now;
+  final bool first;
+
+  /// The words on the big button, or on the small link.
+  final String action;
+  final String? link;
+  final VoidCallback? onTap;
+
+  /// A second, smaller way under it.
+  final (String, VoidCallback)? other;
+}
+
+class _JobRow extends StatelessWidget {
+  const _JobRow(this.job, {required this.isMain});
+
+  final _Job job;
+  final bool isMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final link = isMain ? null : job.link;
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: job.done
+                ? Icon(
+                    Icons.check_rounded,
+                    size: 22,
+                    color: AccentTone.green.foreground(dark),
+                  )
+                : Icon(
+                    job.icon,
+                    size: 22,
+                    color: job.now
+                        ? AccentTone.gold.foreground(dark)
+                        : scheme.onSurfaceVariant,
+                  ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  job.title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  job.detail,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (link != null) ...[
+            const SizedBox(width: 10),
+            Text(
+              link,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (link != null && job.onTap != null)
+            Semantics(
+              button: true,
+              child: InkWell(onTap: job.onTap, child: row),
+            )
+          else
+            row,
+          if (isMain) ...[
+            FilledButton(
+              onPressed: job.onTap,
+              child: OneLine(Text(job.action)),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (job.other case (final label, final tap)?)
+            TextButton(onPressed: tap, child: Text(label)),
+        ],
+      ),
+    );
+  }
+}

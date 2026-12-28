@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/core/errors/app_error_messages.dart';
-import 'package:gedfa_connect/core/widgets/app_toast.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/core/widgets/spotlight.dart';
 import 'package:gedfa_connect/core/layout/responsive.dart';
@@ -27,6 +26,7 @@ import 'package:gedfa_connect/features/match_reports/data/live_log_writer.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_draft.dart';
 import 'package:gedfa_connect/features/match_reports/domain/live_log.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/widgets/commissioner_card.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/log_news_box.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/widgets/match_outcome.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
@@ -191,8 +191,15 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                     if (!widget.isOfficial)
                       MatchOutcome(fixture: f),
                     // The live log from the bench (4a2)
+                    if (widget.isOfficial) _LiveLogCard(fixture: f, now: now),
+                    // The commissioner's three jobs: the players check, the
+                    // live log and the report (4d3)
                     if (widget.isOfficial || widget.isFa)
-                      _LiveLogCard(fixture: f, now: now, isFa: widget.isFa),
+                      CommissionerCard(
+                        fixture: f,
+                        now: now,
+                        isFa: widget.isFa,
+                      ),
                     const DashboardSectionTitle(title: 'Match info'),
                     _Info(fixture: f, now: now),
                     if (changes.isNotEmpty) ...[
@@ -218,13 +225,6 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                           ? _OfficialSheets(fixture: f, now: now)
                           : _Sheets(fixture: f, now: now, isFa: widget.isFa),
                     ),
-                    // The commissioner's players check (3.6b, MC2)
-                    if (widget.isOfficial || widget.isFa)
-                      _PlayersCheckCard(
-                        fixture: f,
-                        now: now,
-                        isFa: widget.isFa,
-                      ),
                     // What the check found, from the lock (3.6c, MC5)
                     if ((widget.isOfficial || widget.isFa) &&
                         (widget.isFa || f.lockedViewsOpen(now)))
@@ -1215,110 +1215,37 @@ class _MatchReportCard extends ConsumerWidget {
   }
 }
 
-/// The way into the live log (4a2): only for the 4th official, or the
-/// commissioner when there is none, from kick-off.
+/// The way into the live log (4a2): only for the 4th official, from
+/// kick-off. The commissioner's is in [CommissionerCard].
 class _LiveLogCard extends ConsumerWidget {
-  const _LiveLogCard({
-    required this.fixture,
-    required this.now,
-    required this.isFa,
-  });
+  const _LiveLogCard({required this.fixture, required this.now});
 
   final Fixture fixture;
   final DateTime now;
-  final bool isFa;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final f = fixture;
     final uid = ref.watch(appUserProvider).value?.uid;
     final officials = ref.watch(matchOfficialsProvider(f.id)).value;
-    final fourth = officials?[OfficialPlace.fourth];
-    final commissioner =
-        uid != null && officials?[OfficialPlace.commissioner]?.uid == uid;
-    // The commissioner, with a 4th official appointed: from the lock
-    final mayTakeOver =
-        commissioner &&
-        fourth != null &&
-        f.isScheduled &&
-        f.result == null &&
-        f.lockedViewsOpen(now);
-
-    Future<void> setAbsent(bool absent) async {
-      try {
-        await ref
-            .read(officialsRepositoryProvider)
-            .setFourthAbsent(f.id, absent: absent, by: uid!);
-      } catch (error) {
-        if (context.mounted) {
-          AppToast.error(context, appErrorMessage(error));
-        }
-      }
-    }
-
-    if (mayTakeOver && !officials!.isFourthAbsent) {
-      return _MatchDayTask(
-        title: 'Live log',
-        detail: '${fourth.name}, 4th official, keeps it.',
-        button: "The 4th official isn't here",
-        quiet: true,
-        onPressed: () async {
-          final sure = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text("The 4th official isn't here?"),
-              content: Text(
-                'You keep the live log instead of ${fourth.name}. If they '
-                'arrive, you can give it back.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('I keep the log'),
-                ),
-              ],
-            ),
-          );
-          if (sure == true) await setAbsent(true);
-        },
-      );
-    }
-    if (mayTakeOver && !canWriteReport(f, now)) {
-      return _MatchDayTask(
-        title: 'You keep the live log',
-        detail:
-            "${fourth.name}, 4th official, isn't here. It opens at "
-            'kick-off, ${formatTime(f.kickoffAt!)}.',
-        button: 'The 4th official has arrived',
-        quiet: true,
-        onPressed: () => setAbsent(false),
-      );
-    }
     // Closed once the referee has sent the report (4b)
-    if (f.result != null) return const SizedBox.shrink();
-    if (!isLiveLogger(officials, uid) || !canWriteReport(f, now)) {
+    if (f.result != null ||
+        liveLogPlace(officials) != OfficialPlace.fourth ||
+        !isLiveLogger(officials, uid) ||
+        !canWriteReport(f, now)) {
       return const SizedBox.shrink();
     }
     final state = ref.watch(liveLogWriterProvider(f.id));
     final online = ref.watch(isOnlineProvider).value ?? true;
     return _MatchDayTask(
-      title: 'You are the ${liveLogPlace(officials) == OfficialPlace.fourth ? '4th official' : 'commissioner'}',
+      title: 'You are the 4th official',
       detail: !online || !state.isSynced
           ? 'No signal. What you log is safe on this phone and syncs by '
                 'itself later.'
           : 'Log goals, cards, substitutions and added time from the bench. '
                 'The referee checks it after the match.',
       button: 'Open the live log',
-      onPressed: () => context.open(
-        isFa ? Routes.adminLiveLog(f.id) : Routes.refereeLiveLog(f.id),
-      ),
-      other: !mayTakeOver
-          ? null
-          : ('The 4th official has arrived', () => setAbsent(false)),
+      onPressed: () => context.open(Routes.refereeLiveLog(f.id)),
     );
   }
 }
@@ -1330,20 +1257,12 @@ class _MatchDayTask extends StatelessWidget {
     required this.detail,
     required this.button,
     required this.onPressed,
-    this.quiet = false,
-    this.other,
   });
 
   final String title;
   final String detail;
   final String button;
   final VoidCallback onPressed;
-
-  /// An outlined button: for something that is rarely needed.
-  final bool quiet;
-
-  /// A second, smaller way under the button.
-  final (String, VoidCallback)? other;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1367,76 +1286,11 @@ class _MatchDayTask extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (quiet)
-            OutlinedButton(
-              onPressed: onPressed,
-              child: OneLine(Text(button)),
-            )
-          else
-            FilledButton(onPressed: onPressed, child: OneLine(Text(button))),
-          if (other case (final label, final tap)?)
-            TextButton(onPressed: tap, child: Text(label)),
+          FilledButton(onPressed: onPressed, child: OneLine(Text(button))),
         ],
       ),
     ),
   );
-}
-
-/// Players check (3.6b, MC1): only for the match's commissioner. Before
-/// the lock, when it opens; then how many are checked and Check players;
-/// after 2 h past kick-off, closed, to look at.
-class _PlayersCheckCard extends ConsumerWidget {
-  const _PlayersCheckCard({
-    required this.fixture,
-    required this.now,
-    required this.isFa,
-  });
-
-  final Fixture fixture;
-  final DateTime now;
-  final bool isFa;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final f = fixture;
-    final me = ref.watch(appUserProvider).value;
-    final officials = ref.watch(matchOfficialsProvider(f.id)).value;
-    final commissioner = officials?[OfficialPlace.commissioner];
-    if (me == null || commissioner == null || commissioner.uid != me.uid) {
-      return const SizedBox.shrink();
-    }
-    final opens = CheckWindow.opensAt(f);
-    final started = opens != null && !now.isBefore(opens);
-    final open = CheckWindow.isOpen(f, now);
-    final checked = started
-        ? ref.watch(playerChecksProvider(f.id)).value?.results.length ?? 0
-        : 0;
-    final route = isFa ? Routes.adminMatchCheck(f.id) : Routes.refereeMatchCheck(f.id);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: DashboardCard(
-        onTap: started ? () => context.open(route) : null,
-        child: _Line(
-          icon: Icons.how_to_reg_outlined,
-          title: 'Players check · you are the commissioner',
-          detail: !started
-              ? opens == null
-                    ? 'Opens 1 hour before kick-off.'
-                    : 'Opens at ${formatTime(opens)}, when the sheets lock.'
-              : open
-              ? '$checked checked · each face against the registered photo'
-              : 'Closed · $checked checked',
-          trailing: !started
-              ? null
-              : FilledButton.tonal(
-                  style: _Sheets._compact,
-                  onPressed: () => context.open(route),
-                  child: Text(open ? 'Check players' : 'View'),
-                ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The players check, team by team (3.6c, MC5): for the FA and the

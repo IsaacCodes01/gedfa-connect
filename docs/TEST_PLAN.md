@@ -582,6 +582,16 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] Team profile › Home ground › Fill it in: a wrong phone number is refused; a tap on a chosen answer takes it back; Save; the FA's bell says the club updated its home ground
 - [ ] FA › Teams › the club › What the ground has › Change: saved; the club sees it
 
+**4d3 The commissioner's form** (League settings: Commissioner's report on for the Division **before** the match kicks off; you are its commissioner)
+- [ ] Match details: one card "You are the commissioner" with Players check, Live log and Your report; before 2 hours to kick-off the report says when it opens
+- [ ] From 2 hours before: Start opens the nine sections; answer some with the internet off; close the app and open it again: the answers are there
+- [ ] Medical and safety: "Club says" shows what the home club filled in, or "Club hasn't said"; Ambulance Not there shows the red warning; It arrived later than 30 minutes before kick-off shows the gold note
+- [ ] Any No, Poor or Absent: "What happened?" slides up; Cancel leaves "What happened? Needed" in red
+- [ ] Kick-off later than planned: "Why it started late" appears
+- [ ] Check players, then open Player check in the report: the numbers and whoever doesn't match are there
+- [ ] Switch off for the Juvenile: a U15 match has the card with only two jobs
+- [ ] No 4th official: the live log has the big button while they play; "Not here?" and "The 4th official has arrived" still work
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

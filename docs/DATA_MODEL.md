@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.125 (4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.126 (4d3: the commissioner's draft on the phone, no data or rules change; v2.125: 4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -907,6 +907,16 @@ What the 4th official writes while the match is played. The referee's report is 
 - **The 24 hours (4b2):** until the report comes, it is due 24 h after kick-off + 2 h; after that, 24 h after the final whistle the referee wrote. Reminders (after the match, 3 h left, late) and the FA's late list are worked out from the matches and the appointments, never saved; only for matches from 25 Dec 2026. When push notifications are built, they need a scheduled function.
 - **For Phase 5** (`MatchResult`): the **league table** uses `counted` from Send: the awarded score, or the played one; a match that didn't finish counts only when the FA has awarded it. **Top scorers, player stats and suspensions from cards** use a report only when `detailsCount` (approved).
 
+### 2.15g2 The commissioner's report (4d3: only a draft on the phone)
+
+Nothing is in Firestore yet: signing and sending come in 4d4. The draft is in shared preferences, `commissionerDraft_{uid}_{fixtureId}`: `answers` (question → answer, by name), `times`, `notes` (what happened), `rated` (question → uid of the official who was rated), `crowd`?, `plate`?, `left`?, `notBack`?, `savedAt`. The names are the enums `Ask` and `Answer` in `commissioner_report.dart`: never rename one, old drafts (and later the saved reports) use them.
+
+- **Who and when:** the match's commissioner, from 2 hours before kick-off, where `asksCommissionerReport` says the switch was on at kick-off. A referee alone comes in 4d8.
+- **A bad answer** (No, Not there, Absent, Poor, a protest, anything unusual) needs a note; Late and Fair don't. A stopped or abandoned match may leave out half-time and the second half.
+- **Ratings** belong to a person (`rated`): when the FA appoints someone else, they start unrated. Nobody rates themselves; a 4th official marked "not here" isn't rated.
+- **Worked out, never saved:** the match, officials, sheets, result and players check (`CommissionerFacts`). The referee's times, cards and substitutions come in once the report may be read: after the FA's approval for now, as soon as it is sent from 4d4.
+- **"Club says"** (`homeGrounds`) only at the club's usual ground. An official can't read the club's page, so it goes by the ground where the club plays most of its home matches this season (`isUsualGround`).
+
 ### 2.15h `matchStats/{fixtureId}` — the short copy for Season stats (SS-D)
 
 A copy of an **approved** report with only what Season stats counts, so teams and referees can see the numbers without reading the reports.
@@ -1181,6 +1191,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.126 (4d3): the commissioner's report as a draft on the phone (2.15g2); no data or rules change |
 | 28 Dec 2026 | v2.125 (4d2): `homeGrounds/{teamId}` (the club, the FA; read by referees) and `teamRequests.homeGroundDetails`, both optional; rules `isHomeGround`, `homeGroundKeys` |
 | 28 Dec 2026 | v2.124 (4d1): `settings/league.commissionerReportSince` (when each switch was turned on and off), `sheetPhotoDivision` and `sheetPhotoJuvenile` instead of `requireSheetPhoto`, chairman only; rules `isValidReportSince`, `needsSheetPhoto`. With no commissioner the referee also does Check players (4d8) |
 | 28 Dec 2026 | v2.123: Isaac's answers for 4d in Section 7 (the commissioner's report, the group photo, Home ground, a referee alone); no data or rules change yet |

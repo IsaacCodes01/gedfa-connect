@@ -590,22 +590,25 @@ void main() {
     }
 
     await open('m1'); // in 2 days: nothing yet
-    expect(find.text("The 4th official isn't here"), findsNothing);
+    expect(find.text('Not here?'), findsNothing);
     await open('live'); // locked, kicks off in 30 minutes
-    expect(find.text('Nii Boateng, 4th official, keeps it.'), findsOneWidget);
-    await tester.tap(find.text("The 4th official isn't here"));
+    expect(find.text('Nii Boateng, 4th official, keeps it'), findsOneWidget);
+    await tester.tap(find.text('Not here?'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(desk.absent, isEmpty);
-    await tester.tap(find.text("The 4th official isn't here"));
+    await tester.tap(find.text('Not here?'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('I keep the log'));
     await tester.pumpAndSettle();
     expect(desk.absent, [true]);
 
     await open('live', absent: true);
-    expect(find.text('You keep the live log'), findsOneWidget);
+    expect(
+      find.textContaining("Nii Boateng, 4th official, isn't here: you keep it"),
+      findsOneWidget,
+    );
     await open('m0', absent: true); // kicked off: the log is open
     expect(find.text('Open the live log'), findsOneWidget);
     await tester.tap(find.text('The 4th official has arrived'));
@@ -722,10 +725,7 @@ void main() {
         Brightness.light,
         officials: asCommissioner,
       );
-      expect(
-        find.text('Players check · you are the commissioner'),
-        findsOneWidget,
-      );
+      expect(find.text('You are the commissioner'), findsOneWidget);
       expect(find.text('Check players'), findsOneWidget);
     });
 

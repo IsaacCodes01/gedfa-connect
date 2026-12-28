@@ -36,10 +36,14 @@ class MatchEditorGate extends ConsumerWidget {
     required this.isMine,
     required this.notMine,
     required this.builder,
+    this.early = Duration.zero,
   });
 
   final String fixtureId;
   final String title;
+
+  /// It opens this long before kick-off (the commissioner's report).
+  final Duration early;
 
   /// "Opening the match report…"
   final String opening;
@@ -98,15 +102,17 @@ class MatchEditorGate extends ConsumerWidget {
         ),
       );
     }
-    if (!canWriteReport(f, now)) {
+    if (!canWriteReport(f, now.add(early))) {
+      final opens = f.kickoffAt?.subtract(early);
       return page(
         EmptyView(
           icon: Icons.schedule_rounded,
           title: f.isScheduled ? 'Not yet' : 'Match not played',
-          message: f.isScheduled && f.kickoffAt != null
-              ? 'It opens at kick-off, '
-                    '${formatShortDate(f.kickoffAt!)} at '
-                    '${formatTime(f.kickoffAt!)}.'
+          message: f.isScheduled && opens != null
+              ? 'It opens '
+                    '${early == Duration.zero ? 'at' : '${early.inHours} hours before'}'
+                    ' kick-off, ${formatShortDate(opens)} at '
+                    '${formatTime(opens)}.'
               : 'This match was postponed or cancelled.',
         ),
       );

@@ -213,6 +213,12 @@ class Routes {
   static String adminMatchCheck(String id) =>
       '$adminFixtures/match/$id/check';
 
+  /// The commissioner's report (4d3), from 2 hours before kick-off.
+  static String refereeCommissionerReport(String id) =>
+      '$refereeMatches/match/$id/commissioner-report';
+  static String adminCommissionerReport(String id) =>
+      '$adminFixtures/match/$id/commissioner-report';
+
   /// Team: its own sheet as a PDF (3.3b), once saved.
   static String teamMatchPdf(String id) =>
       '$teamFixtures/match/$id/official-sheet';

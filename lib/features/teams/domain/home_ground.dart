@@ -120,9 +120,13 @@ class HomeGround {
     ('Toilets', _yesNo(toilets)),
     ('Medical room', medicalRoom?.label),
     ('Usual vehicle', vehicle?.label),
-    ('Medical person', _person(medicName, medicRole, medicPhone)),
-    ('Security', _person(securityName, '', securityPhone)),
+    ('Medical person', medic),
+    ('Security', security),
   ];
+
+  /// "Akosua Badu, nurse" over "024 555 0143"; null = not said.
+  String? get medic => _person(medicName, medicRole, medicPhone);
+  String? get security => _person(securityName, '', securityPhone);
 
   static String? _yesNo(bool? value) => switch (value) {
     true => 'Yes',
@@ -142,7 +146,6 @@ class HomeGround {
     (final rooms?, false) => '${rooms.label}, none for the officials',
   };
 
-  /// "Akosua Badu, nurse" over "024 555 0143"
   static String? _person(String name, String role, String phone) {
     final who = [
       if (name.trim().isNotEmpty) name.trim(),

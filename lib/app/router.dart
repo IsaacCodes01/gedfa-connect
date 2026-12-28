@@ -42,6 +42,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/season_setup_screen
 import 'package:gedfa_connect/features/fixtures/domain/fixture_lists.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/team_fixtures_screen.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
+import 'package:gedfa_connect/features/match_reports/presentation/commissioner_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_report_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_reports_screen.dart';
 import 'package:gedfa_connect/features/match_reports/presentation/fa_timeline_screen.dart';
@@ -498,6 +499,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   GoRoute(
+                    path: 'match/:id/commissioner-report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => CommissionerReportScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      isFa: true,
+                    ),
+                  ),
+                  GoRoute(
                     path: 'match/:id',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => MatchDetailsScreen(
@@ -949,6 +958,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'match/:id/check',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, state) => CheckPlayersScreen(
+                      fixtureId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  // The commissioner's report (4d3)
+                  GoRoute(
+                    path: 'match/:id/commissioner-report',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => CommissionerReportScreen(
                       fixtureId: state.pathParameters['id']!,
                     ),
                   ),
