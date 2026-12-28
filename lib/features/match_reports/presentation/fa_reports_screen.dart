@@ -14,6 +14,7 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_d
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
 
@@ -63,7 +64,43 @@ class FaReportsScreen extends ConsumerWidget {
         for (final r in unread.value!)
           if (byId[r.fixtureId] case final f?) (f, r.sent.form(f).poor),
       ];
-      body = late_.isEmpty && toReview.isEmpty && toRead.isEmpty
+      final photos = ref.watch(latePhotosProvider);
+      // The oldest first, whatever it is
+      final lateRows = [
+        for (final d in late_)
+          (
+            d.dueAt,
+            _ReportRow(
+              fixture: d.fixture,
+              line:
+                  '${d.person.uid == uid ? 'You' : d.person.name}, '
+                  '${d.place.label.toLowerCase()}, '
+                  '${d.left(now)}',
+              tone: AccentTone.red,
+              end: d.person.uid == uid
+                  ? null
+                  : CallPersonButton(person: d.person, small: true),
+              route: d.isCommissioner
+                  ? Routes.adminReportReview(d.fixture.id, commissioner: true)
+                  : Routes.adminMatch(d.fixture.id),
+            ),
+          ),
+        for (final p in photos)
+          (
+            p.dueAt,
+            _ReportRow(
+              fixture: p.fixture,
+              line: 'Group photo of ${p.who}, ${p.left(now)}',
+              tone: AccentTone.red,
+              end: p.commissioner.uid == uid
+                  ? null
+                  : CallPersonButton(person: p.commissioner, small: true),
+              route: Routes.adminMatch(p.fixture.id),
+            ),
+          ),
+      ];
+      if (photos.isNotEmpty) lateRows.sort((a, b) => a.$1.compareTo(b.$1));
+      body = lateRows.isEmpty && toReview.isEmpty && toRead.isEmpty
           ? const EmptyView(
               icon: Icons.fact_check_rounded,
               title: 'All caught up',
@@ -79,41 +116,19 @@ class FaReportsScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (late_.isNotEmpty) ...[
+                      if (lateRows.isNotEmpty) ...[
                         DashboardSectionTitle(
                           title: 'Late',
-                          trailing: '${late_.length}',
+                          trailing: '${lateRows.length}',
                           top: 2,
                         ),
-                        _Rows([
-                          for (final d in late_)
-                            _ReportRow(
-                              fixture: d.fixture,
-                              line:
-                                  '${d.person.uid == uid ? 'You' : d.person.name}, '
-                                  '${d.place.label.toLowerCase()}, '
-                                  '${d.left(now)}',
-                              tone: AccentTone.red,
-                              end: d.person.uid == uid
-                                  ? null
-                                  : CallPersonButton(
-                                      person: d.person,
-                                      small: true,
-                                    ),
-                              route: d.isCommissioner
-                                  ? Routes.adminReportReview(
-                                      d.fixture.id,
-                                      commissioner: true,
-                                    )
-                                  : Routes.adminMatch(d.fixture.id),
-                            ),
-                        ]),
+                        _Rows([for (final (_, row) in lateRows) row]),
                       ],
                       if (toReview.isNotEmpty) ...[
                         DashboardSectionTitle(
                           title: 'To review',
                           trailing: '${toReview.length}',
-                          top: late_.isEmpty ? 2 : 20,
+                          top: lateRows.isEmpty ? 2 : 20,
                         ),
                         _Rows([
                           for (final (f, sentAt) in toReview)
@@ -132,7 +147,7 @@ class FaReportsScreen extends ConsumerWidget {
                         DashboardSectionTitle(
                           title: 'To read',
                           trailing: '${toRead.length}',
-                          top: late_.isEmpty && toReview.isEmpty ? 2 : 20,
+                          top: lateRows.isEmpty && toReview.isEmpty ? 2 : 20,
                         ),
                         _Rows([
                           for (final (f, poor) in toRead)

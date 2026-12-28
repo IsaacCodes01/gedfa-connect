@@ -215,6 +215,14 @@ class Routes {
   static String adminMatchCheck(String id) =>
       '$adminFixtures/match/$id/check';
 
+  /// The group photo of a player whose face doesn't match (4d7).
+  static String refereeGroupPhoto(String id, String teamId) =>
+      '$refereeMatches/match/$id/group-photo/$teamId';
+  static String adminGroupPhoto(String id, String teamId) =>
+      '$adminFixtures/match/$id/group-photo/$teamId';
+  static String teamGroupPhoto(String id, String teamId) =>
+      '$teamFixtures/match/$id/group-photo/$teamId';
+
   /// The commissioner's report (4d3), from 2 hours before kick-off.
   static String refereeCommissionerReport(String id) =>
       '$refereeMatches/match/$id/commissioner-report';

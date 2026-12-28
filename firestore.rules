@@ -2102,6 +2102,108 @@ service cloud.firestore {
           && isValidPlayerCheck(fixtureId);
       }
 
+      // ---------- groupPhotos/{fixtureId}_{teamId} (4d7) ----------
+      // "Face doesn't match the registered player" asks for a group photo
+      // (the referee, the opposing captain and the player) within a day of
+      // the final whistle, from the commissioner or that player's club
+      // (Isaac, 28 Dec 2026). The commissioner's check opens it, in the
+      // same batch; the club can't read the checks, so it holds the names.
+      function groupPhotoDoc(id) {
+        return /databases/$(database)/documents/districts/$(districtId)/groupPhotos/$(id);
+      }
+
+      // Goes with one check just saved by this commissioner: a mismatch
+      // puts the player in, any other answer takes them out
+      function isGroupPhotoAsk(id) {
+        let data = request.resource.data;
+        let check = getAfter(playerCheckDoc(data.fixtureId)).data;
+        let p = check.changed;
+        let players = data.get('players', {});
+        let before = resource == null ? {} : resource.data;
+        return id == data.fixtureId + '_' + data.teamId
+          && data.keys().hasOnly(['fixtureId', 'teamId', 'season', 'commissionerId', 'commissionerName',
+                                  'players', 'sent', 'sentAt', 'lastPhoto', 'updatedAt'])
+          && data.commissionerId == request.auth.uid
+          && check.by == request.auth.uid
+          && check.updatedAt == request.time
+          && isText(data.commissionerName, 1, 80)
+          && data.season == get(fixtureDoc(data.fixtureId)).data.season
+          && data.updatedAt == request.time
+          && check.results[p].teamId == data.teamId
+          && players.diff(before.get('players', {})).affectedKeys().hasOnly([p])
+          && (check.results[p].result == 'mismatch'
+                ? isAskedPlayer(players.get(p, {}))
+                : !(p in players))
+          // What was sent stays as it is
+          && !data.diff(before).affectedKeys().hasAny(['sent', 'sentAt', 'lastPhoto']);
+      }
+
+      function isAskedPlayer(player) {
+        return player.keys().hasOnly(['name', 'number', 'code', 'at'])
+          && isText(player.get('name', ''), 1, 80)
+          && player.get('number', 1) is int
+          && isOptionalText(player, 'code', 20)
+          && player.at == request.time;
+      }
+
+      function maySendGroupPhoto(ask) {
+        return ask.commissionerId == request.auth.uid || isTeamAdminOf(ask.teamId);
+      }
+
+      // The photo and this go together: who it shows no longer waits
+      function isGroupPhotoSent(id) {
+        let data = request.resource.data;
+        let photo = getAfter(/databases/$(database)/documents/districts/$(districtId)/groupPhotos/$(id)/photos/$(data.lastPhoto)).data;
+        let before = resource.data.get('sent', []);
+        return data.diff(resource.data).affectedKeys().hasOnly(['sent', 'sentAt', 'lastPhoto', 'updatedAt'])
+          && maySendGroupPhoto(resource.data)
+          && photo.by == request.auth.uid
+          && photo.sentAt == request.time
+          && data.sentAt == request.time
+          && data.updatedAt == request.time
+          && data.sent is list
+          && data.sent.hasAll(before)
+          && data.sent.hasAll(photo.playerIds)
+          && data.sent.hasOnly(before.concat(photo.playerIds));
+      }
+
+      match /groupPhotos/{id} {
+        // The FA, the commissioner who asked and the player's club; never
+        // the other club
+        allow read: if isFaAdmin()
+          || resource.data.commissionerId == request.auth.uid
+          || isTeamAdminOf(resource.data.teamId);
+        allow create: if isGroupPhotoAsk(id);
+        allow update: if isGroupPhotoAsk(id) || isGroupPhotoSent(id);
+
+        // The photos themselves: the FA, and each sender their own. A
+        // photo sent is never changed or taken back.
+        match /photos/{photoId} {
+          allow read: if isFaAdmin() || resource.data.by == request.auth.uid;
+          allow create: if isGroupPhoto(id, photoId);
+        }
+      }
+
+      function isGroupPhoto(id, photoId) {
+        let data = request.resource.data;
+        let ask = get(groupPhotoDoc(id)).data;
+        return data.keys().hasOnly(['url', 'playerIds', 'by', 'byName', 'side', 'takenAt', 'gallery', 'sentAt'])
+          && maySendGroupPhoto(ask)
+          && data.by == request.auth.uid
+          && isText(data.byName, 1, 80)
+          && data.side == (ask.commissionerId == request.auth.uid ? 'commissioner' : 'team')
+          && data.url is string && data.url.size() <= 1000
+          && data.url.matches('^https?://.+groupPhotos%2F.+$')
+          && data.playerIds is list
+          && data.playerIds.size() >= 1 && data.playerIds.size() <= 30
+          && ask.get('players', {}).keys().hasAll(data.playerIds)
+          && data.gallery is bool
+          && data.takenAt is timestamp
+          && data.takenAt <= request.time + duration.value(5, 'm')
+          && data.sentAt == request.time
+          && getAfter(groupPhotoDoc(id)).data.get('lastPhoto', '') == photoId;
+      }
+
       // ---------- liveLogs/{fixtureId} (4a2) ----------
       // Goals, cards, substitutions and added time, logged from the bench
       // by the match's 4th official, or by the commissioner when no 4th

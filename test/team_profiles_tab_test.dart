@@ -7,6 +7,7 @@ import 'package:gedfa_connect/app/theme_mode_provider.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/auth/domain/app_user.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
 import 'package:gedfa_connect/features/players/data/player_profile_repository.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
@@ -88,6 +89,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         sharedPreferencesProvider.overrideWithValue(prefs),
         myTeamProvider.overrideWith((ref) => Stream.value(team)),
         appUserProvider.overrideWith(

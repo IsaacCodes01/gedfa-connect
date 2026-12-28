@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/core/utils/date_format.dart';
-import 'package:gedfa_connect/core/utils/initials.dart';
 import 'package:gedfa_connect/core/widgets/answer_boxes.dart';
 import 'package:gedfa_connect/core/widgets/one_line.dart';
 import 'package:gedfa_connect/core/widgets/slide_up_sheet.dart';
+import 'package:gedfa_connect/features/group_photos/presentation/widgets/group_photo_cards.dart';
+import 'package:gedfa_connect/features/group_photos/presentation/widgets/group_photo_pieces.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_facts.dart';
 import 'package:gedfa_connect/features/match_reports/domain/commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/match_clock.dart';
-import 'package:gedfa_connect/features/player_checks/domain/player_check.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/widgets/locked_views.dart';
 import 'package:gedfa_connect/features/teams/domain/home_ground.dart';
 
@@ -291,10 +291,14 @@ class PlayerCheckFacts extends StatelessWidget {
     super.key,
     required this.facts,
     required this.onRetry,
+    this.isFa = false,
   });
 
   final CommissionerFacts facts;
   final VoidCallback onRetry;
+
+  /// The commissioner is an FA official: the photo opens in their area.
+  final bool isFa;
 
   @override
   Widget build(BuildContext context) {
@@ -337,79 +341,20 @@ class PlayerCheckFacts extends StatelessWidget {
             child: Column(
               children: [
                 for (final (side, line) in wrong)
-                  _MismatchRow(team: side.shortName, line: line),
+                  WrongFaceRow(
+                    label:
+                        '${line.number == null ? '' : '${line.number} '}'
+                        '${line.name}',
+                    name: line.name,
+                    detail: [side.shortName, ?line.code].join(' · '),
+                  ),
               ],
             ),
           ),
           const _Fine('It is recorded, and the match goes on. The FA decides.'),
+          GroupPhotoButtons(fixture: f, isFa: isFa),
         ],
       ],
-    );
-  }
-}
-
-class _MismatchRow extends StatelessWidget {
-  const _MismatchRow({required this.team, required this.line});
-
-  final String team;
-  final CheckLine line;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final number = line.number;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: scheme.outline)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: dark ? AppColors.darkNavPill : AppColors.navPill,
-            child: Text(
-              initialsFor(line.name),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${number == null ? '' : '$number '}${line.name}',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  [team, ?line.code].join(' · '),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  "Face doesn't match the registered player",
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.error,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -95,6 +95,24 @@ class _NeedsYouCardState extends ConsumerState<NeedsYouCard> {
               ? CallPersonButton(person: lateCom.first.person, small: true)
               : null,
         ),
+      if (waiting.latePhotos case final photos when photos.isNotEmpty)
+        _Need(
+          icon: Icons.no_photography_rounded,
+          tone: AccentTone.red,
+          label: photos.length == 1
+              ? '1 group photo is late'
+              : '${photos.length} group photos are late',
+          detail:
+              '${photos.length == 1 ? '' : 'First: '}${photos.first.match} · '
+              '${photos.first.who}, ${photos.first.left(now)}',
+          count: photos.length,
+          route: photos.length == 1
+              ? Routes.adminMatch(photos.first.fixture.id)
+              : Routes.adminReports,
+          end: photos.length == 1 && photos.first.commissioner.uid != uid
+              ? CallPersonButton(person: photos.first.commissioner, small: true)
+              : null,
+        ),
       if (review.isNotEmpty)
         _Need(
           icon: Icons.fact_check_rounded,

@@ -4818,6 +4818,150 @@ describe('Player photos for the face check (3.6a)', () => {
   });
 });
 
+describe('The group photo when a face does not match (4d7)', () => {
+  const ASK = 'f1_royal';
+  const ask = (db, id = ASK) => doc(db, `${D}/groupPhotos/${id}`);
+  const URL = 'https://firebasestorage.googleapis.com/v0/b/x/o/districts%2Fgomoa-east%2FgroupPhotos%2Ff1_royal%2Fa-1.jpg?token=1';
+
+  /** f1 kicks off in 30 minutes; ref2 is its commissioner, royal has p1 and p3. */
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, `${D}/users/ref2`), { role: 'referee', name: 'Esi Owusu' });
+      await setDoc(doc(db, `${D}/fixtures/f1`), fixtureData({ kickoffAt: Timestamp.fromMillis(Date.now() + 30 * 60000) }));
+      await setDoc(doc(db, `${D}/fixtureOfficials/f1`), {
+        fixtureId: 'f1', season: '2026-27',
+        officials: { referee: { uid: 'ref1', name: 'Ebo Quaye' }, commissioner: { uid: 'ref2', name: 'Esi Owusu' } },
+        officialIds: ['ref1', 'ref2'], updatedBy: 'fa1', updatedAt: Timestamp.now(),
+      });
+      await setDoc(doc(db, `${D}/teamSheets/f1_royal`), {
+        fixtureId: 'f1', teamId: 'royal', starters: ['p1'], bench: ['p3'], savedBy: 'admin1', savedAt: Timestamp.now(),
+      });
+    });
+  });
+
+  /** What the app writes: the check, the FA's note and the request. */
+  function record(db, { player = 'p1', result = 'mismatch', by = 'ref2', withCheck = true, change = {}, asked = {}, id = ASK } = {}) {
+    const batch = writeBatch(db);
+    const wrong = result === 'mismatch';
+    if (withCheck) {
+      batch.set(doc(db, `${D}/playerChecks/f1`), {
+        fixtureId: 'f1',
+        results: { [player]: { result, teamId: 'royal', at: serverTimestamp(), note: wrong ? 'Looks older' : deleteField() } },
+        changed: player, by, byName: 'Esi Owusu', updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+    if (withCheck && wrong) {
+      batch.set(doc(db, `${D}/notifications/fa_playerMismatch_all_2027-01-09`), {
+        audience: 'fa', kind: 'playerMismatch', teamId: '', teamName: 'Esi Owusu', targetId: 'f1',
+        names: arrayUnion('#9 Nana'), count: increment(1), day: '2027-01-09', updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+    batch.set(ask(db, id), {
+      fixtureId: 'f1', teamId: 'royal', season: '2026-27', commissionerId: by, commissionerName: 'Esi Owusu',
+      players: { [player]: wrong ? { name: 'Nana Agyei', number: 9, code: 'GE26-0001', at: serverTimestamp(), ...asked } : deleteField() },
+      updatedAt: serverTimestamp(), ...change,
+    }, { merge: true });
+    return batch.commit();
+  }
+
+  function send(db, uid, { photoId = '1', players = ['p1'], both = true, photo = {}, change = {} } = {}) {
+    const batch = writeBatch(db);
+    batch.set(doc(ask(db), 'photos', photoId), {
+      url: URL, playerIds: players, by: uid, byName: 'Esi Owusu', side: uid === 'ref2' ? 'commissioner' : 'team',
+      takenAt: Timestamp.now(), gallery: false, sentAt: serverTimestamp(), ...photo,
+    });
+    if (both) {
+      batch.update(ask(db), {
+        sent: arrayUnion(...players), sentAt: serverTimestamp(), lastPhoto: photoId, updatedAt: serverTimestamp(), ...change,
+      });
+    }
+    return batch.commit();
+  }
+
+  it("a mismatch asks for it, with the check and the FA's note; another answer takes the player out", async () => {
+    const db = dbAs('ref2');
+    await assertSucceeds(record(db));
+    await assertSucceeds(record(db, { player: 'p3' }));
+    await assertSucceeds(record(db, { player: 'p1', result: 'match' }));
+    const left = (await getDoc(ask(db))).data().players;
+    assert.deepEqual(Object.keys(left), ['p3']);
+    // A first answer that isn't a mismatch may leave an empty request
+    await clearAsk();
+    await assertSucceeds(record(db, { player: 'p1', result: 'absent' }));
+  });
+  async function clearAsk() {
+    await testEnv.withSecurityRulesDisabled(async (c) => deleteDoc(ask(c.firestore())));
+  }
+
+  it('never without that check, nor with other players, names or teams', async () => {
+    const db = dbAs('ref2');
+    await assertFails(record(db, { withCheck: false }));
+    await assertFails(record(db, { asked: { note: 'Looks older' } }));
+    await assertFails(record(db, { asked: { name: '' } }));
+    await assertFails(record(db, { change: { teamId: 'stars' } }));
+    await assertFails(record(db, { change: { teamId: 'stars' }, id: 'f1_stars' }));
+    await assertFails(record(db, { change: { season: '2025-26' } }));
+    await assertFails(record(db, { change: { sent: ['p1'] } }));
+    await assertFails(record(db, { change: { commissionerId: 'ref1' } }));
+    await assertFails(record(dbAs('ref1'), { by: 'ref1' }));
+    await assertFails(record(dbAs('fa1'), { by: 'fa1' }));
+  });
+
+  it("the FA, that commissioner and that club read it; not the other club or the referee", async () => {
+    await assertSucceeds(record(dbAs('ref2')));
+    for (const uid of ['fa1', 'ref2', 'admin1']) await assertSucceeds(getDoc(ask(dbAs(uid))));
+    for (const uid of ['admin2', 'ref1', 'newbie']) await assertFails(getDoc(ask(dbAs(uid))));
+    const list = (uid, ...by) => getDocs(query(collection(dbAs(uid), `${D}/groupPhotos`), where('season', '==', '2026-27'), ...by));
+    await assertSucceeds(list('fa1'));
+    await assertSucceeds(list('ref2', where('commissionerId', '==', 'ref2')));
+    await assertSucceeds(list('admin1', where('teamId', '==', 'royal')));
+    await assertFails(list('admin2', where('teamId', '==', 'royal')));
+    await assertFails(list('admin1'));
+  });
+
+  it('the commissioner sends a photo, and so does the club', async () => {
+    await assertSucceeds(record(dbAs('ref2')));
+    await assertSucceeds(send(dbAs('ref2'), 'ref2'));
+    await assertSucceeds(send(dbAs('admin1'), 'admin1', { photoId: '2' }));
+    assert.deepEqual((await getDoc(ask(dbAs('fa1')))).data().sent, ['p1']);
+    // Sent ones stay when the commissioner checks on
+    await assertSucceeds(record(dbAs('ref2'), { player: 'p3' }));
+    await assertFails(send(dbAs('ref2'), 'ref2')); // that ID is taken
+  });
+
+  it('nobody else sends; the photo and the request go together', async () => {
+    await assertSucceeds(record(dbAs('ref2')));
+    for (const uid of ['admin2', 'ref1', 'fa1']) await assertFails(send(dbAs(uid), uid));
+    const db = dbAs('admin1');
+    await assertFails(send(db, 'admin1', { both: false }));
+    await assertFails(updateDoc(ask(db), { sent: ['p1'], sentAt: serverTimestamp(), lastPhoto: 'x', updatedAt: serverTimestamp() }));
+    await assertFails(send(db, 'admin1', { players: ['p3'] })); // not asked for
+    await assertFails(send(db, 'admin1', { players: [] , change: { sent: [] } }));
+    await assertFails(send(db, 'admin1', { change: { sent: ['p1', 'p3'] } }));
+    await assertFails(send(db, 'admin1', { change: { players: {} } }));
+    await assertFails(send(db, 'admin1', { photo: { side: 'commissioner' } }));
+    await assertFails(send(db, 'admin1', { photo: { by: 'ref2' } }));
+    await assertFails(send(db, 'admin1', { photo: { url: 'https://example.com/x.jpg' } }));
+    await assertFails(send(db, 'admin1', { photo: { takenAt: Timestamp.fromMillis(Date.now() + 3600000) } }));
+    await assertFails(send(db, 'admin1', { photo: { note: 'x' } }));
+  });
+
+  it('the FA sees every photo, a sender only their own; none is changed', async () => {
+    await assertSucceeds(record(dbAs('ref2')));
+    await assertSucceeds(send(dbAs('ref2'), 'ref2'));
+    await assertSucceeds(send(dbAs('admin1'), 'admin1', { photoId: '2' }));
+    const photos = (uid) => collection(ask(dbAs(uid)), 'photos');
+    assert.equal((await assertSucceeds(getDocs(photos('fa1')))).size, 2);
+    assert.equal((await assertSucceeds(getDocs(query(photos('admin1'), where('by', '==', 'admin1'))))).size, 1);
+    await assertFails(getDocs(photos('admin1')));
+    await assertFails(getDoc(doc(photos('admin1'), '1')));
+    await assertFails(updateDoc(doc(photos('ref2'), '1'), { gallery: true }));
+    await assertFails(deleteDoc(doc(photos('ref2'), '1')));
+    await assertFails(deleteDoc(ask(dbAs('ref2'))));
+  });
+});
+
 describe('Juveniles in the Division (3.1d1)', () => {
   const ID = 'royal_divisionJuveniles';
   const ref = (db, id = ID) => doc(db, `${D}/squads/${id}`);

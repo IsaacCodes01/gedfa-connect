@@ -1,6 +1,6 @@
 # GEDFA Connect — Data Model
 
-**Status:** v2.130 (FA officials save their own `phone`; v2.129: 4d6: the note `commissionerReminder`; v2.128: 4d5: the FA marks a commissioner's report as read, or sends it back; v2.127: 4d4: `commissionerReports`, `homeGrounds.ground`, the commissioner reads `matchReports` once sent; v2.126: 4d3: the commissioner's draft on the phone, no data or rules change; v2.125: 4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
+**Status:** v2.131 (4d7: `groupPhotos`, the group photo when a face doesn't match; v2.130: FA officials save their own `phone`; v2.129: 4d6: the note `commissionerReminder`; v2.128: 4d5: the FA marks a commissioner's report as read, or sends it back; v2.127: 4d4: `commissionerReports`, `homeGrounds.ground`, the commissioner reads `matchReports` once sent; v2.126: 4d3: the commissioner's draft on the phone, no data or rules change; v2.125: 4d2: `homeGrounds`, `teamRequests.homeGroundDetails`; v2.124: 4d1: `commissionerReportSince`, `sheetPhotoDivision`, `sheetPhotoJuvenile`; v2.123: 4d's answers, the referee's report fixes, SS-E, "This season" and My team 2 changed no data or rules), matches the rules after step SS-D (`matchStats`, 27 Dec 2026); before it (HT7 Season stats, HT8 Share pictures, SS-A, SS-B and SS-C changed no data or rules) step HT6 (the FA's Remind and watching the live log, 26 Dec 2026); before it HT5 (header, free kick and missed penalty, 26 Dec 2026); before it HT3 (a club's juvenile age groups, 26 Dec 2026); HT4 Team Home changed no data; HT2 (a club's note when an official changes, 26 Dec 2026) and step BK (GEDFA's bank payment account, 22 Dec 2026); BK2 slide-up sheets changed no data; MT-h notes to the rest of the league (21 Dec 2026); S9 intro photos, MT-a to MT-g, MT-i to MT-l, 3.3c to 3.3e changed no data
 **Owner:** Isaac Otabil
 **Applies to:** the Flutter app *and* the React website. Both use the same Firebase project, this model and the same security rules.
 
@@ -866,6 +866,36 @@ The face check of one match (mockup MC2): each player on a saved sheet gets **Ma
 - Photos come from `playerPhotos` (3.6a).
 - **3.6c:** the FA and the match's officials see a summary per team on Match details from the lock ("16 of 16 matched · by …", or who didn't match with the note). A **Doesn't match** sends the FA a bell note (kind `playerMismatch`, audience `fa`, grouped per day, `targetId` = the match) **in the same batch**; the rules allow that note only when the same batch saves a mismatch by this commissioner (`isMismatchJustRecorded`).
 
+### 2.15e2 `groupPhotos/{fixtureId}_{teamId}` — the group photo when a face doesn't match (4d7)
+
+"Face doesn't match the registered player" is the only case that asks for a group photo: the referee, the opposing captain and the player, sent to the FA within **1 day of the final whistle** (24 h after 2 h from kick-off, like the reports) by the commissioner **or** that player's club. Recorded, not struck off; the match goes on; the FA decides (Isaac, 28 Dec 2026). One document per club and match.
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `fixtureId`, `teamId`, `season` | string | The match, the club of the players |
+| `commissionerId`, `commissionerName` | string | Who recorded the mismatch |
+| `players` | map | Player ID → `{ name, number?, code?, at }`: those whose face doesn't match **now**. The commissioner's own note stays in `playerChecks`: the club doesn't see it |
+| `sent` | list | Player IDs the FA has a photo of. One photo is enough for each player |
+| `sentAt`, `lastPhoto` | timestamp, string | The last photo sent |
+| `updatedAt` | timestamp | Server time |
+
+**`photos/{photoId}`** under it (`photoId` = the time in milliseconds), never changed or deleted:
+
+| Field | Type | Notes |
+| ----- | ---- | ----- |
+| `url` | string | The picture (Section 5) |
+| `playerIds` | list | Who it shows (1–30, all in `players`) |
+| `by`, `byName`, `side` | string | The sender; `side` is `commissioner` or `team` |
+| `takenAt`, `gallery` | timestamp, bool | The phone's time. `gallery: true` = chosen from the gallery, so `takenAt` is when it was chosen; the app then never says "Taken" |
+| `sentAt` | timestamp | Server time |
+
+- **Asked for in the same batch as the check** (rule `isGroupPhotoAsk`): only the player of that check, only by the commissioner who just saved it. A mismatch puts the player in; Matches or Absent takes them out again.
+- **Sent** (rules `isGroupPhoto`, `isGroupPhotoSent`): the photo and `sent` go together. Late photos can still be sent.
+- **Read:** the document: the FA, that commissioner and that player's club, **never the other club**. A photo: the FA, and each sender their own.
+- **On the phone** first (`groupPhoto_<uid>_<fixtureId>_<teamId>_<millis>`): a photo leaves the phone only when GEDFA has it. If the commissioner corrects the check before it goes, it isn't sent.
+- **Worked out in the app, never saved:** `groupPhotoNeeded`, `groupPhotoDueSoon` (3 hours left) and `groupPhotoLate` for the commissioner and the club, `groupPhotoLateFa` for the FA.
+- It doesn't depend on the chairman's report switches. Mismatches recorded before 4d7 have no request.
+
 ### 2.15f `liveLogs/{fixtureId}` — the live log from the bench (4a2)
 
 What the 4th official writes while the match is played. The referee's report is filled from it; **the report is the official one**.
@@ -1034,6 +1064,7 @@ A leftover file is harmless; a player without a photo can't exist.
 | `districts/gomoa-east/teams/{teamId}/logo-<millis>.jpg`                   | A new logo the team asks for (2.10b), image under 1 MB. Used only once the FA approves; a refused one stays unused |
 | `districts/gomoa-east/teams/{teamId}/players/{playerId}/photo-<millis>.jpg` | Passport photo, 300×400, JPEG quality 85  |
 | `districts/gomoa-east/teams/{teamId}/players/{playerId}/thumb-<millis>.jpg` | Thumbnail, 96×128, JPEG quality 80        |
+| `districts/gomoa-east/groupPhotos/{fixtureId}_{teamId}/{uid}-<millis>.jpg` | A group photo (4d7), JPEG under 1 MB; created by the commissioner who asked or that club's admin, never replaced; found by its path only by the sender (the FA opens the link) |
 
 - Images are processed in the app before upload: logos at most 512 px wide; passport photos turned upright, centre-cropped to 3:4 and resized. All JPEG, under 1 MB.
 - Player photos sit under the **team** folder, so the storage rules can check "is this the team's admin?" by reading `users/{uid}` (`role == teamAdmin` and `teamId` matches). Only file names `photo-<digits>.jpg` and `thumb-<digits>.jpg` are allowed, and files are never overwritten: a new photo gets a new name (`<millis>` = upload time), which also stops phones showing an old cached picture.
@@ -1217,6 +1248,7 @@ Still open:
 | 22 Dec 2026 | v2.76 (3.3d: Safari shows the PDF preview as a web picture): no data or rules change. |
 | 22 Dec 2026 | v2.77 (3.3e: a blank page picture shows "Your sheet is ready" with a clue line; a lighter picture): no data or rules change. |
 | 22 Dec 2026 | v2.78 (3.3e: pdf.js 4.10.38 legacy for browsers that can't run pdf.js 6): no data or rules change. |
+| 28 Dec 2026 | v2.131 (4d7): new `groupPhotos/{fixtureId}_{teamId}` with `photos/{photoId}`, written with the commissioner's check and by the commissioner or the player's club; Storage path `groupPhotos/`; four note kinds worked out in the app (`groupPhotoNeeded`, `groupPhotoDueSoon`, `groupPhotoLate`, `groupPhotoLateFa`). **Firestore and Storage rules changed**, 592 rules tests and 6 Storage tests |
 | 28 Dec 2026 | v2.130: an FA official writes their own `users/{uid}.phone` too (Isaac): they can be a match's commissioner, and the FA calls when that report is late. **Rules changed**, 586 rules tests |
 | 28 Dec 2026 | v2.129 (4d6): notification kind `commissionerReminder` (the FA reminds a commissioner whose report is late). No new collection or field. **Rules changed**, 585 rules tests |
 | 28 Dec 2026 | v2.128 (4d5): `commissionerReports` gets `readBy`, `readByName`, `readAt`, or `returnReason`, `returnedBy`, `returnedAt`, written by an FA official other than the writer. **Rules changed**, 580 rules tests |

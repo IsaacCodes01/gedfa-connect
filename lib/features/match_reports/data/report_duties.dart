@@ -5,6 +5,7 @@ import 'package:gedfa_connect/core/constants/season.dart';
 import 'package:gedfa_connect/core/constants/user_role.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
@@ -197,5 +198,9 @@ final reportBellProvider = Provider<List<AppNotification>>((ref) {
     for (final d in ref.watch(lateCommissionerReportsProvider))
       // One's own has its own reminder above
       if (d.person.uid != uid) ?d.lateNote(now),
+    // The group photos (4d7)
+    for (final d in ref.watch(myPhotoDutiesProvider)) ...d.reminders(now),
+    for (final d in ref.watch(latePhotosProvider))
+      if (d.ask.commissionerId != uid) ?d.lateNote(now),
   ];
 });

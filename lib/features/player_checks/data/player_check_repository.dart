@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gedfa_connect/core/constants/firestore_paths.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
+import 'package:gedfa_connect/features/group_photos/domain/group_photo.dart';
 import 'package:gedfa_connect/features/notifications/data/notification_writer.dart';
 import 'package:gedfa_connect/features/notifications/domain/app_notification.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
@@ -30,7 +32,8 @@ class PlayerCheckRepository {
 
   /// The commissioner records [result] for one player. A mismatch needs a
   /// [note] (the screen asks; the rules check), and tells the FA in the
-  /// same batch (3.6c): both are saved, or neither.
+  /// same batch (3.6c): both are saved, or neither. The third write asks
+  /// for the group photo, or no longer (4d7).
   Future<void> record({
     required Fixture fixture,
     required CheckLine line,
@@ -48,6 +51,21 @@ class PlayerCheckRepository {
           teamId: line.teamId,
           result: result,
           note: note,
+          by: by,
+          byName: byName,
+        ),
+        SetOptions(merge: true),
+      )
+      ..set(
+        _db.doc(
+          FirestorePaths.groupPhoto(
+            GroupPhotoAsk.idOf(fixture.id, line.teamId),
+          ),
+        ),
+        GroupPhotoRepository.askWrite(
+          fixture: fixture,
+          line: line,
+          result: result,
           by: by,
           byName: byName,
         ),

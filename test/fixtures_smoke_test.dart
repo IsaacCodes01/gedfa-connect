@@ -45,6 +45,7 @@ import 'package:gedfa_connect/features/settings/presentation/widgets/page_cards.
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/glance_tiles.dart';
 import 'package:gedfa_connect/core/widgets/app_icon.dart';
 import 'package:gedfa_connect/app/theme.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
 
 KitChoice _kit(KitSlot slot, Color c) => KitChoice(
@@ -269,6 +270,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         sharedPreferencesProvider.overrideWithValue(prefs),
         seasonFixturesProvider.overrideWith((ref) => Stream.value(_fixtures)),
         myTeamSheetsProvider.overrideWith((ref) => Stream.value(const {})),

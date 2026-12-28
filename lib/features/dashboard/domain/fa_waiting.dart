@@ -1,3 +1,4 @@
+import 'package:gedfa_connect/features/group_photos/domain/group_photo.dart';
 import 'package:gedfa_connect/features/match_reports/domain/report_duty.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_commissioner_report.dart';
 import 'package:gedfa_connect/features/match_reports/domain/sent_report.dart';
@@ -17,6 +18,7 @@ class FaWaiting {
     this.paymentAmount = 0,
     this.lateReports = const [],
     this.lateCommissioners = const [],
+    this.latePhotos = const [],
     this.reportsToReview = const [],
     this.reportsToRead = const [],
   });
@@ -51,6 +53,9 @@ class FaWaiting {
 
   /// Commissioner's reports that are late (4d6).
   final List<ReportDuty> lateCommissioners;
+
+  /// Group photos nobody has sent in time (4d7).
+  final List<PhotoDuty> latePhotos;
   final List<WaitingReport> reportsToReview;
 
   /// Commissioner's reports to read (4d5).
@@ -65,6 +70,7 @@ class FaWaiting {
       correctionsBack +
       lateReports.length +
       lateCommissioners.length +
+      latePhotos.length +
       reportsToReview.length +
       reportsToRead.length;
 
@@ -92,5 +98,6 @@ class FaWaiting {
     ],
     reportsToRead: reportsToRead,
     lateCommissioners: lateCommissioners,
+    latePhotos: latePhotos,
   );
 }

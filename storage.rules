@@ -96,6 +96,29 @@ service firebase.storage {
         && request.resource.contentType == 'image/jpeg';
     }
 
+    // A group photo when a face doesn't match (4d7): <uid>-<time>.jpg, from
+    // the commissioner who asked for it or the player's club. The FA opens
+    // it from the link; nobody else finds it by its path.
+    match /districts/{districtId}/groupPhotos/{id}/{fileName} {
+      function mayTake() {
+        let ask = firestore.get(
+          /databases/(default)/documents/districts/$(districtId)/groupPhotos/$(id));
+        return ask != null
+          && (ask.data.commissionerId == request.auth.uid
+              || isTeamAdminOf(districtId, ask.data.teamId));
+      }
+      function isMine() {
+        return request.auth != null
+          && fileName.matches(request.auth.uid + '-[0-9]+[.]jpg');
+      }
+      allow read: if isMine();
+      allow create: if isMine()
+        && resource == null
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && mayTake();
+    }
+
     // Everything else
     match /{allPaths=**} {
       allow read, write: if false;

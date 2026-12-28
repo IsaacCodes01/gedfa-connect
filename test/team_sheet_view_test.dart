@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gedfa_connect/app/theme.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/domain/team_sheet.dart';
@@ -92,6 +93,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
           fixtureProvider.overrideWith((ref, id) => Stream.value(match)),
           teamSheetProvider.overrideWith((ref, key) => Stream.value(sheet)),
         ],

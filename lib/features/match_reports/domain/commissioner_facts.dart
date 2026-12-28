@@ -183,7 +183,8 @@ class CommissionerFacts {
   }
 
   /// One club's line for the FA: "14 match, 1 doesn't, 1 absent", and who.
-  ReadLine checkRead(FixtureSide side) {
+  /// [photos]: the players with a group photo (4d7), null = not known.
+  ReadLine checkRead(FixtureSide side, {Set<String>? photos}) {
     final c = checkOf(side);
     final wrong = c.mismatches.length;
     final unchecked = c.total - c.checked;
@@ -212,7 +213,12 @@ class CommissionerFacts {
           (
             '${i == 0 ? '' : '\n'}${line.number ?? ''} ${line.name}: face '
                 "doesn't match the registered player"
-                '${(note ?? '').isEmpty ? '.' : ' ("$note").'}',
+                '${(note ?? '').isEmpty ? '.' : ' ("$note").'}'
+                '${photos == null
+                    ? ''
+                    : photos.contains(line.playerId)
+                    ? ' Group photo sent.'
+                    : ' No group photo yet.'}',
             false,
           ),
       ],

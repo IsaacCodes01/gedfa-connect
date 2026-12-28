@@ -33,6 +33,8 @@ import 'package:gedfa_connect/features/fixtures/presentation/fixture_form_screen
 import 'package:gedfa_connect/features/fixtures/presentation/fixture_kits_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/match_details_screen.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/match_result_screen.dart';
+import 'package:gedfa_connect/features/group_photos/presentation/group_photo_screen.dart';
+import 'package:gedfa_connect/features/group_photos/presentation/widgets/group_photo_cards.dart';
 import 'package:gedfa_connect/features/player_checks/presentation/check_players_screen.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_screen.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/team_sheet_view_screen.dart';
@@ -493,6 +495,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                       isFa: true,
                     ),
                   ),
+                  // The group photo of a face that doesn't match (4d7)
+                  GoRoute(
+                    path: 'match/:id/group-photo/:team',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => GroupPhotoScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      teamId: state.pathParameters['team']!,
+                      area: PhotoArea.fa,
+                    ),
+                  ),
                   GoRoute(
                     path: 'match/:id/check',
                     parentNavigatorKey: rootNavigatorKey,
@@ -784,6 +796,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                       spot: Routes.spotOf(state.uri),
                     ),
                   ),
+                  // The group photo of a face that doesn't match (4d7)
+                  GoRoute(
+                    path: 'match/:id/group-photo/:team',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => GroupPhotoScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      teamId: state.pathParameters['team']!,
+                      area: PhotoArea.team,
+                    ),
+                  ),
                   // A played match's result (MT-g)
                   GoRoute(
                     path: 'result/:id',
@@ -973,6 +995,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   // The commissioner's players check (3.6b, MC2)
+                  // The group photo of a face that doesn't match (4d7)
+                  GoRoute(
+                    path: 'match/:id/group-photo/:team',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, state) => GroupPhotoScreen(
+                      fixtureId: state.pathParameters['id']!,
+                      teamId: state.pathParameters['team']!,
+                      area: PhotoArea.referee,
+                    ),
+                  ),
                   GoRoute(
                     path: 'match/:id/check',
                     parentNavigatorKey: rootNavigatorKey,

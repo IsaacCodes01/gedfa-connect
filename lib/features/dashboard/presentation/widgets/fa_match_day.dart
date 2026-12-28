@@ -486,10 +486,14 @@ class CallButton extends StatelessWidget {
     required this.phone,
     required this.noPhone,
     this.small = false,
+    this.label,
   });
 
   final String name;
   final String? phone;
+
+  /// "Call Ojobi Rangers": a button of its own width; null = "Call".
+  final String? label;
 
   /// What to say when there is no number.
   final String noPhone;
@@ -507,6 +511,8 @@ class CallButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
           )
+        : label != null
+        ? null
         : _button(context),
     onPressed: () {
       final number = phone;
@@ -521,7 +527,9 @@ class CallButton extends StatelessWidget {
       });
     },
     icon: const Icon(Icons.call_rounded, size: 19),
-    label: const OneLine(Text('Call', style: _label)),
+    label: OneLine(
+      label == null ? const Text('Call', style: _label) : Text(label!),
+    ),
   );
 }
 
@@ -542,9 +550,10 @@ class CallPersonButton extends ConsumerWidget {
 }
 
 class CallClubButton extends ConsumerWidget {
-  const CallClubButton({super.key, required this.team});
+  const CallClubButton({super.key, required this.team, this.label});
 
   final FixtureSide team;
+  final String? label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -554,6 +563,7 @@ class CallClubButton extends ConsumerWidget {
           ? team.name
           : '${contact.name}, ${contact.roleText}',
       phone: contact?.phone,
+      label: label,
       noPhone: 'No phone number for ${team.name}. See its page in Teams.',
     );
   }

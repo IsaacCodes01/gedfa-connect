@@ -306,7 +306,11 @@ class _CommissionerReportScreenState
     if (section == null)
       FromTheApp(facts: facts, onRetry: () => _retry(form.fixture))
     else if (section == ReportSection.players)
-      PlayerCheckFacts(facts: facts, onRetry: () => _retry(form.fixture))
+      PlayerCheckFacts(
+        facts: facts,
+        onRetry: () => _retry(form.fixture),
+        isFa: widget.isFa,
+      )
     else
       SectionQuestions(
         form: form,

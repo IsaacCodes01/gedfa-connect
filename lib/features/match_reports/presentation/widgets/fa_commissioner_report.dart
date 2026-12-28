@@ -15,6 +15,8 @@ import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_day.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
+import 'package:gedfa_connect/features/group_photos/domain/group_photo.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_report_repository.dart';
@@ -470,7 +472,17 @@ class _Answers extends ConsumerWidget {
     }
     return [
       for (final side in [fixture.home, fixture.away])
-        _Row(facts.checkRead(side)),
+        _Row(
+          facts.checkRead(
+            side,
+            photos: ref
+                .watch(groupPhotoAsksProvider)
+                .value
+                ?.where((a) => a.id == GroupPhotoAsk.idOf(fixture.id, side.id))
+                .firstOrNull
+                ?.sent,
+          ),
+        ),
     ];
   }
 }

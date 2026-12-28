@@ -625,6 +625,18 @@ Written 12 Nov 2026 (after M1, M2). Tick each box as you go; write what went wro
 - [ ] A match without the switch at kick-off: nothing about a commissioner's report
 - [ ] An FA official adds a phone number in More › My profile; Call rings it when they are the late commissioner
 
+**4d7 The group photo** (deploy `firestore:rules` and `storage` first; a commissioner appointed, both sheets saved, from the lock to 2 hours after kick-off)
+- [ ] The commissioner records "Doesn't match" for one player: Match details shows "A face doesn't match" with the time it is due; so do the club's Match details and both bells
+- [ ] The other club sees nothing about it
+- [ ] Take the photo, tick the player, Send to the FA: the row says "Sent to the FA", the card turns green
+- [ ] Choose from the gallery: the row says "From the gallery", never "Taken"
+- [ ] Flight mode: "Waiting to send"; close the app, open it again with signal: it goes by itself, once
+- [ ] The commissioner changes the player to "Matches": the card goes for both
+- [ ] Two players: a photo of one, and the other is still asked for
+- [ ] The club sends one too: the FA sees both with the sender and the times; the club and the commissioner see only their own
+- [ ] The commissioner's form, section 2: the group photo button; the FA's page says "Group photo sent." or "No group photo yet."
+- [ ] 26 hours after kick-off with no photo: FA Home "1 group photo is late", Match reports, and Call the commissioner / Call the club on Match details; the photo can still be sent
+
 **HT3 Age groups** (deploy the rules first, then League settings › Repair once, in a debug build)
 - [ ] Register a team: tick Juvenile, pick nothing: "Choose at least one age group." and Next stays on step 1
 - [ ] Pick U13 and U17: the line under the cards says so; Review and the FA's request page show them

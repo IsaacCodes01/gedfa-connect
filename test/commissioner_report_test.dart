@@ -19,6 +19,7 @@ import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/commissioner_draft.dart';
@@ -334,6 +335,7 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
           sharedPreferencesProvider.overrideWithValue(prefs),
           isOnlineProvider.overrideWith((ref) => Stream.value(true)),
           liveLogRepositoryProvider.overrideWithValue(logs ?? FakeLiveLogs()),

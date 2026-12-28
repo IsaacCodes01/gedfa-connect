@@ -19,6 +19,7 @@ import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_actions.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/fixture_row.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/renamed_pill.dart';
+import 'package:gedfa_connect/features/group_photos/presentation/widgets/group_photo_cards.dart';
 import 'package:gedfa_connect/features/team_sheets/data/team_sheet_repository.dart';
 import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
@@ -185,6 +186,17 @@ class _DetailsState extends ConsumerState<_Details> with RelistenAtLock {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // A face didn't match: the group photo (4d7)
+                    GroupPhotoAlert(
+                      fixture: f,
+                      now: now,
+                      area: widget.isFa
+                          ? PhotoArea.fa
+                          : widget.isOfficial
+                          ? PhotoArea.referee
+                          : PhotoArea.team,
+                    ),
+                    if (widget.isFa) FaGroupPhotoCard(fixture: f, now: now),
                     // The main referee's report, from kick-off (4a1)
                     if (widget.isOfficial) _MatchReportCard(fixture: f, now: now),
                     // 4c: the FA reviews; the clubs see what happened

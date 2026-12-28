@@ -22,6 +22,7 @@ import 'package:gedfa_connect/features/fixtures/data/cup_repository.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
@@ -298,6 +299,7 @@ Future<GoRouter> _pump(
     ProviderScope(
       key: UniqueKey(),
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         sharedPreferencesProvider.overrideWithValue(prefs),
         myTeamProvider.overrideWith((ref) => Stream.value(team ?? _club())),
         appUserProvider.overrideWith(

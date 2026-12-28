@@ -6,6 +6,7 @@ import 'package:gedfa_connect/features/auth/data/app_user_repository.dart';
 import 'package:gedfa_connect/features/auth/data/auth_repository.dart';
 import 'package:gedfa_connect/features/dashboard/domain/home_screens.dart';
 import 'package:gedfa_connect/app/theme_mode_provider.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 List<String> _titles(String query) => [
@@ -44,6 +45,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final container = ProviderContainer(
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         sharedPreferencesProvider.overrideWithValue(prefs),
         authStateProvider.overrideWith((ref) => Stream.value(null)),
         appUserProvider.overrideWith((ref) => Stream.value(null)),

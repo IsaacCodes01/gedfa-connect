@@ -30,6 +30,8 @@ import 'package:gedfa_connect/features/dashboard/presentation/widgets/fa_match_d
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
+import 'package:gedfa_connect/features/group_photos/domain/group_photo.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
@@ -508,6 +510,7 @@ Future<GoRouter> _pump(
   List<WaitingReport> toReview = const [],
   List<UnreadReport> toRead = const [],
   List<ReportDuty> lateCommissioners = const [],
+  List<PhotoDuty> latePhotos = const [],
   _Reminders? reminders,
   Map<String, LiveLog> logs = const {},
   FakeReports? reports,
@@ -549,6 +552,7 @@ Future<GoRouter> _pump(
       key: UniqueKey(),
       retry: (_, _) => null,
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         sharedPreferencesProvider.overrideWithValue(prefs),
         isOnlineProvider.overrideWith((ref) => Stream.value(true)),
         minuteProvider.overrideWithValue(now),
@@ -597,6 +601,7 @@ Future<GoRouter> _pump(
         reportsToReviewProvider.overrideWith((ref) => Stream.value(toReview)),
         reportsToReadProvider.overrideWithValue(AsyncData(toRead)),
         lateCommissionerReportsProvider.overrideWithValue(lateCommissioners),
+        latePhotosProvider.overrideWithValue(latePhotos),
         matchReportRepositoryProvider.overrideWithValue(
           reports ?? FakeReports(),
         ),
@@ -1530,6 +1535,69 @@ void main() {
     await tester.tap(find.text("2 commissioner's reports are late"));
     await tester.pumpAndSettle();
     expect(find.text('Match reports'), findsWidgets);
+  });
+
+  testWidgets('a group photo is late (4d7): Home and Match reports', (
+    tester,
+  ) async {
+    PhotoDuty photo(Fixture f, FixtureSide side, String commissioner) =>
+        PhotoDuty.of(
+          [
+            GroupPhotoAsk(
+              fixtureId: f.id,
+              teamId: side.id,
+              commissionerId: commissioner,
+              commissionerName: 'Efua Quansah',
+              players: const [
+                AskedPlayer(id: 'p6', name: 'B. Otoo', number: 6),
+              ],
+            ),
+          ],
+          [f],
+        ).single;
+    FaWaiting only(List<PhotoDuty> late_) => FaWaiting(
+      newTeams: 0,
+      teamChanges: 0,
+      players: 0,
+      screening: 0,
+      payments: 0,
+      correctionsBack: 0,
+      latePhotos: late_,
+    );
+    final one = photo(_oldLate, _oldLate.home, 'c1');
+    final own = photo(_toReview, _toReview.away, 'fa1');
+    // The match day list never hides it
+    expect(only([one]).without({_oldLate.id}).total, 1);
+    var router = await _pump(
+      tester,
+      _normal,
+      season: [..._season, _oldLate, _toReview],
+      waiting: only([one]),
+      picture: 'photo-late',
+    );
+    expect(find.text('NYE v AFR · 6 B. Otoo (NYE), 40 h late'), findsOneWidget);
+    await tester.tap(find.text('1 group photo is late'));
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminMatch(_oldLate.id));
+    router = await _pump(
+      tester,
+      _normal,
+      season: [_oldLate, _toReview],
+      officials: {_oldLate.id: _crew(_oldLate), _toReview.id: _crew(_toReview)},
+      latePhotos: [own, one],
+      at: Routes.adminReports,
+      size: const Size(390, 900),
+      picture: 'reports-photos',
+    );
+    // Nobody calls themselves: the referee's and Efua's
+    expect(find.byType(CallPersonButton), findsNWidgets(2));
+    expect(
+      find.text('Group photo of 6 B. Otoo (GUS), 42 h late'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Group photo of 6 B. Otoo (NYE), 40 h late'));
+    await tester.pumpAndSettle();
+    expect(_page(router), Routes.adminMatch(_oldLate.id));
   });
 
   testWidgets("Home: the commissioners' reports to read", (tester) async {

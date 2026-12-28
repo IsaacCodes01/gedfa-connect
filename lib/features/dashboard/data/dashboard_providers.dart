@@ -4,6 +4,7 @@ import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_waiting.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/report_duties.dart';
 import 'package:gedfa_connect/features/payments/data/payment_repository.dart';
 import 'package:gedfa_connect/features/players/data/player_repository.dart';
@@ -70,6 +71,7 @@ final faWaitingProvider = Provider<AsyncValue<FaWaiting>>((ref) {
       // They come when they are ready; the rest never waits for them
       lateReports: ref.watch(lateReportsProvider),
       lateCommissioners: ref.watch(lateCommissionerReportsProvider),
+      latePhotos: ref.watch(latePhotosProvider),
       reportsToReview: ref.watch(reportsToReviewProvider).value ?? const [],
       reportsToRead: ref.watch(reportsToReadProvider).value ?? const [],
     ),

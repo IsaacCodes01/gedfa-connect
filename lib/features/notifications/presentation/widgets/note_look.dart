@@ -80,6 +80,10 @@ IconData noteKindIcon(NotificationKind kind) => switch (kind) {
   NotificationKind.commissionerDueSoon => Icons.hourglass_top_rounded,
   NotificationKind.commissionerLate => Icons.timer_off_rounded,
   NotificationKind.commissionerLateFa => Icons.content_paste_off_rounded,
+  NotificationKind.groupPhotoNeeded => Icons.add_a_photo_rounded,
+  NotificationKind.groupPhotoDueSoon => Icons.photo_camera_front_rounded,
+  NotificationKind.groupPhotoLate => Icons.image_not_supported_rounded,
+  NotificationKind.groupPhotoLateFa => Icons.no_photography_rounded,
 };
 
 /// Announcements from the FA (not a note kind).
@@ -320,12 +324,15 @@ const announcementIcon = Icons.campaign_rounded;
     ),
     NotificationKind.reportLate ||
     NotificationKind.commissionerLate ||
+    NotificationKind.groupPhotoNeeded ||
+    NotificationKind.groupPhotoDueSoon ||
+    NotificationKind.groupPhotoLate ||
     NotificationKind.reportReturned => (
       NoteLook.no,
       officialMatchRoute(n.targetId!),
       'Open the match',
     ),
-    NotificationKind.reportLateFa => (
+    NotificationKind.reportLateFa || NotificationKind.groupPhotoLateFa => (
       NoteLook.no,
       Routes.adminMatch(n.targetId!),
       'Open the match',

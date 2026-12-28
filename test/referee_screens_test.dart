@@ -12,6 +12,7 @@ import 'package:gedfa_connect/core/connectivity/connectivity_provider.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/match_details_screen.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/team_sheets/presentation/official_sheet_screen.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
@@ -229,6 +230,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
           sharedPreferencesProvider.overrideWithValue(prefs),
           // 4a2: the live log so far (none), and a signal
           liveLogRepositoryProvider.overrideWithValue(FakeLiveLogs(log)),

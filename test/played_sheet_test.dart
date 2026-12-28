@@ -13,6 +13,7 @@ import 'package:gedfa_connect/features/auth/domain/app_user.dart';
 import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/fixtures/domain/fixture.dart';
 import 'package:gedfa_connect/features/fixtures/domain/match_result.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/live_log_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/match_report_repository.dart';
 import 'package:gedfa_connect/features/match_reports/data/played_match.dart';
@@ -297,6 +298,7 @@ void main() {
       logs = _Logs(LiveLog(events: {for (final e in _report.events) e.id: e}));
       final container = ProviderContainer(
         overrides: [
+          groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
           matchReportRepositoryProvider.overrideWithValue(reports),
           liveLogRepositoryProvider.overrideWithValue(logs),
           appUserProvider.overrideWith(
@@ -404,6 +406,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
           fixtureProvider.overrideWith(
             (ref, id) => Stream.value(_match(result: _approved)),
           ),

@@ -19,6 +19,7 @@ import 'package:gedfa_connect/features/fixtures/data/fixture_repository.dart';
 import 'package:gedfa_connect/features/dashboard/domain/dashboard_stats.dart';
 import 'package:gedfa_connect/features/dashboard/domain/fa_waiting.dart';
 import 'package:gedfa_connect/features/dashboard/presentation/fa_dashboard_screen.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/league/data/league_settings_repository.dart';
 import 'package:gedfa_connect/features/league/domain/league_settings.dart';
 import 'package:gedfa_connect/features/notifications/data/notifications_repository.dart';
@@ -78,6 +79,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         faWaitingProvider.overrideWithValue(AsyncData(waiting)),
         dashboardStatsProvider.overrideWithValue(const AsyncData(_stats)),
         appUserProvider.overrideWith(

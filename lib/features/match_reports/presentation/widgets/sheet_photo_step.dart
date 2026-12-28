@@ -221,17 +221,24 @@ class _NoPicture extends StatelessWidget {
 
 /// The FA looks closely: pinch or scroll to zoom.
 void openSheetPhoto(BuildContext context, String url) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: const GedfaAppBar(
-            title: 'Signed sheet photo',
-            leading: BackButton(),
-          ),
-          body: InteractiveViewer(
-            maxScale: 6,
-            child: Center(child: SheetPhoto(url: url)),
-          ),
+    openPhoto(context, title: 'Signed sheet photo', url: url);
+
+/// A photo on its own page; still on this phone ([photo]) or with GEDFA.
+void openPhoto(
+  BuildContext context, {
+  required String title,
+  Uint8List? photo,
+  String? url,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+      appBar: GedfaAppBar(title: title, leading: const BackButton()),
+      body: InteractiveViewer(
+        maxScale: 6,
+        child: Center(
+          child: SheetPhoto(photo: photo, url: url),
         ),
       ),
-    );
+    ),
+  ),
+);

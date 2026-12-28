@@ -113,6 +113,11 @@ class FirestorePaths {
   static String commissionerReport(String fixtureId) =>
       '$district/commissionerReports/$fixtureId';
 
+  /// The group photos asked for (4d7), `{fixtureId}_{teamId}`: a face
+  /// didn't match. The FA, that commissioner and the player's club.
+  static const groupPhotos = '$district/groupPhotos';
+  static String groupPhoto(String id) => '$district/groupPhotos/$id';
+
   /// All team sheets (3.1c: a team lists its own).
   static const teamSheets = '$district/teamSheets';
 
@@ -183,6 +188,10 @@ class StoragePaths {
   /// The signed team sheet, photographed by the referee (4b3).
   static String sheetPhoto(String fixtureId, int millis) =>
       '${FirestorePaths.district}/matchReports/$fixtureId/sheet-$millis.jpg';
+
+  /// A group photo (4d7), named after who sends it.
+  static String groupPhoto(String askId, String uid, String millis) =>
+      '${FirestorePaths.district}/groupPhotos/$askId/$uid-$millis.jpg';
 
   static String teamRequestLogo(String uid) =>
   '${FirestorePaths.district}/teamRequests/$uid/logo.jpg';

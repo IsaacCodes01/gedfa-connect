@@ -63,7 +63,12 @@ enum NotificationKind {
   commissionerToWrite,
   commissionerDueSoon,
   commissionerLate,
-  commissionerLateFa;
+  commissionerLateFa,
+  // A face doesn't match: the group photo (4d7), worked out too
+  groupPhotoNeeded,
+  groupPhotoDueSoon,
+  groupPhotoLate,
+  groupPhotoLateFa;
 
   static NotificationKind? fromString(String? value) {
     for (final kind in values) {
@@ -267,6 +272,11 @@ class AppNotification {
         NotificationKind.commissionerLate =>
           "Your commissioner's report is late",
         NotificationKind.commissionerLateFa => "A commissioner's report is late",
+        NotificationKind.groupPhotoNeeded => 'Send a group photo to the FA',
+        NotificationKind.groupPhotoDueSoon =>
+          '3 hours left for the group photo',
+        NotificationKind.groupPhotoLate => 'The group photo is late',
+        NotificationKind.groupPhotoLateFa => 'A group photo is late',
       };
 
   /// The short text in the bell's list ("Kojo Arthur, Nana Ofori and 2
@@ -301,6 +311,10 @@ class AppNotification {
       NotificationKind.commissionerDueSoon ||
       NotificationKind.commissionerLate ||
       NotificationKind.commissionerLateFa ||
+      NotificationKind.groupPhotoNeeded ||
+      NotificationKind.groupPhotoDueSoon ||
+      NotificationKind.groupPhotoLate ||
+      NotificationKind.groupPhotoLateFa ||
       NotificationKind.reportToWrite ||
       NotificationKind.reportDueSoon ||
       NotificationKind.reportLate ||
@@ -471,7 +485,11 @@ class AppNotification {
       NotificationKind.commissionerToWrite ||
       NotificationKind.commissionerDueSoon ||
       NotificationKind.commissionerLate ||
-      NotificationKind.commissionerLateFa => this.names.firstOrNull ?? '',
+      NotificationKind.commissionerLateFa ||
+      NotificationKind.groupPhotoNeeded ||
+      NotificationKind.groupPhotoDueSoon ||
+      NotificationKind.groupPhotoLate ||
+      NotificationKind.groupPhotoLateFa => this.names.firstOrNull ?? '',
     };
   }
 

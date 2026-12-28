@@ -24,6 +24,12 @@ before(async () => {
     await setDoc(doc(context.firestore(), `${D}/fixtureOfficials/f1`), {
       officials: { referee: { uid: 'ref1', name: 'Ebo' }, fourth: { uid: 'ref2', name: 'Esi' } },
     });
+    await setDoc(doc(context.firestore(), `${D}/groupPhotos/f1_royal`), {
+      fixtureId: 'f1', teamId: 'royal', commissionerId: 'com1',
+    });
+    for (const [uid, teamId] of [['admin1', 'royal'], ['admin2', 'stars']]) {
+      await setDoc(doc(context.firestore(), `${D}/users/${uid}`), { role: 'teamAdmin', teamId });
+    }
   });
 });
 after(async () => {
@@ -57,5 +63,35 @@ describe('The signed team sheet (4b3)', () => {
     await assertFails(uploadBytes(file('ref1', 'sheet-5.jpg'), photo, { contentType: 'text/html' }));
     await assertFails(uploadBytes(file('ref1', 'sheet-6.jpg'), new Uint8Array(1024 * 1024 + 1), jpg));
     await assertFails(uploadBytes(file('ref1', 'sheet-1.jpg'), photo, jpg));
+  });
+});
+
+describe('The group photo when a face does not match (4d7)', () => {
+  const file = (uid, name = `${uid}-1.jpg`, id = 'f1_royal') =>
+    ref(testEnv.authenticatedContext(uid).storage(), `${D}/groupPhotos/${id}/${name}`);
+  const jpg = { contentType: 'image/jpeg' };
+  const photo = new Uint8Array(2000);
+
+  it("the commissioner and the player's club add one and read their own", async () => {
+    for (const uid of ['com1', 'admin1']) {
+      await assertSucceeds(uploadBytes(file(uid), photo, jpg));
+      await assertSucceeds(getBytes(file(uid)));
+    }
+    await assertFails(getBytes(file('admin1', 'com1-1.jpg')));
+    await assertFails(getBytes(file('admin2', 'com1-1.jpg')));
+  });
+
+  it('nobody else, not in another name, and not where nothing was asked', async () => {
+    for (const uid of ['admin2', 'ref1', 'fa1']) await assertFails(uploadBytes(file(uid), photo, jpg));
+    await assertFails(uploadBytes(file('com1', 'admin1-2.jpg'), photo, jpg));
+    await assertFails(uploadBytes(file('com1', 'com1-2.jpg', 'f2_royal'), photo, jpg));
+  });
+
+  it('a JPEG under 1 MB, never replaced', async () => {
+    await assertFails(uploadBytes(file('com1', 'com1-3.png'), photo, { contentType: 'image/png' }));
+    await assertFails(uploadBytes(file('com1', 'com1-3.jpg'), photo, { contentType: 'text/html' }));
+    await assertFails(uploadBytes(file('com1', 'com1-3.jpg'), new Uint8Array(1024 * 1024 + 1), jpg));
+    await assertSucceeds(uploadBytes(file('com1', 'com1-4.jpg'), photo, jpg));
+    await assertFails(uploadBytes(file('com1', 'com1-4.jpg'), photo, jpg));
   });
 });

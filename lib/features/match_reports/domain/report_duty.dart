@@ -9,6 +9,17 @@ import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 /// (4b came on 25 Dec 2026), so nobody is reminded of them.
 final reportsSince = DateTime(2026, 12, 25);
 
+/// "20 h left", "45 min left", "2 h late", "3 days late"
+String leftOrLate(DateTime dueAt, DateTime now) {
+  final d = dueAt.difference(now).abs();
+  final much = d.inHours >= 48
+      ? '${d.inDays} days'
+      : d.inHours >= 1
+      ? '${d.inHours} h'
+      : '${d.inMinutes} min';
+  return '$much ${now.isBefore(dueAt) ? 'left' : 'late'}';
+}
+
 /// A report somebody still has to send (4b2): 24 hours after the final
 /// whistle. The match says nothing about the real whistle before the
 /// report comes, so it counts from 2 hours after kick-off.
@@ -44,16 +55,7 @@ class ReportDuty {
   String get dueText => '${formatShortDate(dueAt)}, ${formatTime(dueAt)}';
 
   /// "20 h left", "45 min left", "2 h late", "3 days late"
-  String left(DateTime now) {
-    final late_ = isLate(now);
-    final d = dueAt.difference(now).abs();
-    final much = d.inHours >= 48
-        ? '${d.inDays} days'
-        : d.inHours >= 1
-        ? '${d.inHours} h'
-        : '${d.inMinutes} min';
-    return '$much ${late_ ? 'late' : 'left'}';
-  }
+  String left(DateTime now) => leftOrLate(dueAt, now);
 
   /// Played, a referee appointed, and no report yet; the most urgent first.
   /// [only]: one referee's.

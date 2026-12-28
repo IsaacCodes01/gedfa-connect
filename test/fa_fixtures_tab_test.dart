@@ -15,6 +15,7 @@ import 'package:gedfa_connect/features/fixtures/presentation/fa_fixtures_screen.
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/match_card.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/widgets/result_card.dart';
 import 'package:gedfa_connect/features/fixtures/presentation/match_result_screen.dart';
+import 'package:gedfa_connect/features/group_photos/data/group_photo_repository.dart';
 import 'package:gedfa_connect/features/officials/data/officials_repository.dart';
 import 'package:gedfa_connect/features/officials/domain/match_officials.dart';
 import 'package:gedfa_connect/features/players/domain/age_group.dart';
@@ -149,6 +150,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
         seasonFixturesProvider.overrideWith(
           (ref) => Stream.value(fixtures ?? _fixtures),
         ),
@@ -482,6 +484,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              groupPhotoAsksProvider.overrideWith((ref) => Stream.value(const [])),
               fixtureProvider.overrideWith((ref, id) => Stream.value(e)),
             ],
             child: MaterialApp(
